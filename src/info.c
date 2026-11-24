@@ -105,21 +105,6 @@ ZEND_METHOD(Pdfium_Document, pageMode)
 	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_page_mode, PDFIUM_CASE_NAME(page_mode_cases, mode - PAGEMODE_UNKNOWN)));
 }
 
-ZEND_METHOD(Pdfium_Document, effectivePermissions)
-{
-	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
-
-	ZEND_PARSE_PARAMETERS_NONE();
-	if (!pdfium_enter()) {
-		RETURN_THROWS();
-	}
-	unsigned long perms = FPDF_GetDocPermissions(doc);
-	bool r2 = FPDF_GetSecurityHandlerRevision(doc) == 2;
-	pdfium_leave();
-
-	pdfium_permissions_init(return_value, perms, r2);
-}
-
 ZEND_METHOD(Pdfium_Document, version)
 {
 	int version = 0;
