@@ -1125,8 +1125,8 @@ final class Page
 
     /**
      * Writes the page's own media box as given; other Page objects at the same index report it too.
-     * width() and height() follow; a media box that does not overlap the crop box leaves them 0.
-     * The change is written by save() and toString().
+     * width(), height() and boundingBox() follow; a media box that does not overlap the crop box
+     * leaves them 0. The change is written by save() and toString().
      *
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
@@ -1147,9 +1147,9 @@ final class Page
 
     /**
      * Writes the page's own crop box as given, without checking that it lies inside the media box;
-     * other Page objects at the same index report it too. width() and height() follow; a crop box
-     * that does not overlap the media box leaves them 0. The change is written by save() and
-     * toString().
+     * other Page objects at the same index report it too. width(), height() and boundingBox()
+     * follow; a crop box that does not overlap the media box leaves them 0. The change is written
+     * by save() and toString().
      *
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
@@ -1221,6 +1221,25 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function setArtBox(Rect $box): void {}
+
+    /**
+     * The area a viewer shows, in points: where the media box and crop box overlap, before
+     * rotation, including boxes the page takes from its page tree; a rectangle of zeros when they
+     * don't overlap. It is not the extent of the page's content.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function boundingBox(): Rect {}
+
+    /**
+     * Whether the page needs an alpha channel to render, as PDFium found while loading it; true for
+     * a blend mode other than Normal or Multiply, but not for opacity or soft masks alone.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasTransparency(): bool {}
 
     /**
      * The whole page as UTF-8, with PDFium's line breaks kept as they are.

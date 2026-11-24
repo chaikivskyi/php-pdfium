@@ -24,6 +24,8 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text): array
         'Page::setTrimBox' => fn () => $page->setTrimBox($rect),
         'Page::artBox' => fn () => $page->artBox(),
         'Page::setArtBox' => fn () => $page->setArtBox($rect),
+        'Page::boundingBox' => fn () => $page->boundingBox(),
+        'Page::hasTransparency' => fn () => $page->hasTransparency(),
         'Page::text' => fn () => $page->text(),
         'Page::render' => fn () => $page->render(),
         'Page::textPage' => fn () => $page->textPage(),

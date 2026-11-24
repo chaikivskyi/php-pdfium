@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 676ad2d68093baa7185bdf4ad633e80e26359489 */
+ * Stub hash: c6a5a5ef22f9a5bb2b3d9890a3b953dee7b92056 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -257,6 +257,11 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_setArtBox arginfo_class_Pdfium_Page_setMediaBox
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_boundingBox, 0, 0, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Page_hasTransparency arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_text, 0, 0, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
@@ -453,8 +458,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_FormField_isChecked arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
-ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_rect, 0, 0, Pdfium\\Rect, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_FormField_rect arginfo_class_Pdfium_Page_boundingBox
 
 #define arginfo_class_Pdfium_FormField_controlIndex arginfo_class_Pdfium_Document_pageCount
 
@@ -626,6 +630,8 @@ ZEND_METHOD(Pdfium_Page, trimBox);
 ZEND_METHOD(Pdfium_Page, setTrimBox);
 ZEND_METHOD(Pdfium_Page, artBox);
 ZEND_METHOD(Pdfium_Page, setArtBox);
+ZEND_METHOD(Pdfium_Page, boundingBox);
+ZEND_METHOD(Pdfium_Page, hasTransparency);
 ZEND_METHOD(Pdfium_Page, text);
 ZEND_METHOD(Pdfium_Page, render);
 ZEND_METHOD(Pdfium_Page, textPage);
@@ -897,6 +903,8 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, setTrimBox, arginfo_class_Pdfium_Page_setTrimBox, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, artBox, arginfo_class_Pdfium_Page_artBox, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, setArtBox, arginfo_class_Pdfium_Page_setArtBox, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, boundingBox, arginfo_class_Pdfium_Page_boundingBox, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, hasTransparency, arginfo_class_Pdfium_Page_hasTransparency, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, text, arginfo_class_Pdfium_Page_text, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, render, arginfo_class_Pdfium_Page_render, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, textPage, arginfo_class_Pdfium_Page_textPage, ZEND_ACC_PUBLIC)

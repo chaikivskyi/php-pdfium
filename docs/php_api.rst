@@ -893,9 +893,8 @@ Permissions
 .. php:class:: Permissions
 
    The permission flags returned by :php:meth:`Document::permissions` and
-   :php:meth:`Document::effectivePermissions`: a final, read-only value.
-   The extension only reports them and never enforces them. For an unencrypted document, all of
-   them are ``true``.
+   :php:meth:`Document::effectivePermissions`: a final, read-only value. The extension only reports
+   them and never enforces them. For an unencrypted document, all of them are ``true``.
 
    .. php:attr:: print
 
@@ -1043,7 +1042,7 @@ Page
       box to it.
 
       Returns ``null`` when the page has no box of its own, also when it takes one from its page
-      tree; see :ref:`page-editing`.
+      tree; :php:meth:`boundingBox` includes those. See :ref:`page-editing`.
 
       .. list-table::
          :header-rows: 1
@@ -1072,8 +1071,9 @@ Page
       against the media box; viewers clip it to the media box.
 
       Every other :php:class:`Page` object at the same index reports the new box too. After
-      :php:meth:`setMediaBox` or :php:meth:`setCropBox`, :php:meth:`width` and :php:meth:`height`
-      follow on every such object; the bleed, trim and art boxes don't affect them.
+      :php:meth:`setMediaBox` or :php:meth:`setCropBox`, :php:meth:`width`, :php:meth:`height` and
+      :php:meth:`boundingBox` follow on every such object; the bleed, trim and art boxes don't
+      affect them.
 
       A crop box and media box that don't overlap leave the page with zero width and height, and
       :php:meth:`render` then returns a 1 × 1 image of just the background.
@@ -1081,6 +1081,27 @@ Page
       :param Rect $box: The box, in points.
       :throws \\ValueError: A side is unset or not finite, or ``left`` is not less than ``right``
          or ``bottom`` not less than ``top`` once rounded to floats.
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: boundingBox() -> Rect
+
+      Returns the area a viewer shows, in points: where the media box and crop box overlap, before
+      rotation, or a rectangle of zeros when they don't overlap. Unlike the box getters, it includes
+      boxes the page takes from its page tree; see :ref:`page-editing`. It is not the extent of the
+      page's content.
+
+      :rtype: Rect
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: hasTransparency() -> bool
+
+      Returns whether rendering the page needs an alpha channel, as PDFium found when it loaded the
+      page. A blend mode other than ``Normal`` or ``Multiply``, such as ``Screen``, makes it
+      ``true``; opacity and soft masks alone leave it ``false``.
+
+      :rtype: bool
       :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -2651,8 +2672,8 @@ Rect
    :ref:`text-positions`.
 
    :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
-   :php:meth:`Annotation::rect`, :php:attr:`Link::rect` and the box getters such as
-   :php:meth:`Page::cropBox` return them.
+   :php:meth:`Annotation::rect`, :php:attr:`Link::rect`, :php:meth:`Page::boundingBox` and the box
+   getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect` or a
@@ -3242,6 +3263,8 @@ these:
      page, or refuses a change to an annotation;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
    - when a :php:class:`FormField` cannot be read or changed;
+   - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
+     more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation` or
      :php:class:`FormField` whose page was deleted or whose position is unknown after a failed
      edit;
@@ -3273,7 +3296,8 @@ these:
 
    The data is not a PDF, or it is too damaged to read. Also thrown when:
 
-   - a page or its text cannot be loaded;
+   - a page or its text cannot be loaded, or :php:meth:`Document::pageSize` cannot read a page's
+     size;
    - an entry of a page's annotation list is not an annotation;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, or insert pages from or into one.

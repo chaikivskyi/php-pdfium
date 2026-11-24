@@ -1,5 +1,5 @@
 --TEST--
-While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method and the page edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
+While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits and the document and page queries included; Bitmap methods, an iterator's already loaded page and releasing objects never do
 --EXTENSIONS--
 pdfium
 --SKIPIF--
@@ -62,6 +62,21 @@ foreach (['setValue', 'setChecked', 'select'] as $name) {
     $formOps[$name]();
 }
 $formBusy = [];
+$infoPage = $doc->page(1);
+$infoOps = [
+    'pageLabel' => fn () => $doc->pageLabel(0),
+    'pageSize' => fn () => $doc->pageSize(0),
+    'pageMode' => fn () => $doc->pageMode(),
+    'effectivePermissions' => fn () => $doc->effectivePermissions(),
+    'version' => fn () => $doc->version(),
+    'hasValidCrossReferenceTable' => fn () => $doc->hasValidCrossReferenceTable(),
+    'trailerEnds' => fn () => $doc->trailerEnds(),
+    'isLinearized' => fn () => $doc->isLinearized(),
+    'findBookmark' => fn () => $doc->findBookmark('x'),
+    'boundingBox' => fn () => $infoPage->boundingBox(),
+    'hasTransparency' => fn () => $infoPage->hasTransparency(),
+];
+$infoBusy = [];
 $known = $snapshot();
 $flattenBusy = false;
 $used = [];
@@ -72,7 +87,7 @@ $renderer = renderer_start();
 $busyMessage = $saveBusy = $addBusy = $addBusyChangedNothing = $sigBusy = $sigCountBusy = $langBusy = $langBusyChangedNothing = $tagBusy = $readBusy = $jsBusy = $lazyBusy = false;
 $noFileAfterSaveBusy = $bitmapNeverBusy = $releaseNeverBusy = $currentNeverBusy = $typeErrorNeverBusy = true;
 $end = microtime(true) + 10;
-while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, true) || !$sigBusy || !$sigCountBusy || !$langBusy || !$tagBusy || !$readBusy || count($formBusy) < count($formOps) || !$flattenBusy || !$jsBusy || !$lazyBusy) && microtime(true) < $end) {
+while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, true) || !$sigBusy || !$sigCountBusy || !$langBusy || !$tagBusy || !$readBusy || count($formBusy) < count($formOps) || count($infoBusy) < count($infoOps) || !$flattenBusy || !$jsBusy || !$lazyBusy) && microtime(true) < $end) {
     try {
         $lazy->pageCount();
     } catch (Pdfium\BusyException $e) {
@@ -200,6 +215,16 @@ while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, t
             $formUnchanged = $formUnchanged && $snapshot() === $known;
         }
     }
+    foreach ($infoOps as $name => $op) {
+        if (isset($infoBusy[$name])) {
+            continue;
+        }
+        try {
+            $op();
+        } catch (Pdfium\BusyException $e) {
+            $infoBusy[$name] = true;
+        }
+    }
     if (!$flattenBusy && $pool) {
         $flat = $used[] = array_pop($pool);
         try {
@@ -232,6 +257,7 @@ echo 'busy setLanguage changed nothing: ', $langBusy && $langBusyChangedNothing 
 echo 'isTagged and language busy: ', $tagBusy && $readBusy ? 'yes' : 'no', "\n";
 echo 'form methods busy: ', count($formBusy) === count($formOps) ? 'yes' : 'no', "\n";
 echo 'flatten busy: ', $flattenBusy ? 'yes' : 'no', "\n";
+echo 'document and page queries busy: ', count($infoBusy) === count($infoOps) ? 'yes' : 'no', "\n";
 echo 'busy form calls changed nothing: ', $formUnchanged && $flattenUnchanged ? 'yes' : 'no', "\n";
 $after = $snapshot();
 echo 'form handles work: ', $after[0] === 'busy' && $after[1] === true && array_sum($after[2]) >= 1
@@ -256,6 +282,7 @@ busy setLanguage changed nothing: yes
 isTagged and language busy: yes
 form methods busy: yes
 flatten busy: yes
+document and page queries busy: yes
 busy form calls changed nothing: yes
 form handles work: yes
 bitmap never busy: yes

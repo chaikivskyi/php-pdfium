@@ -247,7 +247,7 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Default
      - With the option
    * - ``region``
-     - The area where the media box and crop box overlap, at its size after rotation
+     - ``boundingBox()``, at its size after rotation
      - Only that rectangle of the page; see below
    * - ``transparent: true``
      - White background, no transparency
@@ -446,21 +446,16 @@ Text positions
 Positions are in the PDF's own coordinates: points (1/72 inch), with ``y`` growing upwards. On most
 pages the origin (0, 0) is at the bottom left corner. The page's rotation is not applied.
 
-To mark a character on an image from ``render()``, convert its position to pixels:
+To mark a character on an image from ``render()`` of a page with no rotation, measure from the top
+left corner of the visible area, ``boundingBox()``:
 
 .. code-block:: php
 
-   $across = $char->x * $dpi / 72;
-   $down = ($page->height() - $char->y) * $dpi / 72;
+   $box = $page->boundingBox();
+   $across = ($char->x - $box->left) * $dpi / 72;
+   $down = ($box->top - $char->y) * $dpi / 72;
 
-This holds for a page with no rotation whose visible area, where the media box and crop box
-overlap, starts at 0, 0.
-
-``mediaBox()`` and ``cropBox()`` show where it starts, unless the page takes its boxes from its
-page tree.
-
-For a ``region`` image, measure from the region's top left corner instead. That works on any page
-with no rotation:
+For a ``region`` image, measure from the region's top left corner instead:
 
 .. code-block:: php
 
@@ -1248,8 +1243,8 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
    box, a crop box, or resources such as fonts and images. The pages in a group take these on
    unless they have their own.
 
-   ``rotation()``, ``width()`` and ``height()`` include what a page takes on. A box getter returns
-   ``null`` for a box the page takes on.
+   ``rotation()``, ``width()``, ``height()`` and ``boundingBox()`` include what a page takes on. A
+   box getter returns ``null`` for a box the page takes on.
 
    ``addPage()`` gives the new page its own rotation of 0. Where the group's crop box would clip
    it, ``addPage()`` also gives it its own crop box the size of the page.
@@ -1264,10 +1259,9 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
 
    A page moved to the end of the document takes what is set for the whole tree.
 
-   The size and rotation can then differ from before. To keep them, read them before the move and
-   set them afterwards, with the media box and crop box.
-
-   ``width()`` and ``height()`` are measured after rotation, hence the swap:
+   The size and rotation can then differ from before. To keep them, read the rotation and the media
+   and crop boxes before the move, and set them afterwards. For a box the page takes from its group,
+   the getter returns ``null``, so set the visible area, ``boundingBox()``, instead:
 
    .. code-block:: php
 
@@ -1275,26 +1269,18 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
       $r = $page->rotation();
       $media = $page->mediaBox();
       $crop = $page->cropBox();
-      [$w, $h] = $r % 180 ? [$page->height(), $page->width()] : [$page->width(), $page->height()];
-      $c = $crop ?? $media ?? new Pdfium\Rect(0, 0, 0, 0);
-      $shown = new Pdfium\Rect($c->left, $c->bottom, $c->left + $w, $c->bottom + $h);
+      $shown = $page->boundingBox();
       $doc->movePages([$i], $to);
       $moved = $doc->page($to);
       $moved->setRotation($r);
       $moved->setMediaBox($media ?? $shown);
       $moved->setCropBox($crop ?? $shown);
 
-   ``$shown`` is the visible area. The recipe puts it at the corner of the page's own crop box,
-   else of its own media box, else at the point 0, 0, which is right in most files.
+   You cannot set fonts and images, so a moved page that took them from its old group can draw and
+   extract its text differently.
 
-   You cannot read where a box the page takes from its group starts. So if the visible area started
-   elsewhere, the content shifts.
-
-   You cannot set fonts and images at all, so a moved page that took them from its old group can
-   draw and extract its text differently.
-
-   A ``Page`` held from before a move reports the new ``rotation()`` but keeps its old ``width()``
-   and ``height()``, and ``render()`` draws it at the old size.
+   A ``Page`` held from before a move reports the new ``rotation()`` but keeps its old ``width()``,
+   ``height()`` and ``boundingBox()``, and ``render()`` draws it at the old size.
 
    That lasts until you call ``setRotation()`` or a box setter on a ``Page`` at its index.
    ``Document::page()`` gives a ``Page`` with the current size.
