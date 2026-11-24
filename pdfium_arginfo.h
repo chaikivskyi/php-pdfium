@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 0925fc2d9179b565ff4229269ec6ee0afe37b25a */
+ * Stub hash: 10678e16ccff1eb43db5879125945b8fdfcd0bf3 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -29,8 +29,18 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_permissions, 0, 0, Pdfium\\Permissions, 0)
 ZEND_END_ARG_INFO()
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_isTagged, 0, 0, _IS_BOOL, 0)
+#define arginfo_class_Pdfium_Document_effectivePermissions arginfo_class_Pdfium_Document_permissions
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_version, 0, 0, IS_LONG, 1)
 ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_hasValidCrossReferenceTable, 0, 0, _IS_BOOL, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_trailerEnds, 0, 0, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Document_isTagged arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_language, 0, 0, IS_STRING, 1)
 ZEND_END_ARG_INFO()
@@ -43,14 +53,13 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_changingId arginfo_class_Pdfium_Document_language
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_bookmarks, 0, 0, IS_ARRAY, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_Document_bookmarks arginfo_class_Pdfium_Document_trailerEnds
 
-#define arginfo_class_Pdfium_Document_javaScripts arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Document_javaScripts arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_Document_attachmentCount arginfo_class_Pdfium_Document_pageCount
 
-#define arginfo_class_Pdfium_Document_attachments arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Document_attachments arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_attachment, 0, 1, Pdfium\\Attachment, 0)
 	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
@@ -68,7 +77,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_signatureCount arginfo_class_Pdfium_Document_pageCount
 
-#define arginfo_class_Pdfium_Document_signatures arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Document_signatures arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_formType, 0, 0, Pdfium\\FormType, 0)
 ZEND_END_ARG_INFO()
@@ -247,7 +256,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_closeAction arginfo_class_Pdfium_Page_openAction
 
-#define arginfo_class_Pdfium_Page_links arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Page_links arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_linkAt, 0, 2, Pdfium\\Link, 1)
 	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
@@ -256,7 +265,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_annotationCount arginfo_class_Pdfium_Document_pageCount
 
-#define arginfo_class_Pdfium_Page_annotations arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Page_annotations arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_annotation, 0, 1, Pdfium\\Annotation, 0)
 	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
@@ -269,7 +278,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_removeAnnotation arginfo_class_Pdfium_Document_deleteAttachment
 
-#define arginfo_class_Pdfium_Page_formFields arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Page_formFields arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_formFieldAt, 0, 2, Pdfium\\FormField, 1)
 	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
@@ -321,7 +330,7 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setBorde
 	ZEND_ARG_TYPE_INFO(0, width, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Annotation_quadPoints arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Annotation_quadPoints arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_addQuadPoints, 0, 1, IS_VOID, 0)
 	ZEND_ARG_OBJ_INFO(0, quad, Pdfium\\Quad, 0)
@@ -332,12 +341,12 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setQuadP
 	ZEND_ARG_OBJ_INFO(0, quad, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Annotation_vertices arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Annotation_vertices arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_line, 0, 0, IS_ARRAY, 1)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Annotation_inkStrokes arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_Annotation_inkStrokes arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_addInkStroke, 0, 1, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, points, IS_ARRAY, 0)
@@ -422,7 +431,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_FormField_exportValue arginfo_class_Pdfium_Document_language
 
-#define arginfo_class_Pdfium_FormField_isChecked arginfo_class_Pdfium_Document_isTagged
+#define arginfo_class_Pdfium_FormField_isChecked arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_rect, 0, 0, Pdfium\\Rect, 0)
 ZEND_END_ARG_INFO()
@@ -431,7 +440,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_FormField_controlCount arginfo_class_Pdfium_Document_pageCount
 
-#define arginfo_class_Pdfium_FormField_options arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_FormField_options arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_flags, 0, 0, Pdfium\\FormFieldFlags, 0)
 ZEND_END_ARG_INFO()
@@ -482,7 +491,7 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_search, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, overlapping, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_TextPage_webLinks arginfo_class_Pdfium_Document_bookmarks
+#define arginfo_class_Pdfium_TextPage_webLinks arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_PageIterator___construct arginfo_class_Pdfium_Document___construct
 
@@ -495,7 +504,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageIterator_rewind arginfo_class_Pdfium_Annotation_removeInkStrokes
 
-#define arginfo_class_Pdfium_PageIterator_valid arginfo_class_Pdfium_Document_isTagged
+#define arginfo_class_Pdfium_PageIterator_valid arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
 #define arginfo_class_Pdfium_Bitmap___construct arginfo_class_Pdfium_Document___construct
 
@@ -525,6 +534,10 @@ ZEND_METHOD(Pdfium_Document, fromString);
 ZEND_METHOD(Pdfium_Document, pageCount);
 ZEND_METHOD(Pdfium_Document, metadata);
 ZEND_METHOD(Pdfium_Document, permissions);
+ZEND_METHOD(Pdfium_Document, effectivePermissions);
+ZEND_METHOD(Pdfium_Document, version);
+ZEND_METHOD(Pdfium_Document, hasValidCrossReferenceTable);
+ZEND_METHOD(Pdfium_Document, trailerEnds);
 ZEND_METHOD(Pdfium_Document, isTagged);
 ZEND_METHOD(Pdfium_Document, language);
 ZEND_METHOD(Pdfium_Document, setLanguage);
@@ -693,6 +706,10 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 #endif
 	ZEND_ME(Pdfium_Document, metadata, arginfo_class_Pdfium_Document_metadata, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, permissions, arginfo_class_Pdfium_Document_permissions, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, effectivePermissions, arginfo_class_Pdfium_Document_effectivePermissions, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, version, arginfo_class_Pdfium_Document_version, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, hasValidCrossReferenceTable, arginfo_class_Pdfium_Document_hasValidCrossReferenceTable, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, trailerEnds, arginfo_class_Pdfium_Document_trailerEnds, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, isTagged, arginfo_class_Pdfium_Document_isTagged, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, language, arginfo_class_Pdfium_Document_language, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, setLanguage, arginfo_class_Pdfium_Document_setLanguage, ZEND_ACC_PUBLIC)
@@ -962,6 +979,12 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_ME(Pdfium_Bitmap, saveJpeg, arginfo_class_Pdfium_Bitmap_saveJpeg, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
+
+static void register_pdfium_symbols(int module_number)
+{
+	REGISTER_LONG_CONSTANT("Pdfium\\PDFIUM_BUILD", PHP_PDFIUM_BUILD, CONST_PERSISTENT);
+	REGISTER_STRING_CONSTANT("Pdfium\\VERSION", PHP_PDFIUM_VERSION, CONST_PERSISTENT);
+}
 
 static zend_class_entry *register_class_Pdfium_PdfiumException(zend_class_entry *class_entry_RuntimeException)
 {

@@ -341,12 +341,27 @@ ZEND_METHOD(Pdfium_Document, setLanguage)
 	}
 }
 
-ZEND_METHOD(Pdfium_Document, permissions)
+void pdfium_permissions_init(zval *zv, unsigned long perms, bool r2)
 {
 	static const struct { int bit, r2_bit; const char *key; } flags[] = {
 		{3, 3, "print"}, {4, 4, "modify"}, {5, 5, "copy"}, {6, 6, "annotate"}, {9, 6, "fillForms"},
 		{10, 5, "extractForAccessibility"}, {11, 4, "assemble"}, {12, 3, "printHighQuality"},
 	};
+
+	object_init_ex(zv, pdfium_ce_permissions);
+	for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) {
+		int bit = r2 ? flags[i].r2_bit : flags[i].bit;
+		bool allowed = (perms >> (bit - 1)) & 1;
+
+		if (bit == 12) {
+			allowed = allowed && ((perms >> 2) & 1);
+		}
+		zend_update_property_bool(pdfium_ce_permissions, Z_OBJ_P(zv), flags[i].key, strlen(flags[i].key), allowed);
+	}
+}
+
+ZEND_METHOD(Pdfium_Document, permissions)
+{
 	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
 
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -358,16 +373,7 @@ ZEND_METHOD(Pdfium_Document, permissions)
 	bool r2 = revision == 2;
 	pdfium_leave();
 
-	object_init_ex(return_value, pdfium_ce_permissions);
-	for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) {
-		int bit = r2 ? flags[i].r2_bit : flags[i].bit;
-		bool allowed = (perms >> (bit - 1)) & 1;
-
-		if (bit == 12) {
-			allowed = allowed && ((perms >> 2) & 1);
-		}
-		zend_update_property_bool(pdfium_ce_permissions, Z_OBJ_P(return_value), flags[i].key, strlen(flags[i].key), allowed);
-	}
+	pdfium_permissions_init(return_value, perms, r2);
 }
 
 static void file_id(INTERNAL_FUNCTION_PARAMETERS, FPDF_FILEIDTYPE type)

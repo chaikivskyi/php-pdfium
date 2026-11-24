@@ -84,8 +84,8 @@ build downloads PDFium for you.
       php --ri pdfium
 
 To build without internet access, download ``pdfium-<platform>.tgz`` from the pdfium-binaries
-release yourself. Unpack it so that ``include/`` and ``lib/`` sit side by side, and pass its
-directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
+release yourself. Unpack it so that ``include/``, ``lib/`` and ``VERSION`` sit side by side, and
+pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
 
 .. warning::
 

@@ -7,6 +7,23 @@
 
 namespace Pdfium;
 
+/**
+ * The PDFium build the extension was compiled against, for example 8125 for chromium/8125, read
+ * from the VERSION file of the pdfium-binaries tree it was built with.
+ *
+ * @var int
+ * @cvalue PHP_PDFIUM_BUILD
+ */
+const PDFIUM_BUILD = UNKNOWN;
+
+/**
+ * The extension's version, the same as phpversion('pdfium').
+ *
+ * @var string
+ * @cvalue PHP_PDFIUM_VERSION
+ */
+const VERSION = UNKNOWN;
+
 class PdfiumException extends \RuntimeException {}
 
 class FileException extends PdfiumException {}
@@ -96,11 +113,53 @@ final class Document implements \Countable, \IteratorAggregate
     public function metadata(): Metadata {}
 
     /**
-     * The document's permission flags; they are reported, never enforced.
+     * The permission flags a user without the owner password gets, even when the owner password
+     * opened the document; effectivePermissions() gives the flags for the password used. They are
+     * reported, never enforced.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function permissions(): Permissions {}
+
+    /**
+     * The permission flags for the password used: everything allowed when the document is not
+     * encrypted or the owner password unlocked it, otherwise the same as permissions(). They are
+     * reported, never enforced.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function effectivePermissions(): Permissions {}
+
+    /**
+     * The PDF version as 10 × major + minor (17 for PDF 1.7): the catalog's /Version when it is a
+     * name of one digit, a dot and one digit, such as /2.0, otherwise the file header's; 0 when
+     * neither gives one. Null for documents from create(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function version(): ?int {}
+
+    /**
+     * Whether PDFium read the file's cross-reference table without rebuilding it; false for
+     * documents from create(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasValidCrossReferenceTable(): bool {}
+
+    /**
+     * The byte offset where each trailer of the file ends, counted from the file's %PDF- header,
+     * in file order; more than one means the file was changed after it was first saved. PDFium
+     * keeps each end as a 32-bit number, so an end 4 GiB or more into the file comes back reduced
+     * by a multiple of 4 GiB. Empty for documents from create(), extractPages(), merge() and nUp().
+     *
+     * @return int[]
+     * @throws MemoryException when the offsets would not fit under memory_limit
+     * @throws FormatException when the file of a lazily opened document can no longer be read in full
+     * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function trailerEnds(): array {}
 
     /**
      * Whether the document says it is a tagged PDF (its /MarkInfo has /Marked set). It does not
@@ -534,7 +593,8 @@ final readonly class Signature
 }
 
 /**
- * The document's permission flags. They are reported, never enforced.
+ * Permission flags, as Document::permissions() and effectivePermissions() return them. They are
+ * reported, never enforced.
  */
 final readonly class Permissions
 {

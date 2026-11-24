@@ -3,7 +3,8 @@ PHP API
 
 .. php:namespace:: Pdfium
 
-All classes live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact signatures.
+All classes and constants live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact
+signatures.
 
 You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad` and
 :php:class:`Point`. Get the others as follows:
@@ -49,6 +50,19 @@ Cloning and serializing:
        :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
        :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
+
+Constants:
+
+.. php:const:: PDFIUM_BUILD
+
+   The PDFium build the extension was compiled against, as an int: ``8125`` for ``chromium/8125``.
+   ``./configure`` reads it from the ``VERSION`` file of the pdfium-binaries tree, the downloaded
+   one or the one given with ``--with-pdfium=DIR``.
+
+.. php:const:: VERSION
+
+   The extension's version as a string, for example ``"0.4.0"``, the same as
+   ``phpversion('pdfium')``.
 
 
 Document
@@ -138,10 +152,58 @@ Document
 
    .. php:method:: permissions() -> Permissions
 
-      Returns the document's permission flags. The extension reports them and does not enforce
-      them. See :php:class:`Permissions`.
+      Returns the permission flags a user without the owner password gets, even when the owner
+      password opened the document. The extension reports them and does not enforce them.
+      :php:meth:`effectivePermissions` returns the flags for the password used. See
+      :php:class:`Permissions`.
 
       :rtype: Permissions
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: effectivePermissions() -> Permissions
+
+      Returns the permission flags for the password used: everything allowed when the document is
+      not encrypted or the owner password unlocked it, otherwise the same flags as
+      :php:meth:`permissions`. See :php:class:`Permissions`.
+
+      :rtype: Permissions
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: version() -> ?int
+
+      Returns the PDF version as 10 × major + minor, for example ``17`` for PDF 1.7. The catalog's
+      ``/Version`` wins over the file header when it is a name of one digit, a dot and one digit,
+      such as ``/2.0``, even when it is lower. Returns ``0`` when neither gives a version, as for a
+      ``%PDF-`` header without digits, and ``null`` for a document that was not read from a file or
+      string; see :ref:`Document facts <document-facts>`.
+
+      :rtype: ?int
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: hasValidCrossReferenceTable() -> bool
+
+      Returns whether PDFium read the file's cross-reference table as it is. ``false`` means PDFium
+      had to rebuild it by scanning the file, which happens with damaged or hand-edited files.
+      Returns ``false`` for a document that was not read from a file or string; see :ref:`Document
+      facts <document-facts>`.
+
+      :rtype: bool
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: trailerEnds() -> array
+
+      Returns the byte offset where each trailer of the file ends, in file order, counted from the
+      file's ``%PDF-`` header as PDFium counts it: for a file with bytes before its header, add
+      their number to compare with a signature's ``/ByteRange``. Each incremental save adds one,
+      so more than one means the file was changed after it was first saved. PDFium keeps each end
+      as a 32-bit number, so an end 4 GiB or more into the file comes back reduced by a multiple of
+      4 GiB. Returns ``[]`` for a document that was not read from a file or string.
+
+      :rtype: int[]
+      :throws MemoryException: The offsets would not fit under ``memory_limit``.
+      :throws FormatException: The document was opened with ``lazy: true`` and its file can no
+         longer be read in full.
+      :throws PdfiumException: PDFium lists more trailer ends than it counted just before.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: isTagged() -> bool

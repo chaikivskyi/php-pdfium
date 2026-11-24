@@ -233,6 +233,9 @@ void pdfium_throw_indexes_error(pdfium_indexes_status status, int page_count, ui
 void pdfium_indexes_memory_error(void);
 int *pdfium_indexes_checked(HashTable *ht, uint32_t arg, uint32_t *count);
 bool pdfium_is_encrypted(pdfium_doc_handle *h);
+void pdfium_permissions_init(zval *zv, unsigned long perms, bool r2);
+
+bool pdfium_info_slots_match(void);
 
 bool pdfium_navigation_slots_match(void);
 void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);

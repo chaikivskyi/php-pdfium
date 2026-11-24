@@ -53,6 +53,9 @@ The extension follows PDFium and adds few rules of its own:
    Page edits work whatever ``permissions()`` says about modifying or assembling the document, and
    do not change what it reports.
 
+   ``permissions()`` reports the flags of a user without the owner password, even when the owner
+   password opened the document. ``effectivePermissions()`` then reports everything allowed.
+
 **Removing encryption.**
    ``save()`` and ``toString()`` keep the encryption. Pass ``removeSecurity: true`` to save without
    it.
@@ -181,6 +184,24 @@ The extension follows PDFium and adds few rules of its own:
 
    An incremental save keeps the permanent identifier. Compare documents by their content, not
    their bytes.
+
+.. _document-facts:
+
+**Document facts.**
+   ``version()``, ``hasValidCrossReferenceTable()`` and ``trailerEnds()`` describe the bytes the
+   document was read from. A document from ``create()``, ``extractPages()``, ``merge()`` or
+   ``nUp()`` has none, so they return ``null``, ``false`` and ``[]``.
+
+   ``version()`` follows PDFium: a ``/Version`` name in the catalog wins over the ``%PDF-``
+   header, also when it is the lower of the two.
+
+   ``trailerEnds()`` helps check signatures: a signature whose byte range ends before the last
+   trailer end does not cover the changes saved after it.
+
+   The ends count from the ``%PDF-`` header, but a signature's byte range counts from the start of
+   the file. For a file with bytes before its header, add the number of those bytes to each end
+   before comparing. PDFium keeps each end as a 32-bit number, so in a file of 4 GiB or more an end
+   past that point comes back reduced by a multiple of 4 GiB and cannot be compared.
 
 **Generated appearance streams.**
    PDFium sets up form support for a document the first time either happens:
@@ -709,6 +730,9 @@ The list holds every signature field at the top of the form's field list, in ord
 
 ``byteRange`` offsets count bytes in the file or string you opened the document from. ``save()``
 and ``toString()`` write a different file, which the offsets do not fit.
+
+To find changes saved after a signature, compare its ``byteRange`` with ``trailerEnds()``; see
+:ref:`Document facts <document-facts>`.
 
 Treat every value as untrusted input:
 
