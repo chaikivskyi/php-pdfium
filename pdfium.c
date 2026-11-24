@@ -25,6 +25,8 @@ zend_class_entry *pdfium_ce_form_field_option;
 zend_class_entry *pdfium_ce_form_field_flags;
 zend_class_entry *pdfium_ce_metadata;
 zend_class_entry *pdfium_ce_permissions;
+zend_class_entry *pdfium_ce_size;
+zend_class_entry *pdfium_ce_page_mode;
 zend_class_entry *pdfium_ce_rect;
 zend_class_entry *pdfium_ce_color;
 zend_class_entry *pdfium_ce_matrix;
@@ -186,6 +188,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_busy_exception = register_class_Pdfium_BusyException(pdfium_ce_exception);
 	pdfium_ce_metadata = register_class_Pdfium_Metadata();
 	pdfium_ce_permissions = register_class_Pdfium_Permissions();
+	pdfium_ce_size = register_class_Pdfium_Size();
+	pdfium_ce_page_mode = register_class_Pdfium_PageMode();
 	pdfium_ce_rect = register_class_Pdfium_Rect();
 	pdfium_ce_color = register_class_Pdfium_Color();
 	pdfium_ce_matrix = register_class_Pdfium_Matrix();

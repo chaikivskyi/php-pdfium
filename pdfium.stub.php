@@ -105,6 +105,35 @@ final class Document implements \Countable, \IteratorAggregate
     public function count(): int {}
 
     /**
+     * The label of the page at $index as UTF-8, for example "iv" or "A-3", built from the
+     * document's /PageLabels and ending at its first null character; an empty string for an empty
+     * label, as for a range with neither a prefix nor a numbering style; the page number counting
+     * from 1 for a page no range covers; null when the document has no /PageLabels.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws MemoryException when the label would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageLabel(int $index): ?string {}
+
+    /**
+     * The size in points of the page at $index, as Page::width() and height() give it, read
+     * without loading the page.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws FormatException when PDFium cannot read the page's size
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageSize(int $index): Size {}
+
+    /**
+     * How the document asks to be shown when opened (its /PageMode).
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageMode(): PageMode {}
+
+    /**
      * The document information entries; empty or missing ones are null.
      *
      * @throws MemoryException when an entry would not fit under memory_limit
@@ -606,6 +635,17 @@ final readonly class Permissions
     public bool $extractForAccessibility;
     public bool $assemble;
     public bool $printHighQuality;
+
+    private function __construct() {}
+}
+
+/**
+ * A page size in points, as Document::pageSize() returns it.
+ */
+final readonly class Size
+{
+    public float $width;
+    public float $height;
 
     private function __construct() {}
 }
@@ -1835,6 +1875,21 @@ final class Attachment
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function metadata(): AttachmentMetadata {}
+}
+
+/**
+ * How a document asks to be shown when opened (its /PageMode). A missing /PageMode is UseNone; a
+ * name PDFium does not know is Unknown.
+ */
+enum PageMode
+{
+    case Unknown;
+    case UseNone;
+    case UseOutlines;
+    case UseThumbs;
+    case FullScreen;
+    case UseOC;
+    case UseAttachments;
 }
 
 /**

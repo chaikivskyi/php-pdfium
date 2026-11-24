@@ -3,13 +3,105 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_doc.h>
+#include <fpdf_ext.h>
+#include "zend_enum.h"
 #include "zend_exceptions.h"
 
 #define TRAILER_ENDS_INLINE 16
 
+enum { SIZE_SLOT_WIDTH, SIZE_SLOT_HEIGHT };
+
+static const char *const page_mode_cases[] = {
+	"Unknown", "UseNone", "UseOutlines", "UseThumbs", "FullScreen", "UseOC", "UseAttachments",
+};
+
+typedef struct { FPDF_DOCUMENT doc; int index; } label_source;
+
+ZEND_METHOD(Pdfium_Size, __construct)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+}
+
 bool pdfium_info_slots_match(void)
 {
-	return true;
+	return pdfium_slots_named(pdfium_ce_size, "width height");
+}
+
+static unsigned long label_get(void *source, unsigned short *buf, unsigned long bytes)
+{
+	label_source *l = source;
+
+	return FPDF_GetPageLabel(l->doc, l->index, buf, bytes);
+}
+
+ZEND_METHOD(Pdfium_Document, pageLabel)
+{
+	zend_long index;
+	size_t used = 0;
+	bool oom = false;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_LONG(index)
+	ZEND_PARSE_PARAMETERS_END();
+
+	label_source l = {pdfium_this_document(ZEND_THIS)->doc, (int) index};
+
+	if (!pdfium_page_index_enter(l.doc, index, NULL)) {
+		RETURN_THROWS();
+	}
+	unsigned long bytes = label_get(&l, NULL, 0);
+	zend_string *label = pdfium_utf16le_fetch_under_limit_sized(label_get, &l, bytes, &used, &oom);
+	pdfium_leave();
+
+	if (oom) {
+		zend_throw_exception(pdfium_ce_memory_exception, "The page label needs more memory than memory_limit leaves", 0);
+		RETURN_THROWS();
+	}
+	if (!label) {
+		if (bytes >= 2) {
+			RETURN_EMPTY_STRING();
+		}
+		RETURN_NULL();
+	}
+	RETURN_STR(label);
+}
+
+ZEND_METHOD(Pdfium_Document, pageSize)
+{
+	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
+	zend_long index;
+	FS_SIZEF size;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_LONG(index)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_page_index_enter(doc, index, NULL)) {
+		RETURN_THROWS();
+	}
+	bool read = FPDF_GetPageSizeByIndexF(doc, (int) index, &size);
+	pdfium_leave();
+
+	if (!read) {
+		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read the size of page %d", (int) index);
+		RETURN_THROWS();
+	}
+	object_init_ex(return_value, pdfium_ce_size);
+	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), SIZE_SLOT_WIDTH), pdfium_points(size.width));
+	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), SIZE_SLOT_HEIGHT), pdfium_points(size.height));
+}
+
+ZEND_METHOD(Pdfium_Document, pageMode)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	int mode = FPDFDoc_GetPageMode(pdfium_this_document(ZEND_THIS)->doc);
+	pdfium_leave();
+
+	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_page_mode, PDFIUM_CASE_NAME(page_mode_cases, mode - PAGEMODE_UNKNOWN)));
 }
 
 ZEND_METHOD(Pdfium_Document, effectivePermissions)

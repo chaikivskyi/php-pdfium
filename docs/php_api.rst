@@ -43,10 +43,10 @@ Cloning and serializing:
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation` and
        :php:class:`FormField`
      - Not possible.
-   * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Rect`,
-       :php:class:`Char`, :php:class:`Color`, :php:class:`Matrix`, :php:class:`TextMatch`,
-       :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`, :php:class:`Quad`,
-       :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
+   * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
+       :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`Matrix`,
+       :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`,
+       :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
        :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
        :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
@@ -140,6 +140,39 @@ Document
       Returns the same as :php:meth:`pageCount`, so ``count($doc)`` works.
 
       :rtype: int
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pageLabel(int $index) -> ?string
+
+      Returns the label of the page at ``$index`` as UTF-8, for example ``"iv"`` or ``"A-3"``, built
+      from the document's ``/PageLabels``. The label ends at its first null character. Returns
+      ``""`` for an empty label, as for a range with neither a prefix (``/P``) nor a numbering style
+      (``/S``). A page that no range covers gets its page number, counting from 1, such as ``"1"``.
+      Returns ``null`` when the document has no ``/PageLabels``.
+
+      :param int $index: Page number, starting at 0.
+      :rtype: ?string
+      :throws \\ValueError: The index is out of range.
+      :throws MemoryException: The label would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pageSize(int $index) -> Size
+
+      Returns the size of the page at ``$index`` in points, as :php:meth:`Page::width` and
+      :php:meth:`Page::height` give it, without loading the page. See :php:class:`Size`.
+
+      :param int $index: Page number, starting at 0.
+      :rtype: Size
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the page's size.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pageMode() -> PageMode
+
+      Returns how the document asks to be shown when opened (its ``/PageMode``). See
+      :php:class:`PageMode`.
+
+      :rtype: PageMode
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: metadata() -> Metadata
@@ -833,7 +866,8 @@ Permissions
 
 .. php:class:: Permissions
 
-   The permission flags returned by :php:meth:`Document::permissions`: a final, read-only value.
+   The permission flags returned by :php:meth:`Document::permissions` and
+   :php:meth:`Document::effectivePermissions`: a final, read-only value.
    The extension only reports them and never enforces them. For an unencrypted document, all of
    them are ``true``.
 
@@ -868,6 +902,52 @@ Permissions
    .. php:attr:: printHighQuality
 
       ``bool``
+
+
+Size
+----
+
+.. php:class:: Size
+
+   A page size in points, as :php:meth:`Document::pageSize` returns it: a final, read-only value.
+
+   .. php:attr:: width
+
+      ``float``
+
+   .. php:attr:: height
+
+      ``float``
+
+
+PageMode
+--------
+
+.. php:class:: PageMode
+
+   An enum that :php:meth:`Document::pageMode` returns: how the document asks to be shown when
+   opened.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Unknown``
+        - A ``/PageMode`` name PDFium does not know.
+      * - ``UseNone``
+        - Neither outline nor thumbnails visible. Also when there is no ``/PageMode``.
+      * - ``UseOutlines``
+        - The outline (bookmarks) visible.
+      * - ``UseThumbs``
+        - Page thumbnails visible.
+      * - ``FullScreen``
+        - Full-screen mode.
+      * - ``UseOC``
+        - The optional content (layers) panel visible.
+      * - ``UseAttachments``
+        - The attachments panel visible.
 
 
 Page

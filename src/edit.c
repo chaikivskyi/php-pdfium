@@ -33,19 +33,13 @@ ZEND_METHOD(Pdfium_Document, deletePage)
 {
 	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
 	zend_long index;
+	int before;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 		Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_enter()) {
-		RETURN_THROWS();
-	}
-	int before = FPDF_GetPageCount(h->doc);
-
-	if (!in_range(index, before - 1)) {
-		pdfium_leave();
-		pdfium_index_error(1, before, "a page index", "the document has no pages");
+	if (!pdfium_page_index_enter(h->doc, index, &before)) {
 		RETURN_THROWS();
 	}
 	FPDFPage_Delete(h->doc, (int) index);

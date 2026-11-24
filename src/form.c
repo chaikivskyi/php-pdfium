@@ -170,13 +170,6 @@ static void field_leave(field_span *s)
 	pdfium_leave();
 }
 
-static const char *case_name(const char *const *names, size_t count, int value)
-{
-	return value >= 0 && (size_t) value < count ? names[value] : names[0];
-}
-
-#define CASE_NAME(cases, value) case_name(cases, sizeof(cases) / sizeof(cases[0]), value)
-
 static unsigned short *units_take(pdfium_utf16le_getter get, void *source, size_t *count, size_t *used, bool *oom)
 {
 	unsigned long bytes = get(source, NULL, 0);
@@ -241,7 +234,7 @@ ZEND_METHOD(Pdfium_Document, formType)
 	int type = FPDF_GetFormType(pdfium_this_document(ZEND_THIS)->doc);
 
 	pdfium_leave();
-	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_type, CASE_NAME(form_type_cases, type)));
+	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_type, PDFIUM_CASE_NAME(form_type_cases, type)));
 }
 
 ZEND_METHOD(Pdfium_Page, formFields)
@@ -459,7 +452,7 @@ ZEND_METHOD(Pdfium_FormField, options)
 
 static void wrong_type(const char *action, int type, const char *tail)
 {
-	const char *name = CASE_NAME(field_type_cases, type);
+	const char *name = PDFIUM_CASE_NAME(field_type_cases, type);
 
 	zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot %s %s %s field%s", action, strchr("AEIOU", name[0]) ? "an" : "a",
 		name, tail);
@@ -627,7 +620,7 @@ ZEND_METHOD(Pdfium_FormField, type)
 	int type = FPDFAnnot_GetFormFieldType(s.form, s.annot);
 
 	field_leave(&s);
-	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_field_type, CASE_NAME(field_type_cases, type)));
+	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_field_type, PDFIUM_CASE_NAME(field_type_cases, type)));
 }
 
 ZEND_METHOD(Pdfium_FormField, isChecked)

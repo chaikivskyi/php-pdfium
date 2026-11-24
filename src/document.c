@@ -414,6 +414,24 @@ ZEND_METHOD(Pdfium_Document, changingId)
 	file_id(INTERNAL_FUNCTION_PARAM_PASSTHRU, FILEIDTYPE_CHANGING);
 }
 
+bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count)
+{
+	if (!pdfium_enter()) {
+		return false;
+	}
+	int pages = FPDF_GetPageCount(doc);
+
+	if (count) {
+		*count = pages;
+	}
+	if (index >= 0 && index < pages) {
+		return true;
+	}
+	pdfium_leave();
+	pdfium_index_error(1, pages, "a page index", "the document has no pages");
+	return false;
+}
+
 ZEND_METHOD(Pdfium_Document, page)
 {
 	zend_long index;
