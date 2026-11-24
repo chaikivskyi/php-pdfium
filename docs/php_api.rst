@@ -145,10 +145,10 @@ Document
    .. php:method:: pageLabel(int $index) -> ?string
 
       Returns the label of the page at ``$index`` as UTF-8, for example ``"iv"`` or ``"A-3"``, built
-      from the document's ``/PageLabels``. The label ends at its first null character. Returns
-      ``""`` for an empty label, as for a range with neither a prefix (``/P``) nor a numbering style
-      (``/S``). A page that no range covers gets its page number, counting from 1, such as ``"1"``.
-      Returns ``null`` when the document has no ``/PageLabels``.
+      from the document's ``/PageLabels`` and cut at its first null character. An empty label, such
+      as one from a range with neither a prefix (``/P``) nor a numbering style (``/S``), comes back
+      as ``""``. A page outside every range gets its page number, counting from 1, such as ``"1"``.
+      Without ``/PageLabels`` the result is ``null``.
 
       :param int $index: Page number, starting at 0.
       :rtype: ?string
@@ -196,7 +196,7 @@ Document
    .. php:method:: effectivePermissions() -> Permissions
 
       Returns the permission flags for the password used: everything allowed when the document is
-      not encrypted or the owner password unlocked it, otherwise the same flags as
+      not encrypted or the owner password opened it, otherwise the same flags as
       :php:meth:`permissions`. See :php:class:`Permissions`.
 
       :rtype: Permissions
@@ -204,11 +204,11 @@ Document
 
    .. php:method:: version() -> ?int
 
-      Returns the PDF version as 10 × major + minor, for example ``17`` for PDF 1.7. The catalog's
-      ``/Version`` wins over the file header when it is a name of one digit, a dot and one digit,
-      such as ``/2.0``, even when it is lower. Returns ``0`` when neither gives a version, as for a
-      ``%PDF-`` header without digits, and ``null`` for a document that was not read from a file or
-      string; see :ref:`Document facts <document-facts>`.
+      Returns the PDF version as 10 × major + minor, for example ``17`` for PDF 1.7. A catalog
+      ``/Version`` wins over the file header, even when it is lower, but only as a name of one
+      digit, a dot and one digit, such as ``/2.0``. You get ``0`` when neither gives a version, as
+      with a ``%PDF-`` header without digits, and ``null`` for a document that was not read from a
+      file or string; see :ref:`Document facts <document-facts>`.
 
       :rtype: ?int
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -216,8 +216,8 @@ Document
    .. php:method:: hasValidCrossReferenceTable() -> bool
 
       Returns whether PDFium read the file's cross-reference table as it is. ``false`` means PDFium
-      had to rebuild it by scanning the file, which happens with damaged or hand-edited files.
-      Returns ``false`` for a document that was not read from a file or string; see :ref:`Document
+      had to rebuild it by scanning the file, which happens with damaged or hand-edited files. A
+      document that was not read from a file or string also gives ``false``; see :ref:`Document
       facts <document-facts>`.
 
       :rtype: bool
@@ -226,17 +226,28 @@ Document
    .. php:method:: trailerEnds() -> array
 
       Returns the byte offset where each trailer of the file ends, in file order, counted from the
-      file's ``%PDF-`` header as PDFium counts it: for a file with bytes before its header, add
-      their number to compare with a signature's ``/ByteRange``. Each incremental save adds one,
-      so more than one means the file was changed after it was first saved. PDFium keeps each end
-      as a 32-bit number, so an end 4 GiB or more into the file comes back reduced by a multiple of
-      4 GiB. Returns ``[]`` for a document that was not read from a file or string.
+      file's ``%PDF-`` header. Each incremental save adds one, and a linearized file also lists the
+      trailer of its first page. Some ends can be missing, and ends past 4 GiB wrap around; see
+      :ref:`Document facts <document-facts>`. A document that was not read from a file or string
+      gives an empty array.
 
       :rtype: int[]
       :throws MemoryException: The offsets would not fit under ``memory_limit``.
-      :throws FormatException: The document was opened with ``lazy: true`` and its file can no
-         longer be read in full.
+      :throws FormatException: The document was opened with ``lazy: true`` and its file could not
+         be read in full; see :ref:`large-files`.
       :throws PdfiumException: PDFium lists more trailer ends than it counted just before.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: isLinearized() -> ?bool
+
+      Returns whether the file is linearized ("fast web view"), judged from the bytes the document
+      was opened from. A linearized file whose length changed afterwards, even by one byte added at
+      its end, reads as ``false``. You get ``null`` for a document that was not read from a file or
+      string, and when PDFium cannot tell. See :ref:`Document facts <document-facts>`.
+
+      :rtype: ?bool
+      :throws FormatException: The document was opened with ``lazy: true`` and its file could not
+         be read in full; see :ref:`large-files`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: isTagged() -> bool

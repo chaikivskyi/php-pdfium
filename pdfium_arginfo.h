@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: a35f47016a8c822dde051dd28504c71522fe9a10 */
+ * Stub hash: a6adeaa8ff27052ad86384547f619bd12e191b13 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -49,6 +49,9 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_hasValidCr
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_trailerEnds, 0, 0, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_isLinearized, 0, 0, _IS_BOOL, 1)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_isTagged arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
@@ -554,6 +557,7 @@ ZEND_METHOD(Pdfium_Document, effectivePermissions);
 ZEND_METHOD(Pdfium_Document, version);
 ZEND_METHOD(Pdfium_Document, hasValidCrossReferenceTable);
 ZEND_METHOD(Pdfium_Document, trailerEnds);
+ZEND_METHOD(Pdfium_Document, isLinearized);
 ZEND_METHOD(Pdfium_Document, isTagged);
 ZEND_METHOD(Pdfium_Document, language);
 ZEND_METHOD(Pdfium_Document, setLanguage);
@@ -730,6 +734,7 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, version, arginfo_class_Pdfium_Document_version, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, hasValidCrossReferenceTable, arginfo_class_Pdfium_Document_hasValidCrossReferenceTable, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, trailerEnds, arginfo_class_Pdfium_Document_trailerEnds, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, isLinearized, arginfo_class_Pdfium_Document_isLinearized, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, isTagged, arginfo_class_Pdfium_Document_isTagged, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, language, arginfo_class_Pdfium_Document_language, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, setLanguage, arginfo_class_Pdfium_Document_setLanguage, ZEND_ACC_PUBLIC)

@@ -150,7 +150,8 @@ The extension follows PDFium and adds few rules of its own:
    The extension does not check signatures.
 
    Most files from PDF 1.5 on index their objects with a cross-reference stream. For those, PDFium
-   writes the appended index without the ``/Type /XRef`` entry the format requires.
+   writes the appended index without the ``/Type /XRef`` entry the format requires, and without
+   ``endobj``.
 
    PDFium reads the result, but other tools cannot (qpdf, for one), and a signature validator may
    not get as far as the signature.
@@ -188,15 +189,27 @@ The extension follows PDFium and adds few rules of its own:
 .. _document-facts:
 
 **Document facts.**
-   ``version()``, ``hasValidCrossReferenceTable()`` and ``trailerEnds()`` describe the bytes the
-   document was read from. A document from ``create()``, ``extractPages()``, ``merge()`` or
-   ``nUp()`` has none, so they return ``null``, ``false`` and ``[]``.
+   ``version()``, ``hasValidCrossReferenceTable()``, ``trailerEnds()`` and ``isLinearized()``
+   describe the bytes the document was read from. A document from ``create()``,
+   ``extractPages()``, ``merge()`` or ``nUp()`` has none, so they return ``null``, ``false``,
+   ``[]`` and ``null``.
 
-   ``version()`` follows PDFium: a ``/Version`` name in the catalog wins over the ``%PDF-``
-   header, also when it is the lower of the two.
+   ``trailerEnds()`` and ``isLinearized()`` read those bytes again on each call, so edits since
+   loading do not change their answers.
+
+   ``trailerEnds()`` lists one end for the original file and one for each incremental save. A
+   linearized file also lists the trailer of its first page, so two ends do not prove a later save.
+   When ``isLinearized()`` returns ``true``, there was no later save. ``false`` does not prove one:
+   adding even one byte after a linearized file's end makes it ``false``.
 
    ``trailerEnds()`` helps check signatures: a signature whose byte range ends before the last
-   trailer end does not cover the changes saved after it.
+   trailer end does not cover the changes saved after it. A byte range that reaches the last end
+   does not prove the signature covers every change, because PDFium can miss ends. PDFium walks the
+   file object by object from the start and stops at the first object it cannot read.
+
+   ``trailerEnds()`` misses an incremental save that ``save()`` or ``toString()`` made of a file
+   that uses cross-reference streams, and every save after it: the walk stops at the appended index,
+   which lacks ``endobj``.
 
    The ends count from the ``%PDF-`` header, but a signature's byte range counts from the start of
    the file. For a file with bytes before its header, add the number of those bytes to each end
@@ -352,7 +365,10 @@ measurement.
   processes.
 - If the file is truncated or a read fails while the document is open, anything you read from the
   document may come back incomplete without an error, or fail as it would for a damaged file. That
-  covers pages, text, bookmarks, links, attachment contents and ``javaScripts()``.
+  covers pages, text, bookmarks, links, attachment contents, ``javaScripts()``, page labels and
+  sizes, ``pageMode()``, ``version()`` and ``hasValidCrossReferenceTable()``.
+  ``isLinearized()`` and ``trailerEnds()``, which read the file's bytes themselves, throw
+  :php:exc:`Pdfium\\FormatException` instead.
 - From then on, ``save()``, ``toString()``, ``extractPages()``, ``merge()`` and ``nUp()`` throw
   :php:exc:`Pdfium\\FormatException` rather than produce an incomplete copy.
 - ``insertPages()`` throws the same when it reads such a document, as source or as target. It

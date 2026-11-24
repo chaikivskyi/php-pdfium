@@ -46,5 +46,5 @@ directory to ``--with-pdfium``, at your own risk.
 
 The PDFium directory must contain ``include/fpdfview.h``, a ``VERSION`` file with a ``BUILD=`` line,
 and ``lib/libpdfium.so`` (``lib/libpdfium.dylib`` on macOS). Otherwise ``configure`` fails with
-``--with-pdfium=DIR must point at a pdfium-binaries tree``, ``DIR/VERSION not found``, ``DIR/VERSION
-has no BUILD=<number> line`` or ``no libpdfium.so or libpdfium.dylib in DIR/lib``.
+``--with-pdfium=DIR must point at a pdfium-binaries tree``, ``DIR/VERSION not found``,
+``DIR/VERSION has no BUILD=<number> line`` or ``no libpdfium.so or libpdfium.dylib in DIR/lib``.

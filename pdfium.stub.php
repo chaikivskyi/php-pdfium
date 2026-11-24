@@ -152,7 +152,7 @@ final class Document implements \Countable, \IteratorAggregate
 
     /**
      * The permission flags for the password used: everything allowed when the document is not
-     * encrypted or the owner password unlocked it, otherwise the same as permissions(). They are
+     * encrypted or the owner password opened it, otherwise the same as permissions(). They are
      * reported, never enforced.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -177,18 +177,29 @@ final class Document implements \Countable, \IteratorAggregate
     public function hasValidCrossReferenceTable(): bool {}
 
     /**
-     * The byte offset where each trailer of the file ends, counted from the file's %PDF- header,
-     * in file order; more than one means the file was changed after it was first saved. PDFium
-     * keeps each end as a 32-bit number, so an end 4 GiB or more into the file comes back reduced
-     * by a multiple of 4 GiB. Empty for documents from create(), extractPages(), merge() and nUp().
+     * The byte offset where each trailer of the file ends, counted from the file's %PDF- header, in
+     * file order; each incremental save adds one, and a linearized file lists its first-page
+     * trailer too. PDFium can miss ends, and ends 4 GiB or more into the file wrap around. Empty
+     * for documents from create(), extractPages(), merge() and nUp().
      *
      * @return int[]
      * @throws MemoryException when the offsets would not fit under memory_limit
-     * @throws FormatException when the file of a lazily opened document can no longer be read in full
+     * @throws FormatException when the document was opened lazily and its file could not be read in full
      * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function trailerEnds(): array {}
+
+    /**
+     * Whether the file is linearized ("fast web view"), judged from the bytes the document was
+     * opened from: edits since then do not change the answer. False also for a linearized file
+     * whose length changed after it was linearized, as when a byte is added at its end. Null for
+     * documents from create(), extractPages(), merge() and nUp(), and when PDFium cannot tell.
+     *
+     * @throws FormatException when the document was opened lazily and its file could not be read in full
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isLinearized(): ?bool {}
 
     /**
      * Whether the document says it is a tagged PDF (its /MarkInfo has /Marked set). It does not

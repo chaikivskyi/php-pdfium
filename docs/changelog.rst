@@ -15,6 +15,7 @@ Features:
 - ``Document::pageLabel()``, ``pageSize()`` and ``pageMode()``: a page's label, a page's size
   without loading it, and how the document asks to be shown. Value class ``Size`` and the enum
   ``PageMode``.
+- ``Document::isLinearized()``: whether the file was saved for fast web view.
 - ``Document::formType()``: whether the document has an AcroForm, an XFA form or none.
 - ``Page::formFields()`` and ``Page::formFieldAt()``: the page's form fields as ``FormField``
   objects, with their name, tooltip, type, value, checked state, rectangle, options and flags.

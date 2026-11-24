@@ -3,6 +3,7 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_dataavail.h>
 #include <fpdf_doc.h>
 #include <fpdf_ext.h>
 #include "zend_enum.h"
@@ -147,11 +148,9 @@ ZEND_METHOD(Pdfium_Document, hasValidCrossReferenceTable)
 	RETURN_BOOL(valid);
 }
 
-static bool read_from_bytes(FPDF_DOCUMENT doc)
+static bool read_from_bytes(const pdfium_doc_handle *h)
 {
-	int version;
-
-	return FPDF_GetFileVersion(doc, &version);
+	return h->buffer || h->file.access.m_GetBlock;
 }
 
 ZEND_METHOD(Pdfium_Document, trailerEnds)
@@ -162,10 +161,13 @@ ZEND_METHOD(Pdfium_Document, trailerEnds)
 	unsigned int *ends = inline_ends;
 
 	ZEND_PARSE_PARAMETERS_NONE();
+	if (!read_from_bytes(h)) {
+		RETURN_EMPTY_ARRAY();
+	}
 	if (!pdfium_enter()) {
 		RETURN_THROWS();
 	}
-	unsigned long count = read_from_bytes(doc) ? FPDF_GetTrailerEnds(doc, inline_ends, TRAILER_ENDS_INLINE) : 0;
+	unsigned long count = FPDF_GetTrailerEnds(doc, inline_ends, TRAILER_ENDS_INLINE);
 	pdfium_leave();
 
 	if (h->file.read_failed) {
@@ -203,4 +205,62 @@ ZEND_METHOD(Pdfium_Document, trailerEnds)
 	if (ends != inline_ends) {
 		efree(ends);
 	}
+}
+
+static int buffer_block(void *param, unsigned long position, unsigned char *buf, unsigned long size)
+{
+	zend_string *bytes = param;
+
+	if (position > ZSTR_LEN(bytes) || size > ZSTR_LEN(bytes) - position) {
+		return 0;
+	}
+	memcpy(buf, ZSTR_VAL(bytes) + position, size);
+	return 1;
+}
+
+static FPDF_BOOL all_available(FX_FILEAVAIL *avail, size_t offset, size_t size)
+{
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Document, isLinearized)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	FPDF_FILEACCESS buffer_access = {0};
+	FX_FILEAVAIL avail = {.version = 1, .IsDataAvail = all_available};
+	FPDF_FILEACCESS *access = &h->file.access;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!read_from_bytes(h)) {
+		RETURN_NULL();
+	}
+	if (h->buffer) {
+		buffer_access.m_FileLen = ZSTR_LEN(h->buffer);
+		buffer_access.m_GetBlock = buffer_block;
+		buffer_access.m_Param = h->buffer;
+		access = &buffer_access;
+	}
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	int linearized = PDF_LINEARIZATION_UNKNOWN;
+	FPDF_AVAIL checker = FPDFAvail_Create(&avail, access);
+
+	if (checker) {
+		linearized = FPDFAvail_IsLinearized(checker);
+		FPDFAvail_Destroy(checker);
+	}
+	pdfium_leave();
+
+	if (h->file.read_failed) {
+		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
+		RETURN_THROWS();
+	}
+	if (linearized == PDF_LINEARIZED) {
+		RETURN_TRUE;
+	}
+	if (linearized == PDF_NOT_LINEARIZED) {
+		RETURN_FALSE;
+	}
+	RETURN_NULL();
 }
