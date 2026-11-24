@@ -190,31 +190,28 @@ The extension follows PDFium and adds few rules of its own:
 
 **Document facts.**
    ``version()``, ``hasValidCrossReferenceTable()``, ``trailerEnds()`` and ``isLinearized()``
-   describe the bytes the document was read from. A document from ``create()``,
-   ``extractPages()``, ``merge()`` or ``nUp()`` has none, so they return ``null``, ``false``,
-   ``[]`` and ``null``.
+   describe the bytes the document was read from. A document from ``create()``, ``extractPages()``,
+   ``merge()`` or ``nUp()`` has none, so they return ``null``, ``false``, ``[]`` and ``null``. The
+   last two read those bytes again on each call, so edits since loading do not change their answers.
 
-   ``trailerEnds()`` and ``isLinearized()`` read those bytes again on each call, so edits since
-   loading do not change their answers.
+   Use ``trailerEnds()`` to check signatures. A signature whose byte range ends before the last
+   trailer end does not cover what was saved after it. The reverse is not safe to assume: a byte
+   range that reaches the last end can still miss changes, because PDFium walks the file object by
+   object from the start and stops at the first object it cannot read. Its own incremental saves
+   stop it too. For a file that uses cross-reference streams, ``save()`` and ``toString()`` with
+   ``incremental: true`` append an index without ``endobj``, so neither that save nor any later one
+   is listed.
 
-   ``trailerEnds()`` lists one end for the original file and one for each incremental save. A
-   linearized file also lists the trailer of its first page, so two ends do not prove a later save.
-   When ``isLinearized()`` returns ``true``, there was no later save. ``false`` does not prove one:
-   adding even one byte after a linearized file's end makes it ``false``.
+   Expect one end for the original file, one per incremental save, and, in a linearized file, one
+   more for the trailer of its first page. Two ends alone therefore do not prove a later save.
+   ``isLinearized()`` helps only one way: ``true`` rules a later save out, but ``false`` does not
+   prove one, since adding even one byte after a linearized file's end makes it ``false``.
 
-   ``trailerEnds()`` helps check signatures: a signature whose byte range ends before the last
-   trailer end does not cover the changes saved after it. A byte range that reaches the last end
-   does not prove the signature covers every change, because PDFium can miss ends. PDFium walks the
-   file object by object from the start and stops at the first object it cannot read.
-
-   ``trailerEnds()`` misses an incremental save that ``save()`` or ``toString()`` made of a file
-   that uses cross-reference streams, and every save after it: the walk stops at the appended index,
-   which lacks ``endobj``.
-
-   The ends count from the ``%PDF-`` header, but a signature's byte range counts from the start of
-   the file. For a file with bytes before its header, add the number of those bytes to each end
-   before comparing. PDFium keeps each end as a 32-bit number, so in a file of 4 GiB or more an end
-   past that point comes back reduced by a multiple of 4 GiB and cannot be compared.
+   Line the numbers up before comparing them. Ends count from the ``%PDF-`` header, while a
+   signature's byte range counts from the start of the file, so for a file with bytes before its
+   header, add the number of those bytes to each end. PDFium also keeps each end in 32 bits: in a
+   file of 4 GiB or more, an end past that point comes back reduced by a multiple of 4 GiB and
+   cannot be compared.
 
 **Generated appearance streams.**
    PDFium sets up form support for a document the first time either happens:
@@ -495,6 +492,14 @@ its level.
 
 ``bookmarks()`` also goes at most 100 levels deep: entries on the 100th level have no children.
 Real outlines are far shallower.
+
+``findBookmark()`` uses PDFium's own search, which recurses once per outline level, so a crafted
+outline thousands of levels deep could crash it. The extension checks the outline first and throws
+:php:exc:`Pdfium\\FormatException` when it nests deeper than 100 levels.
+
+The entry comes back read the way ``bookmarks()`` reads it, with one difference: loops are checked
+only below that entry. A child that ``bookmarks()`` skipped because it appeared earlier in the
+outline can show up here.
 
 A bookmark or link has a plain destination, an action, or neither. To find the page it leads to,
 read ``destination``:
@@ -1372,9 +1377,16 @@ Rough memory needed:
      - About 500 bytes per result.
    * - ``permanentId()``, ``changingId()``
      - The length of the identifier.
+   * - ``pageLabel()``
+     - About 5 bytes per character.
+   * - ``trailerEnds()``
+     - About 20 bytes per trailer end.
    * - ``bookmarks()``
      - About 2 KB per entry, 5 bytes per character of its title, and the length of its URI or file
        path.
+   * - ``findBookmark()``
+     - About 80 bytes per outline entry, plus what ``bookmarks()`` needs for the entry found and
+       its children.
    * - ``openAction()``, ``closeAction()``
      - About 1 KB, and the length of the URI or file path.
    * - ``javaScripts()``

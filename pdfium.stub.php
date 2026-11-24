@@ -260,12 +260,13 @@ final class Document implements \Countable, \IteratorAggregate
     public function bookmarks(): array {}
 
     /**
-     * The first outline entry, in outline order, whose whole title matches $title, ignoring case
-     * as PDFium does, with its children read the way bookmarks() reads them, starting from the
-     * entry; null when none matches or $title is empty.
+     * The first outline entry, in outline order, whose whole title matches $title, ignoring case as
+     * PDFium does, with its children read the way bookmarks() reads them; null when none matches or
+     * $title is empty.
      *
      * @throws \ValueError when $title is not valid UTF-8 or contains a null byte
-     * @throws MemoryException when the entry would not fit under memory_limit
+     * @throws FormatException when the outline nests deeper than 100 levels
+     * @throws MemoryException when $title, the outline or the entry would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function findBookmark(string $title): ?Bookmark {}

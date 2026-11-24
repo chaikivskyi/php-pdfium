@@ -340,15 +340,15 @@ Document
 
       Returns the first outline entry, in outline order, whose whole title matches ``$title``.
       PDFium ignores case, so ``"chapter 1"`` finds ``"Chapter 1"``. The entry comes with its
-      children, read the way :php:meth:`bookmarks` reads them but starting from the entry: a loop is
-      cut where it comes back to an entry already read below the found one, so a child that
-      :php:meth:`bookmarks` leaves out because it appeared earlier in the outline can appear here.
-      Returns ``null`` when no entry matches or ``$title`` is empty.
+      children, read the way :php:meth:`bookmarks` reads them; see :ref:`navigation`. Returns
+      ``null`` when no entry matches or ``$title`` is empty.
 
       :param string $title: The title, as UTF-8.
       :rtype: ?Bookmark
       :throws \\ValueError: ``$title`` is not valid UTF-8 or contains a null byte.
-      :throws MemoryException: The entry would not fit under ``memory_limit``.
+      :throws FormatException: The outline nests deeper than 100 levels; see :ref:`navigation`.
+      :throws MemoryException: ``$title``, the outline or the entry would not fit under
+         ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: JavaScript
@@ -3300,7 +3300,9 @@ these:
      size;
    - an entry of a page's annotation list is not an annotation;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
-     whose file could not be read in full, or insert pages from or into one.
+     whose file could not be read in full, insert pages from or into one, or call
+     ``trailerEnds()`` or ``isLinearized()`` on one;
+   - :php:meth:`Document::findBookmark` meets an outline nested deeper than 100 levels.
 
 .. php:exception:: PasswordException
 
