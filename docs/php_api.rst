@@ -336,6 +336,21 @@ Document
       :throws MemoryException: The outline would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: findBookmark(string $title) -> ?Bookmark
+
+      Returns the first outline entry, in outline order, whose whole title matches ``$title``.
+      PDFium ignores case, so ``"chapter 1"`` finds ``"Chapter 1"``. The entry comes with its
+      children, read the way :php:meth:`bookmarks` reads them but starting from the entry: a loop is
+      cut where it comes back to an entry already read below the found one, so a child that
+      :php:meth:`bookmarks` leaves out because it appeared earlier in the outline can appear here.
+      Returns ``null`` when no entry matches or ``$title`` is empty.
+
+      :param string $title: The title, as UTF-8.
+      :rtype: ?Bookmark
+      :throws \\ValueError: ``$title`` is not valid UTF-8 or contains a null byte.
+      :throws MemoryException: The entry would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. rubric:: JavaScript
 
    .. php:method:: javaScripts() -> array
@@ -2903,7 +2918,8 @@ Bookmark
 
 .. php:class:: Bookmark
 
-   One entry of the outline from :php:meth:`Document::bookmarks`: a final, read-only value.
+   One entry of the outline from :php:meth:`Document::bookmarks` and
+   :php:meth:`Document::findBookmark`: a final, read-only value.
 
    .. php:attr:: title
 

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: a6adeaa8ff27052ad86384547f619bd12e191b13 */
+ * Stub hash: 676ad2d68093baa7185bdf4ad633e80e26359489 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -68,6 +68,10 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_Pdfium_Document_changingId arginfo_class_Pdfium_Document_language
 
 #define arginfo_class_Pdfium_Document_bookmarks arginfo_class_Pdfium_Document_trailerEnds
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_findBookmark, 0, 1, Pdfium\\Bookmark, 1)
+	ZEND_ARG_TYPE_INFO(0, title, IS_STRING, 0)
+ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_javaScripts arginfo_class_Pdfium_Document_trailerEnds
 
@@ -564,6 +568,7 @@ ZEND_METHOD(Pdfium_Document, setLanguage);
 ZEND_METHOD(Pdfium_Document, permanentId);
 ZEND_METHOD(Pdfium_Document, changingId);
 ZEND_METHOD(Pdfium_Document, bookmarks);
+ZEND_METHOD(Pdfium_Document, findBookmark);
 ZEND_METHOD(Pdfium_Document, javaScripts);
 ZEND_METHOD(Pdfium_Document, attachmentCount);
 ZEND_METHOD(Pdfium_Document, attachments);
@@ -741,6 +746,7 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, permanentId, arginfo_class_Pdfium_Document_permanentId, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, changingId, arginfo_class_Pdfium_Document_changingId, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, bookmarks, arginfo_class_Pdfium_Document_bookmarks, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, findBookmark, arginfo_class_Pdfium_Document_findBookmark, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, javaScripts, arginfo_class_Pdfium_Document_javaScripts, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, attachmentCount, arginfo_class_Pdfium_Document_attachmentCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, attachments, arginfo_class_Pdfium_Document_attachments, ZEND_ACC_PUBLIC)

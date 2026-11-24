@@ -420,11 +420,12 @@ static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FP
 	return obj;
 }
 
-static const char *bookmarks_of(FPDF_DOCUMENT doc, zval *return_value, HashTable *visited, bookmark_level *levels)
+static const char *bookmarks_of(FPDF_DOCUMENT doc, FPDF_BOOKMARK first, bool siblings, zval *return_value,
+	HashTable *visited, bookmark_level *levels)
 {
 	int depth = 1, pages = FPDF_GetPageCount(doc);
 
-	levels[0].next = FPDFBookmark_GetFirstChild(doc, NULL);
+	levels[0].next = first;
 	levels[0].into = return_value;
 	while (depth) {
 		bookmark_level *level = &levels[depth - 1];
@@ -443,7 +444,7 @@ static const char *bookmarks_of(FPDF_DOCUMENT doc, zval *return_value, HashTable
 		zend_hash_index_add_empty_element(visited, (zend_ulong) (uintptr_t) bm);
 		zend_object *obj = bookmark_append(level->into, doc, pages, bm, title_bytes, &a);
 
-		level->next = FPDFBookmark_GetNextSibling(doc, bm);
+		level->next = siblings || depth > 1 ? FPDFBookmark_GetNextSibling(doc, bm) : NULL;
 		if (depth < BOOKMARK_DEPTH) {
 			levels[depth].next = FPDFBookmark_GetFirstChild(doc, bm);
 			levels[depth].into = pdfium_slot(obj, BOOKMARK_CHILDREN);
@@ -466,8 +467,49 @@ ZEND_METHOD(Pdfium_Document, bookmarks)
 	zend_hash_init(&visited, 8, NULL, NULL, 0);
 	array_init(return_value);
 
-	const char *oom = bookmarks_of(h->doc, return_value, &visited, levels);
+	const char *oom = bookmarks_of(h->doc, FPDFBookmark_GetFirstChild(h->doc, NULL), true, return_value, &visited, levels);
 
 	zend_hash_destroy(&visited);
 	pdfium_leave_or_throw(return_value, oom);
+}
+
+ZEND_METHOD(Pdfium_Document, findBookmark)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	bookmark_level levels[BOOKMARK_DEPTH];
+	HashTable visited;
+	zend_string *title;
+	zval found;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_STR(title)
+	ZEND_PARSE_PARAMETERS_END();
+
+	unsigned short *wide = pdfium_utf16_arg(title, 1, "The title needs");
+
+	if (!wide) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter()) {
+		efree(wide);
+		RETURN_THROWS();
+	}
+	FPDF_BOOKMARK bm = FPDFBookmark_Find(h->doc, wide);
+
+	efree(wide);
+	if (!bm) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	zend_hash_init(&visited, 8, NULL, NULL, 0);
+	array_init(&found);
+
+	const char *oom = bookmarks_of(h->doc, bm, false, &found, &visited, levels);
+
+	zend_hash_destroy(&visited);
+	pdfium_leave_or_throw(&found, oom);
+	if (!oom) {
+		RETVAL_COPY(zend_hash_index_find(Z_ARRVAL(found), 0));
+	}
+	zval_ptr_dtor(&found);
 }

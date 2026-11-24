@@ -260,6 +260,17 @@ final class Document implements \Countable, \IteratorAggregate
     public function bookmarks(): array {}
 
     /**
+     * The first outline entry, in outline order, whose whole title matches $title, ignoring case
+     * as PDFium does, with its children read the way bookmarks() reads them, starting from the
+     * entry; null when none matches or $title is empty.
+     *
+     * @throws \ValueError when $title is not valid UTF-8 or contains a null byte
+     * @throws MemoryException when the entry would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function findBookmark(string $title): ?Bookmark {}
+
+    /**
      * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
      * when there are none. The document's open action and document actions, and scripts on pages,
      * links, annotations and form fields, are not included, so an empty result does not mean the
@@ -856,7 +867,7 @@ final readonly class WebLink
 }
 
 /**
- * One entry of the document outline, as Document::bookmarks() returns it.
+ * One entry of the document outline, as Document::bookmarks() and findBookmark() return it.
  */
 final readonly class Bookmark
 {
