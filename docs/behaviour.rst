@@ -53,8 +53,11 @@ The extension follows PDFium and adds few rules of its own:
    Page edits work whatever ``permissions()`` says about modifying or assembling the document, and
    do not change what it reports.
 
-   ``permissions()`` reports the flags of a user without the owner password, even when the owner
-   password opened the document. ``effectivePermissions()`` then reports everything allowed.
+   ``permissions()`` returns the restrictions written in the document. If you open an encrypted
+   document with the owner password, those restrictions no longer apply to you, yet
+   ``permissions()`` still returns them. To see what you can actually do, call
+   ``effectivePermissions()``. With the owner password it reports everything allowed. Otherwise it
+   matches ``permissions()``.
 
 **Removing encryption.**
    ``save()`` and ``toString()`` keep the encryption. Pass ``removeSecurity: true`` to save without
@@ -185,33 +188,6 @@ The extension follows PDFium and adds few rules of its own:
 
    An incremental save keeps the permanent identifier. Compare documents by their content, not
    their bytes.
-
-.. _document-facts:
-
-**Document facts.**
-   ``version()``, ``hasValidCrossReferenceTable()``, ``trailerEnds()`` and ``isLinearized()``
-   describe the bytes the document was read from. A document from ``create()``, ``extractPages()``,
-   ``merge()`` or ``nUp()`` has none, so they return ``null``, ``false``, ``[]`` and ``null``. The
-   last two read those bytes again on each call, so edits since loading do not change their answers.
-
-   Use ``trailerEnds()`` to check signatures. A signature whose byte range ends before the last
-   trailer end does not cover what was saved after it. The reverse is not safe to assume: a byte
-   range that reaches the last end can still miss changes, because PDFium walks the file object by
-   object from the start and stops at the first object it cannot read. Its own incremental saves
-   stop it too. For a file that uses cross-reference streams, ``save()`` and ``toString()`` with
-   ``incremental: true`` append an index without ``endobj``, so neither that save nor any later one
-   is listed.
-
-   Expect one end for the original file, one per incremental save, and, in a linearized file, one
-   more for the trailer of its first page. Two ends alone therefore do not prove a later save.
-   ``isLinearized()`` helps only one way: ``true`` rules a later save out, but ``false`` does not
-   prove one, since adding even one byte after a linearized file's end makes it ``false``.
-
-   Line the numbers up before comparing them. Ends count from the ``%PDF-`` header, while a
-   signature's byte range counts from the start of the file, so for a file with bytes before its
-   header, add the number of those bytes to each end. PDFium also keeps each end in 32 bits: in a
-   file of 4 GiB or more, an end past that point comes back reduced by a multiple of 4 GiB and
-   cannot be compared.
 
 **Generated appearance streams.**
    PDFium sets up form support for a document the first time either happens:
@@ -493,13 +469,11 @@ its level.
 ``bookmarks()`` also goes at most 100 levels deep: entries on the 100th level have no children.
 Real outlines are far shallower.
 
-``findBookmark()`` uses PDFium's own search, which recurses once per outline level, so a crafted
-outline thousands of levels deep could crash it. The extension checks the outline first and throws
-:php:exc:`Pdfium\\FormatException` when it nests deeper than 100 levels.
+``findBookmark()`` throws :php:exc:`Pdfium\\FormatException` for an outline nested deeper than 100
+levels, because PDFium's search could crash on it.
 
-The entry comes back read the way ``bookmarks()`` reads it, with one difference: loops are checked
-only below that entry. A child that ``bookmarks()`` skipped because it appeared earlier in the
-outline can show up here.
+It returns the entry as ``bookmarks()`` would, but checks for loops only below that entry. So it can
+include a child that ``bookmarks()`` skipped as a repeat.
 
 A bookmark or link has a plain destination, an action, or neither. To find the page it leads to,
 read ``destination``:
@@ -747,8 +721,24 @@ The list holds every signature field at the top of the form's field list, in ord
 ``byteRange`` offsets count bytes in the file or string you opened the document from. ``save()``
 and ``toString()`` write a different file, which the offsets do not fit.
 
-To find changes saved after a signature, compare its ``byteRange`` with ``trailerEnds()``; see
-:ref:`Document facts <document-facts>`.
+To find changes saved after a signature, compare its ``byteRange`` with ``trailerEnds()``. If the
+byte range ends before the last trailer end, the signature does not cover what was saved after it.
+
+The opposite does not hold. A byte range that reaches the last end can still miss changes, because
+``trailerEnds()`` can miss ends. PDFium walks the file object by object from the start and stops at
+the first object it cannot read. Its own incremental saves stop it too: for a file with
+cross-reference streams, ``save()`` and ``toString()`` with ``incremental: true`` append an index
+without ``endobj``, so ``trailerEnds()`` lists neither that save nor any later one.
+
+You get one end for the original file and one per incremental save. A linearized file has one more,
+for the trailer of its first page, so two ends alone do not prove a later save. ``isLinearized()``
+helps in one direction only. ``true`` rules out a later save. ``false`` proves nothing, because
+adding even one byte after a linearized file's end turns it ``false``.
+
+Line the numbers up before you compare them. Trailer ends count from the ``%PDF-`` header, but a
+byte range counts from the start of the file. If the file has bytes before its header, add their
+count to each end. PDFium also stores each end in 32 bits. In a file of 4 GiB or more, an end past
+that point comes back reduced by a multiple of 4 GiB, and you cannot compare it.
 
 Treat every value as untrusted input:
 

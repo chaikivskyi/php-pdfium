@@ -61,8 +61,7 @@ Constants:
 
 .. php:const:: VERSION
 
-   The extension's version as a string, for example ``"0.4.0"``, the same as
-   ``phpversion('pdfium')``.
+   The extension's version as a string, the same as ``phpversion('pdfium')``.
 
 
 Document
@@ -208,7 +207,7 @@ Document
       ``/Version`` wins over the file header, even when it is lower, but only as a name of one
       digit, a dot and one digit, such as ``/2.0``. You get ``0`` when neither gives a version, as
       with a ``%PDF-`` header without digits, and ``null`` for a document that was not read from a
-      file or string; see :ref:`Document facts <document-facts>`.
+      file or string.
 
       :rtype: ?int
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -217,8 +216,7 @@ Document
 
       Returns whether PDFium read the file's cross-reference table as it is. ``false`` means PDFium
       had to rebuild it by scanning the file, which happens with damaged or hand-edited files. A
-      document that was not read from a file or string also gives ``false``; see :ref:`Document
-      facts <document-facts>`.
+      document that was not read from a file or string also gives ``false``.
 
       :rtype: bool
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -228,7 +226,8 @@ Document
       Returns the byte offset where each trailer of the file ends, in file order, counted from the
       file's ``%PDF-`` header. Each incremental save adds one, and a linearized file also lists the
       trailer of its first page. Some ends can be missing, and ends past 4 GiB wrap around; see
-      :ref:`Document facts <document-facts>`. A document that was not read from a file or string
+      :ref:`signatures`. It reads the bytes the document was opened from on each call, so edits
+      since then do not change the result. A document that was not read from a file or string
       gives an empty array.
 
       :rtype: int[]
@@ -242,8 +241,8 @@ Document
 
       Returns whether the file is linearized ("fast web view"), judged from the bytes the document
       was opened from. A linearized file whose length changed afterwards, even by one byte added at
-      its end, reads as ``false``. You get ``null`` for a document that was not read from a file or
-      string, and when PDFium cannot tell. See :ref:`Document facts <document-facts>`.
+      its end, reads as ``false``. Edits since opening do not change the result. You get ``null``
+      for a document that was not read from a file or string, and when PDFium cannot tell.
 
       :rtype: ?bool
       :throws FormatException: The document was opened with ``lazy: true`` and its file could not
