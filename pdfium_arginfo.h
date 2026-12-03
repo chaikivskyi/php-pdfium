@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 98072a45c26c75248bddd94efbe622b261a0cbc0 */
+ * Stub hash: ece4e67bca1280f27647d948cec7cf9815c850eb */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -198,6 +198,9 @@ ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_applyToRect, 0, 1, Pdfium\\Rect, 0)
 	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_invert, 0, 0, Pdfium\\Matrix, 1)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Char___construct arginfo_class_Pdfium_Document___construct
@@ -613,6 +616,7 @@ ZEND_METHOD(Pdfium_Matrix, mirror);
 ZEND_METHOD(Pdfium_Matrix, skew);
 ZEND_METHOD(Pdfium_Matrix, apply);
 ZEND_METHOD(Pdfium_Matrix, applyToRect);
+ZEND_METHOD(Pdfium_Matrix, invert);
 ZEND_METHOD(Pdfium_Char, __construct);
 ZEND_METHOD(Pdfium_TextMatch, __construct);
 ZEND_METHOD(Pdfium_WebLink, __construct);
@@ -831,6 +835,7 @@ static const zend_function_entry class_Pdfium_Matrix_methods[] = {
 	ZEND_ME(Pdfium_Matrix, skew, arginfo_class_Pdfium_Matrix_skew, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Matrix, apply, arginfo_class_Pdfium_Matrix_apply, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Matrix, applyToRect, arginfo_class_Pdfium_Matrix_applyToRect, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, invert, arginfo_class_Pdfium_Matrix_invert, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

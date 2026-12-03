@@ -301,3 +301,29 @@ ZEND_METHOD(Pdfium_Matrix, applyToRect)
 	}
 	doubles_init(return_value, pdfium_ce_rect, out, RECT_SLOTS);
 }
+
+ZEND_METHOD(Pdfium_Matrix, invert)
+{
+	double m[MATRIX_SLOTS], out[MATRIX_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_NONE();
+
+	if (!this_matrix(ZEND_THIS, m)) {
+		RETURN_THROWS();
+	}
+	double det = m[MATRIX_A] * m[MATRIX_D] - m[MATRIX_B] * m[MATRIX_C];
+
+	if (!isnormal(det)) {
+		RETURN_NULL();
+	}
+	out[MATRIX_A] = m[MATRIX_D] / det;
+	out[MATRIX_B] = -m[MATRIX_B] / det;
+	out[MATRIX_C] = -m[MATRIX_C] / det;
+	out[MATRIX_D] = m[MATRIX_A] / det;
+	out[MATRIX_E] = -(m[MATRIX_E] * out[MATRIX_A] + m[MATRIX_F] * out[MATRIX_C]);
+	out[MATRIX_F] = -(m[MATRIX_E] * out[MATRIX_B] + m[MATRIX_F] * out[MATRIX_D]);
+	if (!all_finite(out, MATRIX_SLOTS)) {
+		RETURN_NULL();
+	}
+	return_matrix(return_value, out);
+}

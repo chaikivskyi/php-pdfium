@@ -12,6 +12,7 @@ Features:
   or a ``Rect``. The arithmetic matches pypdfium2's ``PdfMatrix``, except that ``rotate()`` brings
   the angle into (-180, 180] first and is exact for multiples of 90 degrees, and that returned
   matrices have no negative zeros.
+- ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
 
 v0.4.0 (2026-11-28)
 -------------------

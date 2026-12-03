@@ -2688,9 +2688,9 @@ Matrix
    :php:meth:`multiply`, :php:meth:`translate`, :php:meth:`scale`, :php:meth:`rotate`,
    :php:meth:`mirror` and :php:meth:`skew` return a new matrix: this one followed by their
    transformation, so ``Matrix::identity()->rotate(90)->translate(0, 612)`` rotates first and then
-   moves. The methods below match pypdfium2's ``PdfMatrix``, except that :php:meth:`rotate` brings
-   the angle into (-180, 180] first and is exact for multiples of 90 degrees. Every returned
-   matrix, unlike pypdfium2's, has 0 where the arithmetic gives -0.
+   moves. pypdfium2's ``PdfMatrix`` has no :php:meth:`invert`; the other methods match it, except
+   that :php:meth:`rotate` brings the angle into (-180, 180] first and is exact for multiples of 90
+   degrees. Every returned matrix, unlike pypdfium2's, has 0 where the arithmetic gives -0.
 
    .. php:method:: multiply(Matrix $other) -> Matrix
 
@@ -2769,6 +2769,17 @@ Matrix
       :throws \\ValueError: A side of ``$rect`` is unset or one its constructor refuses, as in one
          made without its constructor.
       :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: invert() -> ?Matrix
+
+      Returns the inverse, so that ``$m->multiply($m->invert())`` is the identity up to rounding.
+      Returns ``null`` when the determinant ``a·d - b·c`` is 0, overflows or is subnormal (so close
+      to 0 that it has lost precision), or the inverse is not finite. There is no tolerance, so a
+      matrix that would be singular but for rounding, such as ``new Matrix(0.1 * 3, 0.7, 0.3, 0.7)``,
+      gets a huge inverse instead of ``null``.
+
       :throws \\Error: This matrix has a value unset or not finite, as in one made without its
          constructor.
 

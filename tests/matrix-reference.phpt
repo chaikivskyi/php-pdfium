@@ -52,6 +52,8 @@ foreach ([
     Matrix::identity()->rotate(180, true),
     Matrix::identity()->rotate(0, true),
     Matrix::identity()->rotate(-360),
+    Matrix::identity()->invert(),
+    Matrix::identity()->mirror(true, false)->invert(),
     Matrix::identity()->scale(-1, -1)->scale(-1, -1),
 ] as $m) {
     echo json_encode(values($m)), "\n";
@@ -106,6 +108,8 @@ bool(true)
 [-1,0,0,-1,0,0]
 [1,0,0,1,0,0]
 [1,0,0,1,0,0]
+[1,0,0,1,0,0]
+[-1,0,0,1,0,0]
 [1,0,0,1,0,0]
 float(0)
 float(-612)

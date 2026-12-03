@@ -729,6 +729,17 @@ final readonly class Matrix
      *         constructor
      */
     public function applyToRect(Rect $rect): Rect {}
+
+    /**
+     * The inverse, so that $m->multiply($m->invert()) is the identity up to rounding; null when the
+     * determinant a*d - b*c is 0, overflows or is subnormal, or the inverse is not finite. There is
+     * no tolerance, so a matrix that would be singular but for rounding, such as
+     * new Matrix(0.1 * 3, 0.7, 0.3, 0.7), gets a huge inverse instead of null.
+     *
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function invert(): ?Matrix {}
 }
 
 /**
