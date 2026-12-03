@@ -195,7 +195,7 @@ final class Document implements \Countable, \IteratorAggregate
      * Whether the file is linearized ("fast web view"), judged from the bytes the document was
      * opened from: edits since then do not change the answer. False also for a linearized file
      * whose length changed after it was linearized, as when a byte is added at its end. Null for
-     * documents from create(), extractPages(), merge() and nUp(), and when PDFium cannot tell.
+     * documents from create(), extractPages(), merge() and nUp().
      *
      * @throws FormatException when the document was opened lazily and this call could not read its file in
      *         full; the document can still be saved

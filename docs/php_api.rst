@@ -243,7 +243,7 @@ Document
       Returns whether the file is linearized ("fast web view"), judged from the bytes the document
       was opened from. A linearized file whose length changed afterwards, even by one byte added at
       its end, reads as ``false``. Edits since opening do not change the result. You get ``null``
-      for a document that was not read from a file or string, and when PDFium cannot tell.
+      for a document that was not read from a file or string.
 
       :rtype: ?bool
       :throws FormatException: The document was opened with ``lazy: true`` and this call could not
