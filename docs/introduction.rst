@@ -5,9 +5,12 @@ What it does
 ------------
 
 - Open a PDF from a file or a string, with an optional password.
-- Read the page count, metadata, permissions, file identifiers, page sizes, rotation and text.
+- Read the page count, metadata, permissions, file identifiers, PDF version, page labels, page
+  sizes, rotation and text.
+- Read facts about the file: whether it is linearized for fast web view, whether its cross-reference
+  table is valid, and where each trailer ends.
 - Read the outline (bookmarks), link annotations and page open and close actions, with where they
-  lead.
+  lead, and find an outline entry by its title.
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
   and get every character with its position, font and colour.
@@ -84,8 +87,8 @@ build downloads PDFium for you.
       php --ri pdfium
 
 To build without internet access, download ``pdfium-<platform>.tgz`` from the pdfium-binaries
-release yourself. Unpack it so that ``include/`` and ``lib/`` sit side by side, and pass its
-directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
+release yourself. Unpack it so that ``include/``, ``lib/`` and ``VERSION`` sit side by side, and
+pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
 
 .. warning::
 

@@ -341,7 +341,7 @@ ZEND_METHOD(Pdfium_Document, setLanguage)
 	}
 }
 
-ZEND_METHOD(Pdfium_Document, permissions)
+static void permissions_get(INTERNAL_FUNCTION_PARAMETERS, unsigned long (*get)(FPDF_DOCUMENT))
 {
 	static const struct { int bit, r2_bit; const char *key; } flags[] = {
 		{3, 3, "print"}, {4, 4, "modify"}, {5, 5, "copy"}, {6, 6, "annotate"}, {9, 6, "fillForms"},
@@ -354,7 +354,7 @@ ZEND_METHOD(Pdfium_Document, permissions)
 		RETURN_THROWS();
 	}
 	int revision = FPDF_GetSecurityHandlerRevision(doc);
-	unsigned long perms = revision == -1 ? 0xFFFFFFFFUL : FPDF_GetDocUserPermissions(doc);
+	unsigned long perms = revision == -1 ? 0xFFFFFFFFUL : get(doc);
 	bool r2 = revision == 2;
 	pdfium_leave();
 
@@ -368,6 +368,16 @@ ZEND_METHOD(Pdfium_Document, permissions)
 		}
 		zend_update_property_bool(pdfium_ce_permissions, Z_OBJ_P(return_value), flags[i].key, strlen(flags[i].key), allowed);
 	}
+}
+
+ZEND_METHOD(Pdfium_Document, permissions)
+{
+	permissions_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDF_GetDocUserPermissions);
+}
+
+ZEND_METHOD(Pdfium_Document, effectivePermissions)
+{
+	permissions_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDF_GetDocPermissions);
 }
 
 static void file_id(INTERNAL_FUNCTION_PARAMETERS, FPDF_FILEIDTYPE type)
@@ -406,6 +416,24 @@ ZEND_METHOD(Pdfium_Document, permanentId)
 ZEND_METHOD(Pdfium_Document, changingId)
 {
 	file_id(INTERNAL_FUNCTION_PARAM_PASSTHRU, FILEIDTYPE_CHANGING);
+}
+
+bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count)
+{
+	if (!pdfium_enter()) {
+		return false;
+	}
+	int pages = FPDF_GetPageCount(doc);
+
+	if (count) {
+		*count = pages;
+	}
+	if (index >= 0 && index < pages) {
+		return true;
+	}
+	pdfium_leave();
+	pdfium_index_error(1, pages, "a page index", "the document has no pages");
+	return false;
 }
 
 ZEND_METHOD(Pdfium_Document, page)

@@ -148,6 +148,7 @@ normalise(build([
 normalise(unicodeDoc(), 'unicode.pdf');
 normalise(form(true), 'form.pdf');
 normalise(form(false), 'form-empty.pdf');
+sh('qpdf --deterministic-id --linearize ' . escapeshellarg("$dir/text-3pages.pdf") . ' ' . escapeshellarg("$dir/linearized.pdf"));
 
 // qpdf 11 rejects --deterministic-id with encryption and AES-256 keys/IVs are random per run,
 // so existing encrypted fixtures are kept to avoid git churn; delete them to regenerate.

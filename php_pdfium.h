@@ -107,6 +107,8 @@ extern zend_class_entry *pdfium_ce_form_field_option;
 extern zend_class_entry *pdfium_ce_form_field_flags;
 extern zend_class_entry *pdfium_ce_metadata;
 extern zend_class_entry *pdfium_ce_permissions;
+extern zend_class_entry *pdfium_ce_size;
+extern zend_class_entry *pdfium_ce_page_mode;
 extern zend_class_entry *pdfium_ce_rect;
 extern zend_class_entry *pdfium_ce_color;
 extern zend_class_entry *pdfium_ce_matrix;
@@ -232,6 +234,14 @@ void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);
+bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count);
+
+static inline const char *pdfium_case_name(const char *const *names, size_t count, int value)
+{
+	return value >= 0 && (size_t) value < count ? names[value] : names[0];
+}
+
+#define PDFIUM_CASE_NAME(cases, value) pdfium_case_name(cases, sizeof(cases) / sizeof(cases[0]), value)
 
 typedef enum { PDFIUM_INDEXES_OK, PDFIUM_INDEXES_NO_PAGES, PDFIUM_INDEXES_OUT_OF_RANGE } pdfium_indexes_status;
 pdfium_indexes_status pdfium_indexes_from(HashTable *ht, int page_count, int *out);
@@ -239,6 +249,8 @@ void pdfium_throw_indexes_error(pdfium_indexes_status status, int page_count, ui
 void pdfium_indexes_memory_error(void);
 int *pdfium_indexes_checked(HashTable *ht, uint32_t arg, uint32_t *count);
 bool pdfium_is_encrypted(pdfium_doc_handle *h);
+
+bool pdfium_info_slots_match(void);
 
 bool pdfium_navigation_slots_match(void);
 void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
@@ -296,6 +308,7 @@ typedef unsigned long (*pdfium_utf16le_getter)(void *source, unsigned short *buf
 size_t pdfium_utf16le_read(pdfium_utf16le_getter get, void *source, unsigned short *units, unsigned long bytes);
 zend_string *pdfium_utf16le_fetch(pdfium_utf16le_getter get, void *source, unsigned long bytes);
 zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *source, size_t *used, bool *oom);
+zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes, size_t *used, bool *oom);
 size_t pdfium_utf8_encode(uint32_t cp, char *out);
 unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count);
 const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units);

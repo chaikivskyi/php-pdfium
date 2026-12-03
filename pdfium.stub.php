@@ -7,6 +7,23 @@
 
 namespace Pdfium;
 
+/**
+ * The PDFium build the extension was compiled against, for example 8125 for chromium/8125, read
+ * from the VERSION file of the pdfium-binaries tree it was built with.
+ *
+ * @var int
+ * @cvalue PHP_PDFIUM_BUILD
+ */
+const PDFIUM_BUILD = UNKNOWN;
+
+/**
+ * The extension's version, the same as phpversion('pdfium').
+ *
+ * @var string
+ * @cvalue PHP_PDFIUM_VERSION
+ */
+const VERSION = UNKNOWN;
+
 class PdfiumException extends \RuntimeException {}
 
 class FileException extends PdfiumException {}
@@ -88,6 +105,35 @@ final class Document implements \Countable, \IteratorAggregate
     public function count(): int {}
 
     /**
+     * The label of the page at $index as UTF-8, for example "iv" or "A-3", built from the
+     * document's /PageLabels and ending at its first null character; an empty string for an empty
+     * label, as for a range with neither a prefix nor a numbering style; the page number counting
+     * from 1 for a page no range covers; null when the document has no /PageLabels.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws MemoryException when the label would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageLabel(int $index): ?string {}
+
+    /**
+     * The size in points of the page at $index, as Page::width() and height() give it, read
+     * without loading the page.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws FormatException when PDFium cannot read the page's size
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageSize(int $index): Size {}
+
+    /**
+     * How the document asks to be shown when opened (its /PageMode).
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageMode(): PageMode {}
+
+    /**
      * The document information entries; empty or missing ones are null.
      *
      * @throws MemoryException when an entry would not fit under memory_limit
@@ -96,11 +142,66 @@ final class Document implements \Countable, \IteratorAggregate
     public function metadata(): Metadata {}
 
     /**
-     * The document's permission flags; they are reported, never enforced.
+     * The permission flags a user without the owner password gets, even when the owner password
+     * opened the document; effectivePermissions() gives the flags for the password used. They are
+     * reported, never enforced.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function permissions(): Permissions {}
+
+    /**
+     * The permission flags for the password used: everything allowed when the document is not
+     * encrypted or the owner password opened it, otherwise the same as permissions(). They are
+     * reported, never enforced.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function effectivePermissions(): Permissions {}
+
+    /**
+     * The PDF version as 10 × major + minor (17 for PDF 1.7): the catalog's /Version when it is a
+     * name of one digit, a dot and one digit, such as /2.0, otherwise the file header's; 0 when
+     * neither gives one. Null for documents from create(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function version(): ?int {}
+
+    /**
+     * Whether PDFium read the file's cross-reference table without rebuilding it; false for
+     * documents from create(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasValidCrossReferenceTable(): bool {}
+
+    /**
+     * The byte offset where each trailer of the file ends, counted from the file's %PDF- header, in
+     * file order; each incremental save adds one, and a linearized file lists its first-page
+     * trailer too. PDFium can miss ends, and ends 4 GiB or more into the file wrap around. Empty
+     * for documents from create(), extractPages(), merge() and nUp().
+     *
+     * @return int[]
+     * @throws MemoryException when the offsets would not fit under memory_limit
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document then refuses to be saved, as after a failed page load
+     * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function trailerEnds(): array {}
+
+    /**
+     * Whether the file is linearized ("fast web view"), judged from the bytes the document was
+     * opened from: edits since then do not change the answer. False also for a linearized file
+     * whose length changed after it was linearized, as when a byte is added at its end. Null for
+     * documents from create(), extractPages(), merge() and nUp().
+     *
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document can still be saved
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isLinearized(): ?bool {}
 
     /**
      * Whether the document says it is a tagged PDF (its /MarkInfo has /Marked set). It does not
@@ -159,6 +260,17 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function bookmarks(): array {}
+
+    /**
+     * The first outline entry, in outline order, whose whole title matches $title, ignoring case as
+     * PDFium does, with its children read the way bookmarks() reads them; null when none matches.
+     *
+     * @throws \ValueError when $title is empty, is not valid UTF-8 or contains a null byte
+     * @throws FormatException when the outline nests deeper than 100 levels
+     * @throws MemoryException when $title, the outline or the entry would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function findBookmark(string $title): ?Bookmark {}
 
     /**
      * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
@@ -534,7 +646,8 @@ final readonly class Signature
 }
 
 /**
- * The document's permission flags. They are reported, never enforced.
+ * Permission flags, as Document::permissions() and effectivePermissions() return them. They are
+ * reported, never enforced.
  */
 final readonly class Permissions
 {
@@ -546,6 +659,17 @@ final readonly class Permissions
     public bool $extractForAccessibility;
     public bool $assemble;
     public bool $printHighQuality;
+
+    private function __construct() {}
+}
+
+/**
+ * A page size in points, as Document::pageSize() returns it.
+ */
+final readonly class Size
+{
+    public float $width;
+    public float $height;
 
     private function __construct() {}
 }
@@ -854,7 +978,7 @@ final readonly class WebLink
 }
 
 /**
- * One entry of the document outline, as Document::bookmarks() returns it.
+ * One entry of the document outline, as Document::bookmarks() and findBookmark() return it.
  */
 final readonly class Bookmark
 {
@@ -1112,8 +1236,8 @@ final class Page
 
     /**
      * Writes the page's own media box as given; other Page objects at the same index report it too.
-     * width() and height() follow; a media box that does not overlap the crop box leaves them 0.
-     * The change is written by save() and toString().
+     * width(), height() and boundingBox() follow; a media box that does not overlap the crop box
+     * leaves them 0. The change is written by save() and toString().
      *
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
@@ -1134,9 +1258,9 @@ final class Page
 
     /**
      * Writes the page's own crop box as given, without checking that it lies inside the media box;
-     * other Page objects at the same index report it too. width() and height() follow; a crop box
-     * that does not overlap the media box leaves them 0. The change is written by save() and
-     * toString().
+     * other Page objects at the same index report it too. width(), height() and boundingBox()
+     * follow; a crop box that does not overlap the media box leaves them 0. The change is written
+     * by save() and toString().
      *
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
@@ -1208,6 +1332,25 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function setArtBox(Rect $box): void {}
+
+    /**
+     * The area a viewer shows, in points: where the media box and crop box overlap, before
+     * rotation, including boxes the page takes from its page tree; a rectangle of zeros when they
+     * don't overlap. It is not the extent of the page's content.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function boundingBox(): Rect {}
+
+    /**
+     * Whether the page needs an alpha channel to render, as PDFium found while loading it; true for
+     * a blend mode other than Normal or Multiply, but not for opacity or soft masks alone.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasTransparency(): bool {}
 
     /**
      * The whole page as UTF-8, with PDFium's line breaks kept as they are.
@@ -1884,6 +2027,21 @@ final class Attachment
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function metadata(): AttachmentMetadata {}
+}
+
+/**
+ * How a document asks to be shown when opened (its /PageMode). A missing /PageMode is UseNone; a
+ * name PDFium does not know is Unknown.
+ */
+enum PageMode
+{
+    case Unknown;
+    case UseNone;
+    case UseOutlines;
+    case UseThumbs;
+    case FullScreen;
+    case UseOC;
+    case UseAttachments;
 }
 
 /**

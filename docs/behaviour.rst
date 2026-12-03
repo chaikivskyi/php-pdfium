@@ -53,6 +53,12 @@ The extension follows PDFium and adds few rules of its own:
    Page edits work whatever ``permissions()`` says about modifying or assembling the document, and
    do not change what it reports.
 
+   ``permissions()`` returns the restrictions written in the document. If you open an encrypted
+   document with the owner password, those restrictions no longer apply to you, yet
+   ``permissions()`` still returns them. To see what you can actually do, call
+   ``effectivePermissions()``. With the owner password it reports everything allowed. Otherwise it
+   matches ``permissions()``.
+
 **Removing encryption.**
    ``save()`` and ``toString()`` keep the encryption. Pass ``removeSecurity: true`` to save without
    it.
@@ -147,7 +153,8 @@ The extension follows PDFium and adds few rules of its own:
    The extension does not check signatures.
 
    Most files from PDF 1.5 on index their objects with a cross-reference stream. For those, PDFium
-   writes the appended index without the ``/Type /XRef`` entry the format requires.
+   writes the appended index without the ``/Type /XRef`` entry the format requires, and without
+   ``endobj``.
 
    PDFium reads the result, but other tools cannot (qpdf, for one), and a signature validator may
    not get as far as the signature.
@@ -213,7 +220,7 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Default
      - With the option
    * - ``region``
-     - The area where the media box and crop box overlap, at its size after rotation
+     - ``boundingBox()``, at its size after rotation
      - Only that rectangle of the page; see below
    * - ``transparent: true``
      - White background, no transparency
@@ -331,7 +338,10 @@ measurement.
   processes.
 - If the file is truncated or a read fails while the document is open, anything you read from the
   document may come back incomplete without an error, or fail as it would for a damaged file. That
-  covers pages, text, bookmarks, links, attachment contents and ``javaScripts()``.
+  covers pages, text, bookmarks, links, attachment contents, ``javaScripts()``, page labels and
+  sizes, ``pageMode()``, ``version()`` and ``hasValidCrossReferenceTable()``.
+  ``isLinearized()`` and ``trailerEnds()``, which read the file's bytes themselves, throw
+  :php:exc:`Pdfium\\FormatException` instead.
 - From then on, ``save()``, ``toString()``, ``extractPages()``, ``merge()`` and ``nUp()`` throw
   :php:exc:`Pdfium\\FormatException` rather than produce an incomplete copy.
 - ``insertPages()`` throws the same when it reads such a document, as source or as target. It
@@ -409,21 +419,16 @@ Text positions
 Positions are in the PDF's own coordinates: points (1/72 inch), with ``y`` growing upwards. On most
 pages the origin (0, 0) is at the bottom left corner. The page's rotation is not applied.
 
-To mark a character on an image from ``render()``, convert its position to pixels:
+To mark a character on an image from ``render()`` of a page with no rotation, measure from the top
+left corner of the visible area, ``boundingBox()``:
 
 .. code-block:: php
 
-   $across = $char->x * $dpi / 72;
-   $down = ($page->height() - $char->y) * $dpi / 72;
+   $box = $page->boundingBox();
+   $across = ($char->x - $box->left) * $dpi / 72;
+   $down = ($box->top - $char->y) * $dpi / 72;
 
-This holds for a page with no rotation whose visible area, where the media box and crop box
-overlap, starts at 0, 0.
-
-``mediaBox()`` and ``cropBox()`` show where it starts, unless the page takes its boxes from its
-page tree.
-
-For a ``region`` image, measure from the region's top left corner instead. That works on any page
-with no rotation:
+For a ``region`` image, measure from the region's top left corner instead:
 
 .. code-block:: php
 
@@ -463,6 +468,13 @@ its level.
 
 ``bookmarks()`` also goes at most 100 levels deep: entries on the 100th level have no children.
 Real outlines are far shallower.
+
+``findBookmark()`` throws :php:exc:`Pdfium\\FormatException` for an outline nested deeper than 100
+levels, because PDFium's search could crash on it. It does not search what ``bookmarks()`` would
+show of such an outline: matching titles as PDFium does needs PDFium's own search.
+
+It returns the entry as ``bookmarks()`` would, but checks for loops only below that entry. So it can
+include a child that ``bookmarks()`` skipped as a repeat.
 
 A bookmark or link has a plain destination, an action, or neither. To find the page it leads to,
 read ``destination``:
@@ -709,6 +721,25 @@ The list holds every signature field at the top of the form's field list, in ord
 
 ``byteRange`` offsets count bytes in the file or string you opened the document from. ``save()``
 and ``toString()`` write a different file, which the offsets do not fit.
+
+To find changes saved after a signature, compare its ``byteRange`` with ``trailerEnds()``. If the
+byte range ends before the last trailer end, the signature does not cover what was saved after it.
+
+The opposite does not hold. A byte range that reaches the last end can still miss changes, because
+``trailerEnds()`` can miss ends. PDFium walks the file object by object from the start and stops at
+the first object it cannot read. Its own incremental saves stop it too: for a file with
+cross-reference streams, ``save()`` and ``toString()`` with ``incremental: true`` append an index
+without ``endobj``, so ``trailerEnds()`` lists neither that save nor any later one.
+
+You get one end for the original file and one per incremental save. A linearized file has one more,
+for the trailer of its first page, so two ends alone do not prove a later save. ``isLinearized()``
+helps in one direction only. ``true`` rules out a later save. ``false`` proves nothing, because
+adding even one byte after a linearized file's end turns it ``false``.
+
+Line the numbers up before you compare them. Trailer ends count from the ``%PDF-`` header, but a
+byte range counts from the start of the file. If the file has bytes before its header, add their
+count to each end. PDFium also stores each end in 32 bits. In a file of 4 GiB or more, an end past
+that point comes back reduced by a multiple of 4 GiB, and you cannot compare it.
 
 Treat every value as untrusted input:
 
@@ -1208,8 +1239,8 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
    box, a crop box, or resources such as fonts and images. The pages in a group take these on
    unless they have their own.
 
-   ``rotation()``, ``width()`` and ``height()`` include what a page takes on. A box getter returns
-   ``null`` for a box the page takes on.
+   ``rotation()``, ``width()``, ``height()`` and ``boundingBox()`` include what a page takes on. A
+   box getter returns ``null`` for a box the page takes on.
 
    ``addPage()`` gives the new page its own rotation of 0. Where the group's crop box would clip
    it, ``addPage()`` also gives it its own crop box the size of the page.
@@ -1224,10 +1255,9 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
 
    A page moved to the end of the document takes what is set for the whole tree.
 
-   The size and rotation can then differ from before. To keep them, read them before the move and
-   set them afterwards, with the media box and crop box.
-
-   ``width()`` and ``height()`` are measured after rotation, hence the swap:
+   The size and rotation can then differ from before. To keep them, read the rotation and the media
+   and crop boxes before the move, and set them afterwards. For a box the page takes from its group,
+   the getter returns ``null``, so set the visible area, ``boundingBox()``, instead:
 
    .. code-block:: php
 
@@ -1235,26 +1265,18 @@ The edits leave ``metadata()`` as it was, except that ``insertPages()`` sets the
       $r = $page->rotation();
       $media = $page->mediaBox();
       $crop = $page->cropBox();
-      [$w, $h] = $r % 180 ? [$page->height(), $page->width()] : [$page->width(), $page->height()];
-      $c = $crop ?? $media ?? new Pdfium\Rect(0, 0, 0, 0);
-      $shown = new Pdfium\Rect($c->left, $c->bottom, $c->left + $w, $c->bottom + $h);
+      $shown = $page->boundingBox();
       $doc->movePages([$i], $to);
       $moved = $doc->page($to);
       $moved->setRotation($r);
       $moved->setMediaBox($media ?? $shown);
       $moved->setCropBox($crop ?? $shown);
 
-   ``$shown`` is the visible area. The recipe puts it at the corner of the page's own crop box,
-   else of its own media box, else at the point 0, 0, which is right in most files.
+   You cannot set fonts and images, so a moved page that took them from its old group can draw and
+   extract its text differently.
 
-   You cannot read where a box the page takes from its group starts. So if the visible area started
-   elsewhere, the content shifts.
-
-   You cannot set fonts and images at all, so a moved page that took them from its old group can
-   draw and extract its text differently.
-
-   A ``Page`` held from before a move reports the new ``rotation()`` but keeps its old ``width()``
-   and ``height()``, and ``render()`` draws it at the old size.
+   A ``Page`` held from before a move reports the new ``rotation()`` but keeps its old ``width()``,
+   ``height()`` and ``boundingBox()``, and ``render()`` draws it at the old size.
 
    That lasts until you call ``setRotation()`` or a box setter on a ``Page`` at its index.
    ``Document::page()`` gives a ``Page`` with the current size.
@@ -1346,9 +1368,16 @@ Rough memory needed:
      - About 500 bytes per result.
    * - ``permanentId()``, ``changingId()``
      - The length of the identifier.
+   * - ``pageLabel()``
+     - About 5 bytes per character.
+   * - ``trailerEnds()``
+     - About 20 bytes per trailer end.
    * - ``bookmarks()``
      - About 2 KB per entry, 5 bytes per character of its title, and the length of its URI or file
        path.
+   * - ``findBookmark()``
+     - About 80 bytes per outline entry, plus what ``bookmarks()`` needs for the entry found and
+       its children.
    * - ``openAction()``, ``closeAction()``
      - About 1 KB, and the length of the URI or file path.
    * - ``javaScripts()``
