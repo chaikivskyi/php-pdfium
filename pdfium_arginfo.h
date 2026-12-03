@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 7bbe8c292929456ed40adcd753183687de2ab51f */
+ * Stub hash: 98072a45c26c75248bddd94efbe622b261a0cbc0 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -164,6 +164,40 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Matrix___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_identity, 0, 0, Pdfium\\Matrix, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_multiply, 0, 1, Pdfium\\Matrix, 0)
+	ZEND_ARG_OBJ_INFO(0, other, Pdfium\\Matrix, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_translate, 0, 2, Pdfium\\Matrix, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Matrix_scale arginfo_class_Pdfium_Matrix_translate
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_rotate, 0, 1, Pdfium\\Matrix, 0)
+	ZEND_ARG_TYPE_INFO(0, degrees, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, counterClockwise, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_mirror, 0, 2, Pdfium\\Matrix, 0)
+	ZEND_ARG_TYPE_INFO(0, x, _IS_BOOL, 0)
+	ZEND_ARG_TYPE_INFO(0, y, _IS_BOOL, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_skew, 0, 2, Pdfium\\Matrix, 0)
+	ZEND_ARG_TYPE_INFO(0, xDegrees, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, yDegrees, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_apply, 0, 1, Pdfium\\Point, 0)
+	ZEND_ARG_OBJ_INFO(0, point, Pdfium\\Point, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_applyToRect, 0, 1, Pdfium\\Rect, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Char___construct arginfo_class_Pdfium_Document___construct
@@ -571,6 +605,14 @@ ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
 ZEND_METHOD(Pdfium_Matrix, __construct);
 ZEND_METHOD(Pdfium_Matrix, identity);
+ZEND_METHOD(Pdfium_Matrix, multiply);
+ZEND_METHOD(Pdfium_Matrix, translate);
+ZEND_METHOD(Pdfium_Matrix, scale);
+ZEND_METHOD(Pdfium_Matrix, rotate);
+ZEND_METHOD(Pdfium_Matrix, mirror);
+ZEND_METHOD(Pdfium_Matrix, skew);
+ZEND_METHOD(Pdfium_Matrix, apply);
+ZEND_METHOD(Pdfium_Matrix, applyToRect);
 ZEND_METHOD(Pdfium_Char, __construct);
 ZEND_METHOD(Pdfium_TextMatch, __construct);
 ZEND_METHOD(Pdfium_WebLink, __construct);
@@ -781,6 +823,14 @@ static const zend_function_entry class_Pdfium_Color_methods[] = {
 static const zend_function_entry class_Pdfium_Matrix_methods[] = {
 	ZEND_ME(Pdfium_Matrix, __construct, arginfo_class_Pdfium_Matrix___construct, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Matrix, identity, arginfo_class_Pdfium_Matrix_identity, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Matrix, multiply, arginfo_class_Pdfium_Matrix_multiply, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, translate, arginfo_class_Pdfium_Matrix_translate, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, scale, arginfo_class_Pdfium_Matrix_scale, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, rotate, arginfo_class_Pdfium_Matrix_rotate, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, mirror, arginfo_class_Pdfium_Matrix_mirror, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, skew, arginfo_class_Pdfium_Matrix_skew, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, apply, arginfo_class_Pdfium_Matrix_apply, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, applyToRect, arginfo_class_Pdfium_Matrix_applyToRect, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

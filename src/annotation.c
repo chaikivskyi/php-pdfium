@@ -10,7 +10,6 @@
 #define STROKE_BYTES 128
 
 enum { BORDER_HORIZONTAL_RADIUS, BORDER_VERTICAL_RADIUS, BORDER_WIDTH };
-enum { POINT_X, POINT_Y };
 
 typedef struct { FPDF_ANNOTATION annot; FPDF_BYTESTRING key; } value_source;
 typedef struct { FPDF_ANNOTATION annot; FPDF_ANNOT_APPEARANCEMODE mode; } appearance_source;
@@ -48,14 +47,14 @@ ZEND_METHOD(Pdfium_Border, __construct)
 ZEND_METHOD(Pdfium_Point, __construct)
 {
 	static const char *const names[] = {"x", "y"};
-	double coords[2];
+	double coords[POINT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
 		Z_PARAM_DOUBLE(coords[POINT_X])
 		Z_PARAM_DOUBLE(coords[POINT_Y])
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_point, names, coords, 2)) {
+	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_point, names, coords, POINT_SLOTS)) {
 		RETURN_THROWS();
 	}
 }
@@ -86,8 +85,8 @@ static void points_init(zval *zv, const FS_POINTF *points, unsigned long count)
 
 static const char *point_read(const zval *zp, FS_POINTF *out)
 {
-	double coords[2];
-	const char *fault = pdfium_coords_fault(zp, coords, 2);
+	double coords[POINT_SLOTS];
+	const char *fault = pdfium_coords_fault(zp, coords, POINT_SLOTS);
 
 	if (fault) {
 		return fault;

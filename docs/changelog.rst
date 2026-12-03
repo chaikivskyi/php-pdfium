@@ -7,6 +7,11 @@ Unreleased
 Features:
 
 - Create ``Matrix`` with ``new``, which defaults to the identity, or with ``Matrix::identity()``.
+- ``Matrix::multiply()``, ``translate()``, ``scale()``, ``rotate()``, ``mirror()`` and ``skew()``
+  combine transformations into a new matrix, and ``apply()`` and ``applyToRect()`` map a ``Point``
+  or a ``Rect``. The arithmetic matches pypdfium2's ``PdfMatrix``, except that ``rotate()`` brings
+  the angle into (-180, 180] first and is exact for multiples of 90 degrees, and that returned
+  matrices have no negative zeros.
 
 v0.4.0 (2026-11-28)
 -------------------

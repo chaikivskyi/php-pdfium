@@ -96,10 +96,10 @@ ZEND_METHOD(Pdfium_WebLink, __construct)
 	ZEND_PARSE_PARAMETERS_NONE();
 }
 
-static bool coords_finite(const double *coords, uint32_t count)
+bool pdfium_args_finite(const double *args, uint32_t count)
 {
 	for (uint32_t i = 0; i < count; i++) {
-		if (!zend_finite(coords[i])) {
+		if (!zend_finite(args[i])) {
 			zend_argument_value_error(i + 1, "must be finite");
 			return false;
 		}
@@ -120,10 +120,10 @@ static bool coords_write(zval *self, zend_class_entry *ce, const char *const *na
 
 bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count)
 {
-	return coords_finite(coords, count) && coords_write(self, ce, names, coords, count);
+	return pdfium_args_finite(coords, count) && coords_write(self, ce, names, coords, count);
 }
 
-static const char *coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite)
+const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite)
 {
 	bool finite = true;
 
@@ -142,7 +142,7 @@ static const char *coords_read(const zval *zv, double *coords, int count, const 
 
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count)
 {
-	return coords_read(zv, coords, count, "every coordinate set", "finite coordinates");
+	return pdfium_coords_read(zv, coords, count, "every coordinate set", "finite coordinates");
 }
 
 ZEND_METHOD(Pdfium_Rect, __construct)
@@ -157,7 +157,7 @@ ZEND_METHOD(Pdfium_Rect, __construct)
 		Z_PARAM_DOUBLE(sides[RECT_TOP])
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!coords_finite(sides, RECT_SLOTS)) {
+	if (!pdfium_args_finite(sides, RECT_SLOTS)) {
 		RETURN_THROWS();
 	}
 	if (sides[RECT_LEFT] > sides[RECT_RIGHT]) {
@@ -1049,7 +1049,7 @@ bool pdfium_rect_sides(const zval *zr, double *sides)
 const char *pdfium_rect_fault(const zval *zr, double *sides)
 {
 	static const char order[] = "finite sides, with left not greater than right and bottom not greater than top";
-	const char *fault = coords_read(zr, sides, RECT_SLOTS, "every side set", order);
+	const char *fault = pdfium_coords_read(zr, sides, RECT_SLOTS, "every side set", order);
 
 	if (fault) {
 		return fault;

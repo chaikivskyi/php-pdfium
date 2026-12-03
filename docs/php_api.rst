@@ -21,12 +21,14 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Rect`
      - Create it with ``new`` and pass it to :php:meth:`TextPage::textIn`,
        :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`,
-       :php:meth:`Annotation::setRect` or a box setter such as :php:meth:`Page::setCropBox`.
+       :php:meth:`Annotation::setRect`, :php:meth:`Matrix::applyToRect` or a box setter such as
+       :php:meth:`Page::setCropBox`.
    * - :php:class:`Quad`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addQuadPoints` and
        :php:meth:`Annotation::setQuadPoints`.
    * - :php:class:`Point`
-     - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke`.
+     - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
+       :php:meth:`Matrix::apply`.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity`, or read :php:attr:`Char::matrix`.
    * - Everything else
@@ -2485,12 +2487,12 @@ Rect
    :ref:`text-positions`.
 
    :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
-   :php:meth:`Annotation::rect`, :php:attr:`Link::rect` and the box getters such as
-   :php:meth:`Page::cropBox` return them.
+   :php:meth:`Annotation::rect`, :php:attr:`Link::rect`, :php:meth:`Matrix::applyToRect` and the
+   box getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
-   :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect` or a
-   box setter such as :php:meth:`Page::setCropBox`.
+   :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect`,
+   :php:meth:`Matrix::applyToRect` or a box setter such as :php:meth:`Page::setCropBox`.
 
    The box setters need ``left`` less than ``right`` and ``bottom`` less than ``top``; the
    constructor also accepts them equal.
@@ -2682,6 +2684,93 @@ Matrix
    .. php:staticmethod:: identity() -> Matrix
 
       Returns the identity matrix ``[1 0 0 1 0 0]``, which leaves every point where it is.
+
+   :php:meth:`multiply`, :php:meth:`translate`, :php:meth:`scale`, :php:meth:`rotate`,
+   :php:meth:`mirror` and :php:meth:`skew` return a new matrix: this one followed by their
+   transformation, so ``Matrix::identity()->rotate(90)->translate(0, 612)`` rotates first and then
+   moves. The methods below match pypdfium2's ``PdfMatrix``, except that :php:meth:`rotate` brings
+   the angle into (-180, 180] first and is exact for multiples of 90 degrees. Every returned
+   matrix, unlike pypdfium2's, has 0 where the arithmetic gives -0.
+
+   .. php:method:: multiply(Matrix $other) -> Matrix
+
+      Returns this matrix followed by ``$other``.
+
+      :throws \\ValueError: A value of ``$other`` is unset or not finite, as in one made without its
+         constructor.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: translate(float $x, float $y) -> Matrix
+
+      Returns this matrix followed by shifting x by ``$x`` and y by ``$y``.
+
+      :throws \\ValueError: An argument is not finite.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: scale(float $x, float $y) -> Matrix
+
+      Returns this matrix followed by scaling x by ``$x`` and y by ``$y``.
+
+      :throws \\ValueError: An argument is not finite.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: rotate(float $degrees, bool $counterClockwise = false) -> Matrix
+
+      Returns this matrix followed by a rotation around the origin, clockwise unless
+      ``$counterClockwise`` is true. It first brings the angle into (-180, 180], so angles that
+      differ by a multiple of 360 give the same matrix. A multiple of 90 degrees rotates exactly:
+      the cosine of 90 degrees comes out as 0 rather than a tiny number.
+
+      :throws \\ValueError: ``$degrees`` is not finite.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: mirror(bool $x, bool $y) -> Matrix
+
+      Returns this matrix followed by negating x (flipping around the y axis) when ``$x`` is true,
+      and y (flipping around the x axis) when ``$y`` is true.
+
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: skew(float $xDegrees, float $yDegrees) -> Matrix
+
+      Returns this matrix followed by a skew: y grows by ``tan($xDegrees)`` times x, and x by
+      ``tan($yDegrees)`` times y. Unlike :php:meth:`rotate`, it treats no angle specially: the
+      tangent of 180 degrees comes out as a tiny number rather than 0, and that of 90 degrees as a
+      huge one rather than infinite, so ``skew(90, 0)`` returns a matrix instead of throwing.
+
+      :throws \\ValueError: An argument is not finite.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: apply(Point $point) -> Point
+
+      Returns where this matrix maps ``$point``.
+
+      :throws \\ValueError: A coordinate of ``$point`` is unset or not finite, as in one made
+         without its constructor.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
+
+   .. php:method:: applyToRect(Rect $rect) -> Rect
+
+      Returns the bounding box of the four corners of ``$rect`` after this matrix maps them.
+
+      :throws \\ValueError: A side of ``$rect`` is unset or one its constructor refuses, as in one
+         made without its constructor.
+      :throws \\ArithmeticError: The result is not finite.
+      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
+         constructor.
 
    .. php:attr:: a
 
@@ -2882,8 +2971,10 @@ Point
 .. php:class:: Point
 
    A point, with ``x`` and ``y`` in points and ``y`` growing upwards: a final, read-only value.
-   :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line` and
-   :php:meth:`Annotation::inkStrokes` return them.
+   :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line`,
+   :php:meth:`Annotation::inkStrokes` and :php:meth:`Matrix::apply` return them.
+
+   Create one to pass to :php:meth:`Annotation::addInkStroke` or :php:meth:`Matrix::apply`.
 
    .. php:method:: __construct(float $x, float $y)
 

@@ -87,6 +87,7 @@ typedef struct { int index; int order; } pdfium_moved_page;
 
 enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
 enum { COLOR_SLOTS = 4 };
+enum { POINT_X, POINT_Y, POINT_SLOTS };
 enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
 
 extern zend_class_entry *pdfium_ce_document;
@@ -220,7 +221,9 @@ double pdfium_points(float value);
 float pdfium_float_side(double value);
 bool pdfium_rect_sides(const zval *zr, double *sides);
 const char *pdfium_rect_fault(const zval *zr, double *sides);
+bool pdfium_args_finite(const double *args, uint32_t count);
 bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count);
+const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite);
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);

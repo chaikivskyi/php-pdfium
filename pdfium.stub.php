@@ -619,7 +619,8 @@ final readonly class Color
 }
 
 /**
- * A PDF transformation matrix [a b c d e f]: x' = a*x + c*y + e, y' = b*x + d*y + f.
+ * A PDF transformation matrix [a b c d e f]: x' = a*x + c*y + e, y' = b*x + d*y + f. The matrices
+ * its methods return have no negative zeros.
  */
 final readonly class Matrix
 {
@@ -641,6 +642,93 @@ final readonly class Matrix
      * The identity matrix [1 0 0 1 0 0], which leaves every point where it is.
      */
     public static function identity(): Matrix {}
+
+    /**
+     * This matrix followed by $other: the result applies this matrix first, then $other.
+     *
+     * @throws \ValueError when a value of $other is unset or not finite, as in one made without its
+     *         constructor
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function multiply(Matrix $other): Matrix {}
+
+    /**
+     * This matrix followed by shifting x by $x and y by $y.
+     *
+     * @throws \ValueError when an argument is not finite
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function translate(float $x, float $y): Matrix {}
+
+    /**
+     * This matrix followed by scaling x by $x and y by $y.
+     *
+     * @throws \ValueError when an argument is not finite
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function scale(float $x, float $y): Matrix {}
+
+    /**
+     * This matrix followed by a rotation around the origin, clockwise unless $counterClockwise is
+     * true. The angle is first brought into (-180, 180], so angles that differ by a multiple of 360
+     * give the same matrix. A multiple of 90 degrees rotates exactly.
+     *
+     * @throws \ValueError when $degrees is not finite
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function rotate(float $degrees, bool $counterClockwise = false): Matrix {}
+
+    /**
+     * This matrix followed by negating x (flipping around the y axis) when $x is true, and y (flipping
+     * around the x axis) when $y is true.
+     *
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function mirror(bool $x, bool $y): Matrix {}
+
+    /**
+     * This matrix followed by a skew: y grows by tan($xDegrees) times x, and x by tan($yDegrees) times y.
+     * Unlike rotate(), it treats no angle specially: the tangent of 180 degrees comes out as a tiny
+     * number rather than 0, and that of 90 degrees as a huge one rather than infinite, so skew(90, 0)
+     * returns a matrix instead of throwing.
+     *
+     * @throws \ValueError when an argument is not finite
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function skew(float $xDegrees, float $yDegrees): Matrix {}
+
+    /**
+     * Where this matrix maps $point.
+     *
+     * @throws \ValueError when a coordinate of $point is unset or not finite, as in one made without its
+     *         constructor
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function apply(Point $point): Point {}
+
+    /**
+     * The bounding box of the four corners of $rect after this matrix maps them.
+     *
+     * @throws \ValueError when a side of $rect is unset or one its constructor refuses, as in one made
+     *         without it
+     * @throws \ArithmeticError when the result is not finite
+     * @throws \Error when this matrix has a value unset or not finite, as in one made without its
+     *         constructor
+     */
+    public function applyToRect(Rect $rect): Rect {}
 }
 
 /**
