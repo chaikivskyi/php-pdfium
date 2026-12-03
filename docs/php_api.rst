@@ -5,8 +5,8 @@ PHP API
 
 All classes live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact signatures.
 
-You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad` and
-:php:class:`Point`. Get the others as follows:
+You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad`,
+:php:class:`Point` and :php:class:`Matrix`. Get the others as follows:
 
 .. list-table::
    :header-rows: 1
@@ -27,6 +27,8 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
        :php:meth:`Annotation::setQuadPoints`.
    * - :php:class:`Point`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke`.
+   * - :php:class:`Matrix`
+     - Create it with ``new`` or :php:meth:`Matrix::identity`, or read :php:attr:`Char::matrix`.
    * - Everything else
      - Get it from the document.
 
@@ -2666,9 +2668,20 @@ Matrix
 
 .. php:class:: Matrix
 
-   A PDF transformation matrix ``[a b c d e f]``, from :php:attr:`Char::matrix`: a final, read-only
-   value. A point ``x, y`` maps to ``a·x + c·y + e, b·x + d·y + f``. ``e`` and ``f`` are the
-   translation; ``a b c d`` hold the scale, rotation and skew.
+   A PDF transformation matrix ``[a b c d e f]``: a final, read-only value. Create one with
+   ``new`` or :php:meth:`Matrix::identity`, or read one from :php:attr:`Char::matrix`. A point
+   ``x, y`` maps to ``a·x + c·y + e, b·x + d·y + f``. ``e`` and ``f`` are the translation;
+   ``a b c d`` hold the scale, rotation and skew.
+
+   .. php:method:: __construct(float $a = 1.0, float $b = 0.0, float $c = 0.0, float $d = 1.0, float $e = 0.0, float $f = 0.0)
+
+      Makes the identity when called with no arguments.
+
+      :throws \\ValueError: A value is not finite.
+
+   .. php:staticmethod:: identity() -> Matrix
+
+      Returns the identity matrix ``[1 0 0 1 0 0]``, which leaves every point where it is.
 
    .. php:attr:: a
 

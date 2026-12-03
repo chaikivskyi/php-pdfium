@@ -87,6 +87,7 @@ typedef struct { int index; int order; } pdfium_moved_page;
 
 enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
 enum { COLOR_SLOTS = 4 };
+enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
 
 extern zend_class_entry *pdfium_ce_document;
 extern zend_class_entry *pdfium_ce_page;
@@ -203,6 +204,7 @@ bool pdfium_page_handle_enter(pdfium_page_handle *ph);
 bool pdfium_page_enter(zval *self);
 void pdfium_text_page_free_obj(zend_object *obj);
 bool pdfium_text_slots_match(void);
+bool pdfium_matrix_slots_match(void);
 zend_object *pdfium_page_new(pdfium_doc_handle *h);
 zend_object *pdfium_page_attach(zend_object *obj, FPDF_PAGE page, int index);
 zend_object *pdfium_page_load(pdfium_doc_handle *h, zend_long index, int *page_count);
@@ -223,6 +225,7 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
+void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);

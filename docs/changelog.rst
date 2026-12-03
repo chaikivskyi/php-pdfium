@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+Features:
+
+- Create ``Matrix`` with ``new``, which defaults to the identity, or with ``Matrix::identity()``.
+
 v0.4.0 (2026-11-28)
 -------------------
 

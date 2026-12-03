@@ -243,6 +243,10 @@ PHP_MINIT_FUNCTION(pdfium)
 		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/text.c do not match pdfium.stub.php");
 		return FAILURE;
 	}
+	if (!pdfium_matrix_slots_match()) {
+		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/matrix.c do not match pdfium.stub.php");
+		return FAILURE;
+	}
 	if (!pdfium_navigation_slots_match()) {
 		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/navigation.c do not match pdfium.stub.php");
 		return FAILURE;

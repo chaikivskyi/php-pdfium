@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 0925fc2d9179b565ff4229269ec6ee0afe37b25a */
+ * Stub hash: 7bbe8c292929456ed40adcd753183687de2ab51f */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -154,7 +154,17 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Color___construct arginfo_class_Pdfium_Document___construct
 
-#define arginfo_class_Pdfium_Matrix___construct arginfo_class_Pdfium_Document___construct
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Matrix___construct, 0, 0, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, a, IS_DOUBLE, 0, "1.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, b, IS_DOUBLE, 0, "0.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, c, IS_DOUBLE, 0, "0.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, d, IS_DOUBLE, 0, "1.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, e, IS_DOUBLE, 0, "0.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, f, IS_DOUBLE, 0, "0.0")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Matrix_identity, 0, 0, Pdfium\\Matrix, 0)
+ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Char___construct arginfo_class_Pdfium_Document___construct
 
@@ -560,6 +570,7 @@ ZEND_METHOD(Pdfium_FormFieldFlags, __construct);
 ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
 ZEND_METHOD(Pdfium_Matrix, __construct);
+ZEND_METHOD(Pdfium_Matrix, identity);
 ZEND_METHOD(Pdfium_Char, __construct);
 ZEND_METHOD(Pdfium_TextMatch, __construct);
 ZEND_METHOD(Pdfium_WebLink, __construct);
@@ -768,7 +779,8 @@ static const zend_function_entry class_Pdfium_Color_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_Matrix_methods[] = {
-	ZEND_ME(Pdfium_Matrix, __construct, arginfo_class_Pdfium_Matrix___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_Matrix, __construct, arginfo_class_Pdfium_Matrix___construct, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Matrix, identity, arginfo_class_Pdfium_Matrix_identity, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_FE_END
 };
 
