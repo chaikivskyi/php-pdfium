@@ -1,17 +1,16 @@
 PHP_ARG_WITH([pdfium],
   [for pdfium support],
-  [AS_HELP_STRING([[--with-pdfium[=DIR]]], [Path to a pdfium-binaries tree (include/ and lib/); without DIR the release in PDFIUM_VERSION is downloaded])],
+  [AS_HELP_STRING([[--with-pdfium[=DIR]]], [Path to a pdfium-binaries tree (include/, lib/ and VERSION); without DIR the release in PDFIUM_VERSION is downloaded])],
   [yes])
 
 if test "$PHP_PDFIUM" != "no"; then
-  PHP_NEW_EXTENSION([pdfium], [pdfium.c src/document.c src/page.c src/text.c src/navigation.c src/attachment.c src/javascript.c src/signature.c src/annotation.c src/form.c src/edit.c src/bitmap.c src/io.c src/utf16.c src/guard.c], [$ext_shared],, [-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1])
+  PHP_NEW_EXTENSION([pdfium], [pdfium.c src/document.c src/page.c src/text.c src/navigation.c src/attachment.c src/javascript.c src/signature.c src/annotation.c src/form.c src/edit.c src/bitmap.c src/io.c src/utf16.c src/guard.c src/info.c], [$ext_shared],, [-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1])
   PHP_ADD_BUILD_DIR([$ext_builddir/src])
 
   pdfium_version=`cat "$ext_srcdir/PDFIUM_VERSION" 2>/dev/null | tr -d '\r\n'`
   if test -z "$pdfium_version"; then
     AC_MSG_ERROR([cannot read $ext_srcdir/PDFIUM_VERSION])
   fi
-  AC_DEFINE_UNQUOTED([PHP_PDFIUM_LIB_VERSION], ["$pdfium_version"], [pdfium-binaries release])
 
   if test "$PHP_PDFIUM" = "yes"; then
     PHP_PDFIUM="$ext_srcdir/src/libpdfium"
@@ -25,6 +24,15 @@ if test "$PHP_PDFIUM" != "no"; then
   if test ! -f "$PHP_PDFIUM/include/fpdfview.h"; then
     AC_MSG_ERROR([--with-pdfium=DIR must point at a pdfium-binaries tree: DIR/include/fpdfview.h not found])
   fi
+
+  if test ! -f "$PHP_PDFIUM/VERSION"; then
+    AC_MSG_ERROR([$PHP_PDFIUM/VERSION not found; a pdfium-binaries tree has one])
+  fi
+  pdfium_build=`tr -d ' \t\r' < "$PHP_PDFIUM/VERSION" | sed -n 's|^BUILD=\([[1-9]][[0-9]]*\)$|\1|p' | head -n 1`
+  if test -z "$pdfium_build"; then
+    AC_MSG_ERROR([$PHP_PDFIUM/VERSION has no BUILD=<number> line; a pdfium-binaries tree has one])
+  fi
+  AC_DEFINE_UNQUOTED([PHP_PDFIUM_BUILD], [$pdfium_build], [PDFium build number])
 
   if test -f "$PHP_PDFIUM/lib/libpdfium.dylib"; then
     PDFIUM_LIB_NAME=libpdfium.dylib

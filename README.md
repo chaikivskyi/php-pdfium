@@ -32,8 +32,8 @@ pie install chaikivskyi/php-pdfium
 
 The build downloads the pinned PDFium release for your platform and checks its checksum, and the
 install puts it next to the extension. Without internet access, download a
-[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) release yourself and pass
-`--with-pdfium=DIR`.
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) release yourself, unpack it, and
+pass the directory holding `include/`, `lib/` and `VERSION` as `--with-pdfium=DIR`.
 
 Or build from source:
 

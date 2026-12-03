@@ -25,14 +25,9 @@ static const char *const type_names[] = {
 	"Widget", "Screen", "PrinterMark", "TrapNet", "Watermark", "3D", "RichMedia", "XFAWidget", "Redact",
 };
 
-static const char *name_at(const char *const *names, size_t count, int index)
-{
-	return index >= 0 && (size_t) index < count ? names[index] : names[0];
-}
-
 static const char *type_name(FPDF_ANNOTATION_SUBTYPE subtype)
 {
-	return name_at(type_names, sizeof(type_names) / sizeof(type_names[0]), subtype);
+	return PDFIUM_CASE_NAME(type_names, subtype);
 }
 
 ZEND_METHOD(Pdfium_Annotation, __construct)
@@ -650,7 +645,7 @@ ZEND_METHOD(Pdfium_Annotation, valueType)
 	FPDF_OBJECT_TYPE type = FPDFAnnot_GetValueType(a->annot, ZSTR_VAL(key));
 
 	pdfium_leave();
-	RETURN_STRING(name_at(value_type_names, sizeof(value_type_names) / sizeof(value_type_names[0]), type));
+	RETURN_STRING(PDFIUM_CASE_NAME(value_type_names, type));
 }
 
 static void utf16_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what)

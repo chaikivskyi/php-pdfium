@@ -3,12 +3,14 @@
 #endif
 
 #include "php_pdfium.h"
+#include "zend_exceptions.h"
 #include <math.h>
 #include <fpdf_doc.h>
 
 #define ACTION_BYTES 1024
 #define LINK_BYTES 2048
 #define BOOKMARK_BYTES 2048
+#define VISITED_ENTRY_BYTES (2 * (sizeof(Bucket) + 2 * sizeof(uint32_t)))
 #define BOOKMARK_DEPTH 100
 
 enum {
@@ -396,7 +398,7 @@ static void bookmark_title_set(zval *zv, FPDF_BOOKMARK bm, unsigned long bytes)
 static bool bookmark_fits(unsigned long title_bytes, const action_info *a, uint32_t held)
 {
 	return pdfium_memory_fits(BOOKMARK_BYTES + (size_t) title_bytes + (size_t) title_bytes / 2 * 3
-		+ (size_t) held * (2 * sizeof(zval) + 2 * (sizeof(Bucket) + 2 * sizeof(uint32_t))) + (size_t) a->bytes);
+		+ (size_t) held * (2 * sizeof(zval) + VISITED_ENTRY_BYTES) + (size_t) a->bytes);
 }
 
 static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FPDF_BOOKMARK bm,
@@ -420,11 +422,12 @@ static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FP
 	return obj;
 }
 
-static const char *bookmarks_of(FPDF_DOCUMENT doc, zval *return_value, HashTable *visited, bookmark_level *levels)
+static const char *bookmarks_of(FPDF_DOCUMENT doc, FPDF_BOOKMARK first, bool siblings, zval *return_value,
+	HashTable *visited, bookmark_level *levels)
 {
 	int depth = 1, pages = FPDF_GetPageCount(doc);
 
-	levels[0].next = FPDFBookmark_GetFirstChild(doc, NULL);
+	levels[0].next = first;
 	levels[0].into = return_value;
 	while (depth) {
 		bookmark_level *level = &levels[depth - 1];
@@ -443,7 +446,7 @@ static const char *bookmarks_of(FPDF_DOCUMENT doc, zval *return_value, HashTable
 		zend_hash_index_add_empty_element(visited, (zend_ulong) (uintptr_t) bm);
 		zend_object *obj = bookmark_append(level->into, doc, pages, bm, title_bytes, &a);
 
-		level->next = FPDFBookmark_GetNextSibling(doc, bm);
+		level->next = siblings || depth > 1 ? FPDFBookmark_GetNextSibling(doc, bm) : NULL;
 		if (depth < BOOKMARK_DEPTH) {
 			levels[depth].next = FPDFBookmark_GetFirstChild(doc, bm);
 			levels[depth].into = pdfium_slot(obj, BOOKMARK_CHILDREN);
@@ -466,8 +469,97 @@ ZEND_METHOD(Pdfium_Document, bookmarks)
 	zend_hash_init(&visited, 8, NULL, NULL, 0);
 	array_init(return_value);
 
-	const char *oom = bookmarks_of(h->doc, return_value, &visited, levels);
+	const char *oom = bookmarks_of(h->doc, FPDFBookmark_GetFirstChild(h->doc, NULL), true, return_value, &visited, levels);
 
 	zend_hash_destroy(&visited);
 	pdfium_leave_or_throw(return_value, oom);
+}
+
+typedef enum { OUTLINE_SHALLOW, OUTLINE_TOO_DEEP, OUTLINE_TOO_LARGE } outline_status;
+
+static outline_status outline_check(FPDF_DOCUMENT doc, HashTable *visited, bookmark_level *levels)
+{
+	int depth = 1;
+
+	levels[0].next = FPDFBookmark_GetFirstChild(doc, NULL);
+	while (depth) {
+		FPDF_BOOKMARK bm = levels[depth - 1].next;
+
+		if (!bm || zend_hash_index_exists(visited, (zend_ulong) (uintptr_t) bm)) {
+			depth--;
+			continue;
+		}
+		if (!pdfium_memory_fits(((size_t) zend_hash_num_elements(visited) + 1) * VISITED_ENTRY_BYTES)) {
+			return OUTLINE_TOO_LARGE;
+		}
+		zend_hash_index_add_empty_element(visited, (zend_ulong) (uintptr_t) bm);
+		levels[depth - 1].next = FPDFBookmark_GetNextSibling(doc, bm);
+
+		FPDF_BOOKMARK child = FPDFBookmark_GetFirstChild(doc, bm);
+
+		if (child && !zend_hash_index_exists(visited, (zend_ulong) (uintptr_t) child)) {
+			if (depth == BOOKMARK_DEPTH) {
+				return OUTLINE_TOO_DEEP;
+			}
+			levels[depth++].next = child;
+		}
+	}
+	return OUTLINE_SHALLOW;
+}
+
+ZEND_METHOD(Pdfium_Document, findBookmark)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	bookmark_level levels[BOOKMARK_DEPTH];
+	HashTable visited;
+	zend_string *title;
+	zval found;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_STR(title)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!ZSTR_LEN(title)) {
+		zend_argument_value_error(1, "must not be empty");
+		RETURN_THROWS();
+	}
+	unsigned short *wide = pdfium_utf16_arg(title, 1, "The title needs");
+
+	if (!wide) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter()) {
+		efree(wide);
+		RETURN_THROWS();
+	}
+	zend_hash_init(&visited, 8, NULL, NULL, 0);
+
+	outline_status status = outline_check(h->doc, &visited, levels);
+	FPDF_BOOKMARK bm = status == OUTLINE_SHALLOW ? FPDFBookmark_Find(h->doc, wide) : NULL;
+
+	efree(wide);
+	if (!bm) {
+		pdfium_leave();
+		zend_hash_destroy(&visited);
+		if (status == OUTLINE_TOO_LARGE) {
+			pdfium_memory_throw("The outline needs");
+			RETURN_THROWS();
+		}
+		if (status == OUTLINE_TOO_DEEP) {
+			zend_throw_exception_ex(pdfium_ce_format_exception, 0, "The outline nests deeper than %d levels", BOOKMARK_DEPTH);
+			RETURN_THROWS();
+		}
+		RETURN_NULL();
+	}
+	zend_hash_clean(&visited);
+	array_init(&found);
+
+	const char *oom = bookmarks_of(h->doc, bm, false, &found, &visited, levels);
+
+	zend_hash_destroy(&visited);
+	pdfium_leave_or_throw(&found, oom);
+	if (!oom) {
+		RETVAL_COPY(zend_hash_index_find(Z_ARRVAL(found), 0));
+	}
+	zval_ptr_dtor(&found);
 }

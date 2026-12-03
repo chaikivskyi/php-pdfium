@@ -1,6 +1,32 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+Features:
+
+- ``Document::version()``, ``hasValidCrossReferenceTable()`` and ``trailerEnds()``: the file's PDF
+  version, whether PDFium read its cross-reference table without rebuilding it, and where each
+  trailer ends.
+- ``Document::effectivePermissions()``: the permissions for the password used, with everything
+  allowed when the owner password opened the document.
+- ``Document::pageLabel()``, ``pageSize()`` and ``pageMode()``: a page's label, a page's size
+  without loading it, and how the document asks to be shown. Value class ``Size`` and the enum
+  ``PageMode``.
+- ``Document::isLinearized()``: whether the file was saved for fast web view.
+- ``Document::findBookmark()``: the first outline entry with a given title, ignoring case.
+- ``Page::boundingBox()`` and ``hasTransparency()``: the area a viewer shows, and whether the page
+  needs an alpha channel to render, as for a blend mode such as ``Screen``.
+- Constants ``Pdfium\PDFIUM_BUILD`` and ``Pdfium\VERSION``: the PDFium build the extension was
+  compiled against, and the extension's version.
+
+Changes:
+
+- ``--with-pdfium=DIR`` needs the ``VERSION`` file of the pdfium-binaries tree, with its ``BUILD=``
+  line. ``php --ri pdfium`` now reports the build of the PDFium tree the extension was built with,
+  not the pinned release.
+
 v0.4.0 (2026-11-28)
 -------------------
 

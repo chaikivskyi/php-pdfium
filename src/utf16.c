@@ -56,8 +56,11 @@ zend_string *pdfium_utf16le_fetch(pdfium_utf16le_getter get, void *source, unsig
 
 zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *source, size_t *used, bool *oom)
 {
-	unsigned long bytes = get(source, NULL, 0);
+	return pdfium_utf16le_fetch_under_limit_sized(get, source, get(source, NULL, 0), used, oom);
+}
 
+zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes, size_t *used, bool *oom)
+{
 	if (bytes <= 2) {
 		return NULL;
 	}

@@ -116,6 +116,19 @@ ZEND_METHOD(Pdfium_Page, rotation)
 	RETURN_LONG(rotation * 90);
 }
 
+ZEND_METHOD(Pdfium_Page, hasTransparency)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_page_enter(ZEND_THIS)) {
+		RETURN_THROWS();
+	}
+	bool transparent = FPDFPage_HasTransparency(ph->page);
+	pdfium_leave();
+	RETURN_BOOL(transparent);
+}
+
 typedef struct {
 	FPDF_BOOL (*get)(FPDF_PAGE, float *, float *, float *, float *);
 	void (*set)(FPDF_PAGE, float, float, float, float);
@@ -228,6 +241,25 @@ ZEND_METHOD(Pdfium_Page, setCropBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASS
 ZEND_METHOD(Pdfium_Page, setBleedBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &bleed_kind); }
 ZEND_METHOD(Pdfium_Page, setTrimBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &trim_kind); }
 ZEND_METHOD(Pdfium_Page, setArtBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &art_kind); }
+
+ZEND_METHOD(Pdfium_Page, boundingBox)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+	FS_RECTF box;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_page_enter(ZEND_THIS)) {
+		RETURN_THROWS();
+	}
+	bool found = FPDF_GetPageBoundingBox(ph->page, &box);
+	pdfium_leave();
+
+	if (!found) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot read the page's bounding box", 0);
+		RETURN_THROWS();
+	}
+	pdfium_rect_init(return_value, box.left, box.bottom, box.right, box.top);
+}
 
 zend_object *pdfium_page_new(pdfium_doc_handle *h)
 {

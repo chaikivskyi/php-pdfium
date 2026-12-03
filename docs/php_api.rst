@@ -3,7 +3,8 @@ PHP API
 
 .. php:namespace:: Pdfium
 
-All classes live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact signatures.
+All classes and constants live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact
+signatures.
 
 You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad` and
 :php:class:`Point`. Get the others as follows:
@@ -42,13 +43,25 @@ Cloning and serializing:
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation` and
        :php:class:`FormField`
      - Not possible.
-   * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Rect`,
-       :php:class:`Char`, :php:class:`Color`, :php:class:`Matrix`, :php:class:`TextMatch`,
-       :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`, :php:class:`Quad`,
-       :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
+   * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
+       :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`Matrix`,
+       :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`,
+       :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
        :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
        :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
+
+Constants:
+
+.. php:const:: PDFIUM_BUILD
+
+   The PDFium build the extension was compiled against, as an int: ``8125`` for ``chromium/8125``.
+   ``./configure`` reads it from the ``VERSION`` file of the pdfium-binaries tree, the downloaded
+   one or the one given with ``--with-pdfium=DIR``.
+
+.. php:const:: VERSION
+
+   The extension's version as a string, the same as ``phpversion('pdfium')``.
 
 
 Document
@@ -128,6 +141,39 @@ Document
       :rtype: int
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: pageLabel(int $index) -> ?string
+
+      Returns the label of the page at ``$index`` as UTF-8, for example ``"iv"`` or ``"A-3"``, built
+      from the document's ``/PageLabels`` and cut at its first null character. An empty label, such
+      as one from a range with neither a prefix (``/P``) nor a numbering style (``/S``), comes back
+      as ``""``. A page outside every range gets its page number, counting from 1, such as ``"1"``.
+      Without ``/PageLabels`` the result is ``null``.
+
+      :param int $index: Page number, starting at 0.
+      :rtype: ?string
+      :throws \\ValueError: The index is out of range.
+      :throws MemoryException: The label would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pageSize(int $index) -> Size
+
+      Returns the size of the page at ``$index`` in points, as :php:meth:`Page::width` and
+      :php:meth:`Page::height` give it, without loading the page. See :php:class:`Size`.
+
+      :param int $index: Page number, starting at 0.
+      :rtype: Size
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the page's size.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pageMode() -> PageMode
+
+      Returns how the document asks to be shown when opened (its ``/PageMode``). See
+      :php:class:`PageMode`.
+
+      :rtype: PageMode
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: metadata() -> Metadata
 
       Returns the document's title, author and so on. See :php:class:`Metadata`.
@@ -138,10 +184,70 @@ Document
 
    .. php:method:: permissions() -> Permissions
 
-      Returns the document's permission flags. The extension reports them and does not enforce
-      them. See :php:class:`Permissions`.
+      Returns the permission flags a user without the owner password gets, even when the owner
+      password opened the document. The extension reports them and does not enforce them.
+      :php:meth:`effectivePermissions` returns the flags for the password used. See
+      :php:class:`Permissions`.
 
       :rtype: Permissions
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: effectivePermissions() -> Permissions
+
+      Returns the permission flags for the password used: everything allowed when the document is
+      not encrypted or the owner password opened it, otherwise the same flags as
+      :php:meth:`permissions`. See :php:class:`Permissions`.
+
+      :rtype: Permissions
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: version() -> ?int
+
+      Returns the PDF version as 10 × major + minor, for example ``17`` for PDF 1.7. A catalog
+      ``/Version`` wins over the file header, even when it is lower, but only as a name of one
+      digit, a dot and one digit, such as ``/2.0``. You get ``0`` when neither gives a version, as
+      with a ``%PDF-`` header without digits, and ``null`` for a document that was not read from a
+      file or string.
+
+      :rtype: ?int
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: hasValidCrossReferenceTable() -> bool
+
+      Returns whether PDFium read the file's cross-reference table as it is. ``false`` means PDFium
+      had to rebuild it by scanning the file, which happens with damaged or hand-edited files. A
+      document that was not read from a file or string also gives ``false``.
+
+      :rtype: bool
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: trailerEnds() -> array
+
+      Returns the byte offset where each trailer of the file ends, in file order, counted from the
+      file's ``%PDF-`` header. Each incremental save adds one, and a linearized file also lists the
+      trailer of its first page. Some ends can be missing, and ends past 4 GiB wrap around; see
+      :ref:`signatures`. It reads the bytes the document was opened from on each call, so edits
+      since then do not change the result. A document that was not read from a file or string
+      gives an empty array.
+
+      :rtype: int[]
+      :throws MemoryException: The offsets would not fit under ``memory_limit``.
+      :throws FormatException: The document was opened with ``lazy: true`` and this call could not
+         read its file in full. As after a failed page load, the document then refuses to be
+         saved; see :ref:`large-files`.
+      :throws PdfiumException: PDFium lists more trailer ends than it counted just before.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: isLinearized() -> ?bool
+
+      Returns whether the file is linearized ("fast web view"), judged from the bytes the document
+      was opened from. A linearized file whose length changed afterwards, even by one byte added at
+      its end, reads as ``false``. Edits since opening do not change the result. You get ``null``
+      for a document that was not read from a file or string.
+
+      :rtype: ?bool
+      :throws FormatException: The document was opened with ``lazy: true`` and this call could not
+         read its file in full. The document can still be saved; see :ref:`large-files`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: isTagged() -> bool
@@ -228,6 +334,22 @@ Document
 
       :rtype: Bookmark[]
       :throws MemoryException: The outline would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: findBookmark(string $title) -> ?Bookmark
+
+      Returns the first outline entry, in outline order, whose whole title matches ``$title``.
+      PDFium ignores case, so ``"chapter 1"`` finds ``"Chapter 1"``. The entry comes with its
+      children, read the way :php:meth:`bookmarks` reads them; see :ref:`navigation`. Returns
+      ``null`` when no entry matches.
+
+      :param string $title: The title, as UTF-8.
+      :rtype: ?Bookmark
+      :throws \\ValueError: ``$title`` is empty, is not valid UTF-8 or contains a null byte. PDFium
+         never matches an empty title, not even an entry whose title is empty.
+      :throws FormatException: The outline nests deeper than 100 levels; see :ref:`navigation`.
+      :throws MemoryException: ``$title``, the outline or the entry would not fit under
+         ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: JavaScript
@@ -771,9 +893,9 @@ Permissions
 
 .. php:class:: Permissions
 
-   The permission flags returned by :php:meth:`Document::permissions`: a final, read-only value.
-   The extension only reports them and never enforces them. For an unencrypted document, all of
-   them are ``true``.
+   The permission flags returned by :php:meth:`Document::permissions` and
+   :php:meth:`Document::effectivePermissions`: a final, read-only value. The extension only reports
+   them and never enforces them. For an unencrypted document, all of them are ``true``.
 
    .. php:attr:: print
 
@@ -806,6 +928,52 @@ Permissions
    .. php:attr:: printHighQuality
 
       ``bool``
+
+
+Size
+----
+
+.. php:class:: Size
+
+   A page size in points, as :php:meth:`Document::pageSize` returns it: a final, read-only value.
+
+   .. php:attr:: width
+
+      ``float``
+
+   .. php:attr:: height
+
+      ``float``
+
+
+PageMode
+--------
+
+.. php:class:: PageMode
+
+   An enum that :php:meth:`Document::pageMode` returns: how the document asks to be shown when
+   opened.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Unknown``
+        - A ``/PageMode`` name PDFium does not know.
+      * - ``UseNone``
+        - Neither outline nor thumbnails visible. Also when there is no ``/PageMode``.
+      * - ``UseOutlines``
+        - The outline (bookmarks) visible.
+      * - ``UseThumbs``
+        - Page thumbnails visible.
+      * - ``FullScreen``
+        - Full-screen mode.
+      * - ``UseOC``
+        - The optional content (layers) panel visible.
+      * - ``UseAttachments``
+        - The attachments panel visible.
 
 
 Page
@@ -875,7 +1043,7 @@ Page
       box to it.
 
       Returns ``null`` when the page has no box of its own, also when it takes one from its page
-      tree; see :ref:`page-editing`.
+      tree; :php:meth:`boundingBox` includes those. See :ref:`page-editing`.
 
       .. list-table::
          :header-rows: 1
@@ -904,8 +1072,9 @@ Page
       against the media box; viewers clip it to the media box.
 
       Every other :php:class:`Page` object at the same index reports the new box too. After
-      :php:meth:`setMediaBox` or :php:meth:`setCropBox`, :php:meth:`width` and :php:meth:`height`
-      follow on every such object; the bleed, trim and art boxes don't affect them.
+      :php:meth:`setMediaBox` or :php:meth:`setCropBox`, :php:meth:`width`, :php:meth:`height` and
+      :php:meth:`boundingBox` follow on every such object; the bleed, trim and art boxes don't
+      affect them.
 
       A crop box and media box that don't overlap leave the page with zero width and height, and
       :php:meth:`render` then returns a 1 × 1 image of just the background.
@@ -913,6 +1082,27 @@ Page
       :param Rect $box: The box, in points.
       :throws \\ValueError: A side is unset or not finite, or ``left`` is not less than ``right``
          or ``bottom`` not less than ``top`` once rounded to floats.
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: boundingBox() -> Rect
+
+      Returns the area a viewer shows, in points: where the media box and crop box overlap, before
+      rotation, or a rectangle of zeros when they don't overlap. Unlike the box getters, it includes
+      boxes the page takes from its page tree; see :ref:`page-editing`. It is not the extent of the
+      page's content.
+
+      :rtype: Rect
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: hasTransparency() -> bool
+
+      Returns whether rendering the page needs an alpha channel, as PDFium found when it loaded the
+      page. A blend mode other than ``Normal`` or ``Multiply``, such as ``Screen``, makes it
+      ``true``; opacity and soft masks alone leave it ``false``.
+
+      :rtype: bool
       :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -2483,8 +2673,8 @@ Rect
    :ref:`text-positions`.
 
    :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
-   :php:meth:`Annotation::rect`, :php:attr:`Link::rect` and the box getters such as
-   :php:meth:`Page::cropBox` return them.
+   :php:meth:`Annotation::rect`, :php:attr:`Link::rect`, :php:meth:`Page::boundingBox` and the box
+   getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect` or a
@@ -2750,7 +2940,8 @@ Bookmark
 
 .. php:class:: Bookmark
 
-   One entry of the outline from :php:meth:`Document::bookmarks`: a final, read-only value.
+   One entry of the outline from :php:meth:`Document::bookmarks` and
+   :php:meth:`Document::findBookmark`: a final, read-only value.
 
    .. php:attr:: title
 
@@ -3073,6 +3264,8 @@ these:
      page, or refuses a change to an annotation;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
    - when a :php:class:`FormField` cannot be read or changed;
+   - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
+     more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation` or
      :php:class:`FormField` whose page was deleted or whose position is unknown after a failed
      edit;
@@ -3104,10 +3297,13 @@ these:
 
    The data is not a PDF, or it is too damaged to read. Also thrown when:
 
-   - a page or its text cannot be loaded;
+   - a page or its text cannot be loaded, or :php:meth:`Document::pageSize` cannot read a page's
+     size;
    - an entry of a page's annotation list is not an annotation;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
-     whose file could not be read in full, or insert pages from or into one.
+     whose file could not be read in full, insert pages from or into one, or call
+     ``trailerEnds()`` or ``isLinearized()`` on one;
+   - :php:meth:`Document::findBookmark` meets an outline nested deeper than 100 levels.
 
 .. php:exception:: PasswordException
 
