@@ -1,5 +1,5 @@
 --TEST--
-findBookmark() returns the first entry whose title matches, ignoring case, with its children; null when none matches or the title is empty
+findBookmark() returns the first entry whose title matches, ignoring case, with its children; null when none matches; ValueError for an empty, invalid UTF-8 or NUL-containing title
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -18,7 +18,7 @@ echo $b->title, ' ', implode(',', array_map(fn ($c) => $c->title, $b->children))
 echo $doc->findBookmark('Hidden')->action->destination->pageIndex, "\n";
 echo $doc->findBookmark("\u{C4}\u{DF}")->action->type, "\n";
 echo $doc->findBookmark('CHAPTER 1')->title, "\n";
-var_dump($doc->findBookmark('Chapter'), $doc->findBookmark('Missing'), $doc->findBookmark(''));
+var_dump($doc->findBookmark('Chapter'), $doc->findBookmark('Missing'));
 var_dump($doc->findBookmark('Chapter 1') == $doc->bookmarks()[0]);
 $loop = Pdfium\Document::fromString(nav_pdf('/Outlines 6 0 R', [
     '<< /Type /Outlines /First 7 0 R /Last 8 0 R >>',
@@ -33,7 +33,7 @@ $nested = Pdfium\Document::fromString(nav_pdf('/Outlines 6 0 R', [
 ]));
 $found = $nested->findBookmark('B');
 var_dump($found->title, count($found->children), $found->children[0]->title ?? null);
-foreach (["\xFF", "A\0B"] as $bad) {
+foreach (["", "\xFF", "A\0B"] as $bad) {
     try { $doc->findBookmark($bad); } catch (ValueError $e) { echo get_class($e), ': ', $e->getMessage(), "\n"; }
 }
 var_dump(Pdfium\Document::create()->findBookmark('A'));
@@ -45,13 +45,13 @@ GoToR
 Chapter 1
 NULL
 NULL
-NULL
 bool(true)
 string(1) "B"
 NULL
 string(1) "B"
 int(1)
 string(1) "A"
+ValueError: Pdfium\Document::findBookmark(): Argument #1 ($title) must not be empty
 ValueError: Pdfium\Document::findBookmark(): Argument #1 ($title) must be valid UTF-8
 ValueError: Pdfium\Document::findBookmark(): Argument #1 ($title) must not contain any null bytes
 NULL

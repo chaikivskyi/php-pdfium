@@ -232,8 +232,9 @@ Document
 
       :rtype: int[]
       :throws MemoryException: The offsets would not fit under ``memory_limit``.
-      :throws FormatException: The document was opened with ``lazy: true`` and its file could not
-         be read in full; see :ref:`large-files`.
+      :throws FormatException: The document was opened with ``lazy: true`` and this call could not
+         read its file in full. As after a failed page load, the document then refuses to be
+         saved; see :ref:`large-files`.
       :throws PdfiumException: PDFium lists more trailer ends than it counted just before.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -245,8 +246,8 @@ Document
       for a document that was not read from a file or string, and when PDFium cannot tell.
 
       :rtype: ?bool
-      :throws FormatException: The document was opened with ``lazy: true`` and its file could not
-         be read in full; see :ref:`large-files`.
+      :throws FormatException: The document was opened with ``lazy: true`` and this call could not
+         read its file in full. The document can still be saved; see :ref:`large-files`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: isTagged() -> bool
@@ -340,11 +341,12 @@ Document
       Returns the first outline entry, in outline order, whose whole title matches ``$title``.
       PDFium ignores case, so ``"chapter 1"`` finds ``"Chapter 1"``. The entry comes with its
       children, read the way :php:meth:`bookmarks` reads them; see :ref:`navigation`. Returns
-      ``null`` when no entry matches or ``$title`` is empty.
+      ``null`` when no entry matches.
 
       :param string $title: The title, as UTF-8.
       :rtype: ?Bookmark
-      :throws \\ValueError: ``$title`` is not valid UTF-8 or contains a null byte.
+      :throws \\ValueError: ``$title`` is empty, is not valid UTF-8 or contains a null byte. PDFium
+         never matches an empty title, not even an entry whose title is empty.
       :throws FormatException: The outline nests deeper than 100 levels; see :ref:`navigation`.
       :throws MemoryException: ``$title``, the outline or the entry would not fit under
          ``memory_limit``.

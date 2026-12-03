@@ -1,5 +1,5 @@
 --TEST--
-findBookmark() searches an outline up to 100 levels deep, the depth bookmarks() reads, and throws FormatException for a deeper one instead of letting PDFium's recursive search run out of stack
+findBookmark() searches an outline up to 100 levels deep, the depth bookmarks() reads, and throws FormatException for a deeper one instead of letting PDFium's recursive search run out of stack; an empty title is refused before the outline is walked
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -18,6 +18,7 @@ var_dump($ok->findBookmark('L100')->title, $ok->findBookmark('L1')->children[0]-
 foreach ([101, 5000] as $levels) {
     try { chain($levels)->findBookmark('L1'); } catch (Pdfium\FormatException $e) { echo get_class($e), ': ', $e->getMessage(), "\n"; }
 }
+try { chain(101)->findBookmark(''); } catch (ValueError $e) { echo get_class($e), "\n"; }
 ?>
 --EXPECT--
 string(4) "L100"
@@ -25,3 +26,4 @@ string(2) "L2"
 NULL
 Pdfium\FormatException: The outline nests deeper than 100 levels
 Pdfium\FormatException: The outline nests deeper than 100 levels
+ValueError

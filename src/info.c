@@ -138,6 +138,22 @@ static bool read_from_bytes(const pdfium_doc_handle *h)
 	return h->buffer || h->file.access.m_GetBlock;
 }
 
+static bool reads_begin(pdfium_doc_handle *h)
+{
+	bool earlier = h->file.read_failed;
+
+	h->file.read_failed = false;
+	return earlier;
+}
+
+static bool reads_end(pdfium_doc_handle *h, bool earlier, bool keep)
+{
+	bool failed = h->file.read_failed;
+
+	h->file.read_failed = earlier || (keep && failed);
+	return failed;
+}
+
 ZEND_METHOD(Pdfium_Document, trailerEnds)
 {
 	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
@@ -152,10 +168,12 @@ ZEND_METHOD(Pdfium_Document, trailerEnds)
 	if (!pdfium_enter()) {
 		RETURN_THROWS();
 	}
+	bool earlier = reads_begin(h);
 	unsigned long count = FPDF_GetTrailerEnds(doc, inline_ends, TRAILER_ENDS_INLINE);
+	bool failed = reads_end(h, earlier, true);
 	pdfium_leave();
 
-	if (h->file.read_failed) {
+	if (failed) {
 		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
 		RETURN_THROWS();
 	}
@@ -168,10 +186,12 @@ ZEND_METHOD(Pdfium_Document, trailerEnds)
 			efree(ends);
 			RETURN_THROWS();
 		}
+		earlier = reads_begin(h);
 		unsigned long filled = FPDF_GetTrailerEnds(doc, ends, count);
+		failed = reads_end(h, earlier, true);
 		pdfium_leave();
 
-		if (h->file.read_failed) {
+		if (failed) {
 			efree(ends);
 			zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
 			RETURN_THROWS();
@@ -229,15 +249,17 @@ ZEND_METHOD(Pdfium_Document, isLinearized)
 		RETURN_THROWS();
 	}
 	int linearized = PDF_LINEARIZATION_UNKNOWN;
+	bool earlier = reads_begin(h);
 	FPDF_AVAIL checker = FPDFAvail_Create(&avail, access);
 
 	if (checker) {
 		linearized = FPDFAvail_IsLinearized(checker);
 		FPDFAvail_Destroy(checker);
 	}
+	bool failed = reads_end(h, earlier, false);
 	pdfium_leave();
 
-	if (h->file.read_failed) {
+	if (failed) {
 		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
 		RETURN_THROWS();
 	}

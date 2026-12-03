@@ -184,7 +184,8 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return int[]
      * @throws MemoryException when the offsets would not fit under memory_limit
-     * @throws FormatException when the document was opened lazily and its file could not be read in full
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document then refuses to be saved, as after a failed page load
      * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -196,7 +197,8 @@ final class Document implements \Countable, \IteratorAggregate
      * whose length changed after it was linearized, as when a byte is added at its end. Null for
      * documents from create(), extractPages(), merge() and nUp(), and when PDFium cannot tell.
      *
-     * @throws FormatException when the document was opened lazily and its file could not be read in full
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document can still be saved
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function isLinearized(): ?bool {}
@@ -261,10 +263,9 @@ final class Document implements \Countable, \IteratorAggregate
 
     /**
      * The first outline entry, in outline order, whose whole title matches $title, ignoring case as
-     * PDFium does, with its children read the way bookmarks() reads them; null when none matches or
-     * $title is empty.
+     * PDFium does, with its children read the way bookmarks() reads them; null when none matches.
      *
-     * @throws \ValueError when $title is not valid UTF-8 or contains a null byte
+     * @throws \ValueError when $title is empty, is not valid UTF-8 or contains a null byte
      * @throws FormatException when the outline nests deeper than 100 levels
      * @throws MemoryException when $title, the outline or the entry would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium

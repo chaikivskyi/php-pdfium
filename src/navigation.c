@@ -519,6 +519,10 @@ ZEND_METHOD(Pdfium_Document, findBookmark)
 		Z_PARAM_STR(title)
 	ZEND_PARSE_PARAMETERS_END();
 
+	if (!ZSTR_LEN(title)) {
+		zend_argument_value_error(1, "must not be empty");
+		RETURN_THROWS();
+	}
 	unsigned short *wide = pdfium_utf16_arg(title, 1, "The title needs");
 
 	if (!wide) {

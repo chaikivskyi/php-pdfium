@@ -470,7 +470,8 @@ its level.
 Real outlines are far shallower.
 
 ``findBookmark()`` throws :php:exc:`Pdfium\\FormatException` for an outline nested deeper than 100
-levels, because PDFium's search could crash on it.
+levels, because PDFium's search could crash on it. It does not search what ``bookmarks()`` would
+show of such an outline: matching titles as PDFium does needs PDFium's own search.
 
 It returns the entry as ``bookmarks()`` would, but checks for loops only below that entry. So it can
 include a child that ``bookmarks()`` skipped as a repeat.
