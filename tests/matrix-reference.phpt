@@ -59,6 +59,7 @@ foreach ([
     echo json_encode(values($m)), "\n";
 }
 var_dump(...values(Matrix::identity()->rotate(90)->applyToRect(new Rect(0, 0, 612, 792))));
+var_dump(Matrix::identity()->skew(90, 0)->b > 1e15);
 
 $m = Matrix::identity();
 $m->translate(5, 5)->scale(2, 2);
@@ -115,6 +116,7 @@ float(0)
 float(-612)
 float(792)
 float(0)
+bool(true)
 bool(true)
 float(73)
 float(702)

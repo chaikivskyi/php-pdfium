@@ -27,12 +27,15 @@ $i = (new Matrix(1, 0, 0, 1e10, 1e300, 0))->invert();
 var_dump($i->a, $i->d, $i->e, $i->f);
 var_dump(
     (new Matrix(1, 2, 2, 4, 5, 6))->invert(),
+    (new Matrix(0.3, 0.3, 0.3, 0.3))->invert(),
+    (new Matrix(0.1, 0.2, 0.3, 0.6))->invert(),
     (new Matrix(0, 0, 0, 0, 1, 1))->invert(),
     (new Matrix(1e-200, 0, 0, 1e-200, 0, 0))->invert(),
     (new Matrix(1e-310, 0, 0, 1, 0, 0))->invert(),
     (new Matrix(1e200, 0, 0, 1e200, 0, 0))->invert(),
     (new Matrix(1e-160, 0, 0, 1e-160, 0, 0))->invert(),
     (new Matrix(1e-310, 0, 0, 1e10, 0, 0))->invert(),
+    (new Matrix(1e-100, 0, 0, 1, 1e250, 0))->invert(),
 );
 $blank = (new ReflectionClass(Matrix::class))->newInstanceWithoutConstructor();
 try { $blank->invert(); } catch (Error $e) { echo get_class($e), ': ', $e->getMessage(), "\n"; }
@@ -53,6 +56,9 @@ float(1)
 float(1.0E-10)
 float(-1.0E+300)
 float(0)
+NULL
+NULL
+NULL
 NULL
 NULL
 NULL

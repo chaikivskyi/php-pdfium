@@ -12,6 +12,7 @@ $blankPoint = (new ReflectionClass(Point::class))->newInstanceWithoutConstructor
 $blankRect = (new ReflectionClass(Rect::class))->newInstanceWithoutConstructor();
 $infinite = unserialize(str_replace('d:1;', 'd:INF;', serialize(new Matrix(1, 2, 3, 4, 5, 6))));
 $nanPoint = unserialize(str_replace('d:3;', 'd:NAN;', serialize(new Point(3, 4))));
+$backwardsRect = unserialize(str_replace('d:10;', 'd:20;', serialize(new Rect(10, 0, 15, 1))));
 foreach ([
     fn() => Matrix::identity()->translate(NAN, 0),
     fn() => Matrix::identity()->scale(0, INF),
@@ -27,6 +28,7 @@ foreach ([
     fn() => Matrix::identity()->multiply($infinite),
     fn() => $infinite->translate(1, 1),
     fn() => Matrix::identity()->apply($nanPoint),
+    fn() => Matrix::identity()->applyToRect($backwardsRect),
 ] as $call) {
     try {
         $call();
@@ -51,3 +53,4 @@ ValueError: Pdfium\Matrix::applyToRect(): Argument #1 ($rect) must have every si
 ValueError: Pdfium\Matrix::multiply(): Argument #1 ($other) must have finite values
 Error: Pdfium\Matrix must have finite values
 ValueError: Pdfium\Matrix::apply(): Argument #1 ($point) must have finite coordinates
+ValueError: Pdfium\Matrix::applyToRect(): Argument #1 ($rect) must have finite sides, with left not greater than right and bottom not greater than top

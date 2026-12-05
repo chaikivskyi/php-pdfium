@@ -288,8 +288,10 @@ ZEND_METHOD(Pdfium_Matrix, applyToRect)
 	map_point(m, r[RECT_LEFT], r[RECT_BOTTOM], corners[1]);
 	map_point(m, r[RECT_RIGHT], r[RECT_TOP], corners[2]);
 	map_point(m, r[RECT_RIGHT], r[RECT_BOTTOM], corners[3]);
-	if (!result_finite(&corners[0][0], 4 * POINT_SLOTS)) {
-		RETURN_THROWS();
+	for (int k = 0; k < 4; k++) {
+		if (!result_finite(corners[k], POINT_SLOTS)) {
+			RETURN_THROWS();
+		}
 	}
 	out[RECT_LEFT] = out[RECT_RIGHT] = corners[0][POINT_X];
 	out[RECT_BOTTOM] = out[RECT_TOP] = corners[0][POINT_Y];
@@ -311,7 +313,9 @@ ZEND_METHOD(Pdfium_Matrix, invert)
 	if (!this_matrix(ZEND_THIS, m)) {
 		RETURN_THROWS();
 	}
-	double det = m[MATRIX_A] * m[MATRIX_D] - m[MATRIX_B] * m[MATRIX_C];
+	double bc = m[MATRIX_B] * m[MATRIX_C];
+	double err = fma(-m[MATRIX_B], m[MATRIX_C], bc);
+	double det = fma(m[MATRIX_A], m[MATRIX_D], -bc) + err;
 
 	if (!isnormal(det)) {
 		RETURN_NULL();
