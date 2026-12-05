@@ -20,12 +20,10 @@ Features:
   needs an alpha channel to render, as for a blend mode such as ``Screen``.
 - Constants ``Pdfium\PDFIUM_BUILD`` and ``Pdfium\VERSION``: the PDFium build the extension was
   compiled against, and the extension's version.
-- Create ``Matrix`` with ``new``, which defaults to the identity, or with ``Matrix::identity()``.
-- ``Matrix::multiply()``, ``translate()``, ``scale()``, ``rotate()``, ``mirror()`` and ``skew()``
-  combine transformations into a new matrix, and ``apply()`` and ``applyToRect()`` map a ``Point``
-  or a ``Rect``. The arithmetic matches pypdfium2's ``PdfMatrix``, except that ``rotate()`` brings
-  the angle into (-180, 180] first and is exact for multiples of 90 degrees, and that returned
-  matrices have no negative zeros.
+- Create ``Matrix`` with ``new`` (identity by default) or ``Matrix::identity()``.
+- ``Matrix::multiply()``, ``translate()``, ``scale()``, ``rotate()``, ``mirror()`` and ``skew()``:
+  combine transformations into a new matrix. ``apply()`` and ``applyToRect()``: transform a
+  ``Point`` or ``Rect``.
 - ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
 
 Changes:
