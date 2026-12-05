@@ -1,5 +1,5 @@
 --TEST--
-Document, Page, PageIterator, Bitmap, Attachment, Annotation and FormField cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad and Point, but can be cloned and serialized
+Document, Page, PageIterator, Bitmap, Attachment, Annotation and FormField cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point and Matrix, but can be cloned and serialized
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -83,8 +83,8 @@ Color final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created
-Matrix final=true cloneable=true instantiable=false abstract=false
-  Error
+Matrix final=true cloneable=true instantiable=true abstract=false
+  created
   created
   created
 Char final=true cloneable=true instantiable=false abstract=false

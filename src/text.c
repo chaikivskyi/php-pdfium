@@ -23,7 +23,6 @@ enum {
 	CHAR_FONT_FLAGS, CHAR_FILL_COLOR, CHAR_STROKE_COLOR, CHAR_ANGLE, CHAR_MATRIX, CHAR_GENERATED, CHAR_HYPHEN,
 	CHAR_UNICODE_MAP_ERROR,
 };
-enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F };
 enum { MATCH_INDEX, MATCH_LENGTH, MATCH_TEXT, MATCH_RECTS };
 enum { WEB_LINK_URL, WEB_LINK_INDEX, WEB_LINK_LENGTH, WEB_LINK_RECTS };
 enum { RANGE_FIRST, RANGE_LAST, RANGE_DELTA, RANGE_STEP };
@@ -71,7 +70,6 @@ bool pdfium_text_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_rect, "left bottom right top")
 		&& pdfium_slots_named(pdfium_ce_color, "red green blue alpha")
-		&& pdfium_slots_named(pdfium_ce_matrix, "a b c d e f")
 		&& pdfium_slots_named(pdfium_ce_char, "text box looseBox x y fontSize fontName fontWeight fontFlags fillColor strokeColor"
 			" angle matrix generated hyphen unicodeMapError")
 		&& pdfium_slots_named(pdfium_ce_text_match, "index length text rects")
@@ -79,11 +77,6 @@ bool pdfium_text_slots_match(void)
 }
 
 ZEND_METHOD(Pdfium_Color, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Matrix, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 }
@@ -103,10 +96,10 @@ ZEND_METHOD(Pdfium_WebLink, __construct)
 	ZEND_PARSE_PARAMETERS_NONE();
 }
 
-static bool coords_finite(const double *coords, uint32_t count)
+bool pdfium_args_finite(const double *args, uint32_t count)
 {
 	for (uint32_t i = 0; i < count; i++) {
-		if (!zend_finite(coords[i])) {
+		if (!zend_finite(args[i])) {
 			zend_argument_value_error(i + 1, "must be finite");
 			return false;
 		}
@@ -127,10 +120,10 @@ static bool coords_write(zval *self, zend_class_entry *ce, const char *const *na
 
 bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count)
 {
-	return coords_finite(coords, count) && coords_write(self, ce, names, coords, count);
+	return pdfium_args_finite(coords, count) && coords_write(self, ce, names, coords, count);
 }
 
-static const char *coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite)
+const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite)
 {
 	bool finite = true;
 
@@ -149,7 +142,7 @@ static const char *coords_read(const zval *zv, double *coords, int count, const 
 
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count)
 {
-	return coords_read(zv, coords, count, "every coordinate set", "finite coordinates");
+	return pdfium_coords_read(zv, coords, count, "every coordinate set", "finite coordinates");
 }
 
 ZEND_METHOD(Pdfium_Rect, __construct)
@@ -164,7 +157,7 @@ ZEND_METHOD(Pdfium_Rect, __construct)
 		Z_PARAM_DOUBLE(sides[RECT_TOP])
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!coords_finite(sides, RECT_SLOTS)) {
+	if (!pdfium_args_finite(sides, RECT_SLOTS)) {
 		RETURN_THROWS();
 	}
 	if (sides[RECT_LEFT] > sides[RECT_RIGHT]) {
@@ -300,15 +293,10 @@ static void matrix_set(zval *zv, object_run *run, FPDF_BOOL got, const FS_MATRIX
 	if (run_reuse(zv, run, m, sizeof(*m))) {
 		return;
 	}
-	object_init_ex(zv, pdfium_ce_matrix);
-	zend_object *obj = Z_OBJ_P(zv);
-
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_A), pdfium_points(m->a));
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_B), pdfium_points(m->b));
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_C), pdfium_points(m->c));
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_D), pdfium_points(m->d));
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_E), pdfium_points(m->e));
-	ZVAL_DOUBLE(pdfium_slot(obj, MATRIX_F), pdfium_points(m->f));
+	pdfium_matrix_init(zv, (const double[MATRIX_SLOTS]) {
+		pdfium_points(m->a), pdfium_points(m->b), pdfium_points(m->c),
+		pdfium_points(m->d), pdfium_points(m->e), pdfium_points(m->f),
+	});
 	run_keep(zv, run, m, sizeof(*m));
 }
 
@@ -1061,7 +1049,7 @@ bool pdfium_rect_sides(const zval *zr, double *sides)
 const char *pdfium_rect_fault(const zval *zr, double *sides)
 {
 	static const char order[] = "finite sides, with left not greater than right and bottom not greater than top";
-	const char *fault = coords_read(zr, sides, RECT_SLOTS, "every side set", order);
+	const char *fault = pdfium_coords_read(zr, sides, RECT_SLOTS, "every side set", order);
 
 	if (fault) {
 		return fault;

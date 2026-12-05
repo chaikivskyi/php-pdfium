@@ -20,6 +20,11 @@ Features:
   needs an alpha channel to render, as for a blend mode such as ``Screen``.
 - Constants ``Pdfium\PDFIUM_BUILD`` and ``Pdfium\VERSION``: the PDFium build the extension was
   compiled against, and the extension's version.
+- Create ``Matrix`` with ``new`` (identity by default) or ``Matrix::identity()``.
+- ``Matrix::multiply()``, ``translate()``, ``scale()``, ``rotate()``, ``mirror()`` and ``skew()``:
+  combine transformations into a new matrix. ``apply()`` and ``applyToRect()``: transform a
+  ``Point`` or ``Rect``.
+- ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
 
 Changes:
 
