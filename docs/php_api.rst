@@ -4,7 +4,8 @@ PHP API
 .. php:namespace:: Pdfium
 
 All classes and constants live in the ``Pdfium`` namespace. ``pdfium.stub.php`` has the exact
-signatures.
+signatures; use the :ref:`alphabetical index <genindex>` to look up any class, method or property
+by name.
 
 You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad`,
 :php:class:`Point` and :php:class:`Matrix`. Get the others as follows:
@@ -56,7 +57,9 @@ Cloning and serialising:
        :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
 
-Constants:
+
+Constants
+---------
 
 .. php:const:: PDFIUM_BUILD
 
@@ -69,8 +72,8 @@ Constants:
    The extension's version as a string, the same as ``phpversion('pdfium')``.
 
 
-Document
---------
+Documents
+---------
 
 .. php:class:: Document
 
@@ -741,9 +744,6 @@ Document
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-Metadata
---------
-
 .. php:class:: Metadata
 
    The document information returned by :php:meth:`Document::metadata`: a final, read-only value.
@@ -784,47 +784,71 @@ Metadata
       ``?string``
 
 
-AttachmentMetadata
-------------------
+.. php:class:: Permissions
 
-.. php:class:: AttachmentMetadata
+   The permission flags returned by :php:meth:`Document::permissions` and
+   :php:meth:`Document::effectivePermissions`: a final, read-only value. The extension only reports
+   them and never enforces them. For an unencrypted document, all of them are ``true``.
 
-   An embedded file's details, returned by :php:meth:`Attachment::metadata`: a final, read-only
-   value. Each property is a UTF-8 string, or ``null`` when the entry is empty or missing. Dates
-   come back as stored in the PDF, for example ``D:20261031120000Z``.
+   .. php:attr:: print
 
-   It has no size, as PDFium does not read the stored one; use ``strlen($attachment->contents())``.
+      ``bool``
 
-   .. php:attr:: description
+   .. php:attr:: modify
 
-      ``?string``
+      ``bool``
 
-   .. php:attr:: subtype
+   .. php:attr:: copy
 
-      ``?string``: the MIME type, such as ``application/pdf``.
+      ``bool``
 
-   .. php:attr:: afRelationship
+   .. php:attr:: annotate
 
-      ``?string``: how the file relates to the document: ``Source``, ``Data``, ``Alternative``,
-      ``Supplement``, ``Unspecified`` or another name.
+      ``bool``
 
-   .. php:attr:: creationDate
+   .. php:attr:: fillForms
 
-      ``?string``
+      ``bool``
 
-   .. php:attr:: modDate
+   .. php:attr:: extractForAccessibility
 
-      ``?string``
+      ``bool``
 
-   .. php:attr:: checksum
+   .. php:attr:: assemble
 
-      ``?string``: the MD5 the PDF stores for the file, as 32 lowercase hex digits. The extension
-      does not check it against :php:meth:`Attachment::contents`. ``null`` when missing, not
-      stored as a hex string, or not 32 hex digits.
+      ``bool``
+
+   .. php:attr:: printHighQuality
+
+      ``bool``
 
 
-Signature
----------
+.. php:class:: PageMode
+
+   An enum that :php:meth:`Document::pageMode` returns: how the document asks to be shown when
+   opened.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Unknown``
+        - A ``/PageMode`` name PDFium does not know.
+      * - ``UseNone``
+        - Neither outline nor thumbnails visible. Also when there is no ``/PageMode``.
+      * - ``UseOutlines``
+        - The outline (bookmarks) visible.
+      * - ``UseThumbs``
+        - Page thumbnails visible.
+      * - ``FullScreen``
+        - Full-screen mode.
+      * - ``UseOC``
+        - The optional content (layers) panel visible.
+      * - ``UseAttachments``
+        - The attachments panel visible.
+
 
 .. php:class:: Signature
 
@@ -878,96 +902,21 @@ Signature
            - Form filling and signing, and also annotations
 
 
-Permissions
------------
+.. php:class:: JavaScript
 
-.. php:class:: Permissions
+   One script from :php:meth:`Document::javaScripts`: a final, read-only value.
 
-   The permission flags returned by :php:meth:`Document::permissions` and
-   :php:meth:`Document::effectivePermissions`: a final, read-only value. The extension only reports
-   them and never enforces them. For an unencrypted document, all of them are ``true``.
+   .. php:attr:: name
 
-   .. php:attr:: print
+      ``string``: the name the document gives the script, as UTF-8.
 
-      ``bool``
+   .. php:attr:: script
 
-   .. php:attr:: modify
-
-      ``bool``
-
-   .. php:attr:: copy
-
-      ``bool``
-
-   .. php:attr:: annotate
-
-      ``bool``
-
-   .. php:attr:: fillForms
-
-      ``bool``
-
-   .. php:attr:: extractForAccessibility
-
-      ``bool``
-
-   .. php:attr:: assemble
-
-      ``bool``
-
-   .. php:attr:: printHighQuality
-
-      ``bool``
+      ``string``: the source, as UTF-8.
 
 
-Size
-----
-
-.. php:class:: Size
-
-   A page size in points, as :php:meth:`Document::pageSize` returns it: a final, read-only value.
-
-   .. php:attr:: width
-
-      ``float``
-
-   .. php:attr:: height
-
-      ``float``
-
-
-PageMode
---------
-
-.. php:class:: PageMode
-
-   An enum that :php:meth:`Document::pageMode` returns: how the document asks to be shown when
-   opened.
-
-   .. list-table::
-      :header-rows: 1
-      :widths: 25 75
-
-      * - Case
-        - Meaning
-      * - ``Unknown``
-        - A ``/PageMode`` name PDFium does not know.
-      * - ``UseNone``
-        - Neither outline nor thumbnails visible. Also when there is no ``/PageMode``.
-      * - ``UseOutlines``
-        - The outline (bookmarks) visible.
-      * - ``UseThumbs``
-        - Page thumbnails visible.
-      * - ``FullScreen``
-        - Full-screen mode.
-      * - ``UseOC``
-        - The optional content (layers) panel visible.
-      * - ``UseAttachments``
-        - The attachments panel visible.
-
-
-Page
-----
+Pages
+-----
 
 .. php:class:: Page
 
@@ -1388,190 +1337,564 @@ Page
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-Attachment
-----------
+.. php:class:: PageIterator
 
-.. php:class:: Attachment
+   Returned by :php:meth:`Document::pages`. Implements ``\Iterator``: keys are page numbers, values
+   are :php:class:`Page` objects. It keeps only the current page in memory.
 
-   A file embedded in a :php:class:`Document`, from :php:meth:`Document::attachments`,
-   :php:meth:`Document::attachment` or :php:meth:`Document::addAttachment`. It keeps its document
-   alive and becomes stale if the document's attachment list changes; see :ref:`attachments`.
+   .. code-block:: php
 
-   One from :php:meth:`Annotation::attachment` or :php:meth:`Annotation::setAttachment` is a
-   FileAttachment annotation's own file instead: it keeps its annotation alive, sits outside the
-   document's list (so :php:meth:`index` always throws), and always reads the annotation's current
-   file until the annotation is removed, its page is deleted, or the annotation has no file. See
-   :ref:`annotations`.
+      foreach ($doc->pages() as $index => $page) { /* ... */ }
 
-   .. php:method:: index() -> int
+   .. php:method:: current() -> Page
 
-      Returns the attachment's position in its document, starting at 0. For one returned by
-      :php:meth:`Document::addAttachment`, each call searches the list, so keep the result.
+      Returns the page at :php:meth:`key`. It loads the page on the first call, and again when an
+      edit has:
+
+      - deleted it;
+      - moved it away from :php:meth:`key`;
+      - left its position unknown.
+
+      A :php:class:`Page` returned earlier keeps following its own page.
+
+      :rtype: Page
+      :throws PdfiumException: The iterator is past the last page.
+      :throws FormatException: PDFium cannot load the page.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: key() -> int
+
+      Returns the current page number.
 
       :rtype: int
-      :throws PdfiumException: The document's attachments changed since this one was fetched, or
-         PDFium cannot find it in a damaged list, or the file belongs to an annotation.
-      :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: name() -> string
+   .. php:method:: next() -> void
 
-      Returns the file name the entry gives, as UTF-8, or an empty string when it gives none. It can
-      differ from the key the list is sorted by, and on macOS each ``/`` shows as ``:``; see
-      :ref:`attachments`.
+      Moves to the next page.
 
-      :rtype: string
-      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
-         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
-         cannot find the file.
-      :throws MemoryException: The name would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+   .. php:method:: rewind() -> void
 
-   .. php:method:: contents() -> ?string
+      Moves back to the first page.
 
-      Returns the file's bytes, decoded. Returns ``null`` when there is no embedded file PDFium can
-      read, for example when the entry only points to a file outside the PDF.
+   .. php:method:: valid() -> bool
 
-      When PDFium cannot decode the file, returns the bytes as stored; see :ref:`attachments`.
+      Returns whether the iterator is on a page.
 
-      :rtype: ?string
-      :throws PdfiumException: The document's attachments changed since this one was fetched, or
-         reading the file fails partway. For an annotation's file: its annotation was removed or its
-         page deleted (see above), or PDFium cannot find the file.
-      :throws MemoryException: The file would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: metadata() -> AttachmentMetadata
-
-      Returns the file's description, MIME type, relationship to the document, dates and checksum.
-
-      :rtype: AttachmentMetadata
-      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
-         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
-         cannot find the file.
-      :throws MemoryException: An entry would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: setContents(string $contents) -> void
-
-      Replaces the file's bytes. The file keeps its name, description, relationship and place in
-      the list. Other ``Attachment`` objects for it stay usable and read the new bytes.
-
-      PDFium replaces ``/Params``, the dictionary of the file's size, dates and checksum. The new
-      one has only ``Size``, ``CreationDate`` (the current local time, with no time zone) and
-      ``CheckSum``, so ``ModDate`` is lost; put it back with :php:meth:`setStringValue`, as below.
-      PDFium also drops the MIME subtype. If the PDF stores only a Unicode file name for this
-      attachment (``/UF`` without ``/F``), ``contents()`` returns ``null`` afterwards. See
-      :ref:`attachments`.
-
-      .. code-block:: php
-
-         $xml = $doc->attachment(0);   // factur-x.xml
-         $xml->setContents($correctedXml);
-         $xml->setStringValue('ModDate', 'D:20261124120000');
-         $doc->save('invoice.pdf');
-
-      :param string $contents: The file's new bytes.
-      :throws \\ValueError: ``$contents`` is 2 GiB or more, more than PDFium can store (see
-         :ref:`attachments`).
-      :throws PdfiumException: The document's attachments changed since this one was fetched, or
-         PDFium refuses, as for an entry that is only a file name string (see :ref:`attachments`).
-         For an annotation's file: its annotation was removed or its page deleted (see above), or
-         PDFium cannot find the file.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: setDescription(string $description) -> void
-
-      Replaces the file's description. An empty one reads back as ``null`` from
-      :php:meth:`metadata`.
-
-      :param string $description: The description, as UTF-8.
-      :throws \\ValueError: ``$description`` is not valid UTF-8, contains a NUL byte or the escape
-         character, or starts with what a PDF reader would take for a byte order mark (see
-         :ref:`accessibility`).
-      :throws PdfiumException: As :php:meth:`setContents`.
-      :throws MemoryException: The description would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: hasKey(string $key) -> bool
-
-      Returns whether the key is in the embedded file's ``/Params``, the dictionary that holds its
-      size, dates and checksum. It does not see the file entry's own keys, such as ``Desc``; use
-      :php:meth:`metadata` for those. An entry with no embedded file has no keys. See
-      :ref:`attachments`.
-
-      :param string $key: A PDF key without the slash, such as ``"Size"``, ``"CreationDate"``,
-         ``"ModDate"`` or ``"CheckSum"``.
       :rtype: bool
-      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
-      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
-         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
-         cannot find the file.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: valueType(string $key) -> string
 
-      Returns the type of the key's value in ``/Params``, or ``"Unknown"`` when the key is missing:
+Text
+----
 
-      .. hlist::
-         :columns: 3
+.. php:class:: TextPage
 
-         * ``"Boolean"``
-         * ``"Number"``
-         * ``"String"``
-         * ``"Name"``
-         * ``"Array"``
-         * ``"Dictionary"``
-         * ``"Stream"``
-         * ``"Null"``
-         * ``"Reference"``
-         * ``"Unknown"``
+   A page's text as PDFium read it once, returned by :php:meth:`Page::textPage`. It keeps its page
+   and document alive. Its methods never throw :php:exc:`FormatException`, because the text is
+   already read.
 
-      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+   Once :php:meth:`Document::deletePage` removes its page, or a failed edit leaves the page's
+   position unknown, every method throws :php:exc:`PdfiumException` with the same message as the
+   :php:class:`Page`'s methods. See :ref:`text-positions`.
+
+   .. php:method:: text() -> string
+
+      Returns the same as :php:meth:`Page::text`, without reading the text again.
+
       :rtype: string
-      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
-      :throws PdfiumException: As :php:meth:`hasKey`.
+      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: stringValue(string $key) -> ?string
+   .. php:method:: charCount() -> int
 
-      Returns the key's string or name value in ``/Params``, as UTF-8, or ``null`` when the key is
-      missing, the value is empty, or it is of another type, such as the numeric ``Size``.
+      Returns the number of characters: the size of :php:meth:`chars`.
 
-      A ``CheckSum`` stored as a hex string comes back as upper-case hex digits in angle brackets,
-      such as ``'<ABC0>'``, or ``'<>'`` when there are no digits; see :ref:`attachments`.
+      :rtype: int
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: chars(int $start = 0, ?int $length = null) -> array
+
+      Returns the characters of :php:meth:`text`, in the same order, with their position and font.
+      See :ref:`text-positions`.
+
+      Without arguments it returns all of them, and the array index is the character index that
+      :php:meth:`search`, :php:meth:`webLinks` and :php:meth:`charIndexAt` use.
+
+      With arguments it builds only the characters asked for, which costs far less on a long page.
 
       .. code-block:: php
 
-         echo $doc->attachment(0)->stringValue('ModDate');   // D:20260101000000
+         $index = $textPage->charIndexAt(120, 700);
+         $char = $index === null ? null : $textPage->chars($index, 1)[0];
 
-      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
-      :rtype: ?string
-      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
-      :throws PdfiumException: As :php:meth:`hasKey`.
-      :throws MemoryException: The value would not fit under ``memory_limit``.
+         foreach ($textPage->search('total') as $match) {
+             $chars = $textPage->chars($match->index, $match->length);
+         }
+
+      :param int $start: The character index of the first character to return.
+      :param ?int $length: How many characters to return; ``null`` for all that follow. Fewer come
+         back when the text ends first.
+      :rtype: Char[]
+      :returns: A list that starts at 0 for the character at ``$start``.
+      :throws \\ValueError: ``$start`` is outside ``0..charCount()``, or ``$length`` is negative.
+      :throws MemoryException: The characters would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: setStringValue(string $key, string $value) -> void
+   .. php:method:: charIndexAt(float $x, float $y, float $xTolerance = 0.0, float $yTolerance = 0.0) -> ?int
 
-      Sets the key in ``/Params`` to a string, replacing its value, so a key that held a number,
-      such as ``Size``, then holds a string. For ``CheckSum``, PDFium instead keeps only the hex
-      digits of ``$value`` and stores them as a hex string; see :ref:`attachments`.
+      Returns the index of the character at a point, or ``null`` if there is none.
 
-      It accepts text that :php:meth:`setDescription` refuses and stores it as given, so such text
-      does not read back as written; see the table under :php:meth:`Annotation::setStringValue`.
+      The tolerances are the width and height of an area centred on the point, so a character up to
+      half a tolerance away also counts.
 
-      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
-      :param string $value: The text, as UTF-8.
-      :throws \\ValueError: ``$key`` is empty or contains a NUL byte, or ``$value`` is not valid
-         UTF-8 or contains a NUL byte.
-      :throws PdfiumException: As :php:meth:`hasKey`; also when the entry has no embedded file or
-         the file has no ``/Params`` dictionary (see :ref:`attachments`).
-      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :param float $x: Horizontal position in points.
+      :param float $y: Vertical position in points, from the bottom of the page.
+      :param float $xTolerance: Width of the area to look in, in points.
+      :param float $yTolerance: Height of the area to look in, in points.
+      :rtype: ?int
+      :throws \\ValueError: A value is not finite, or a tolerance is negative.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: textIn(Rect $rect) -> string
+
+      Returns the text of the characters inside a rectangle, as UTF-8, written as in
+      :php:meth:`text`. Returns ``""`` if there are none.
+
+      A character is inside when the centre of its :php:attr:`Char::box <Char::$box>` is inside the
+      rectangle or on its edge, so a glyph the rectangle only clips stays out.
+
+      .. code-block:: php
+
+         $total = $page->textPage()->textIn(
+             new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
+         );
+
+      :param Rect $rect: The area, in points.
+      :rtype: string
+      :throws \\ValueError: A side of the rectangle is unset or one its constructor refuses, as in
+         one made without its constructor.
+      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: textInEach(array $rects) -> array
+
+      Returns the :php:meth:`textIn` result for every rectangle. It reads the page's characters
+      once, which makes it far faster than one :php:meth:`textIn` call per rectangle. Use it for the
+      cells of a table.
+
+      .. code-block:: php
+
+         $cells = $page->textPage()->textInEach([
+             'date' => new Pdfium\Rect(left: 40, bottom: 90, right: 200, top: 110),
+             'total' => new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
+         ]);
+         echo $cells['total'];
+
+      :param array $rects: The :php:class:`Rect` areas, in points.
+      :rtype: string[]
+      :returns: The texts, under the keys of ``$rects``.
+      :throws \\TypeError: ``$rects`` holds something that is not a :php:class:`Rect`.
+      :throws \\ValueError: A side of a rectangle is unset or one its constructor refuses, as in one
+         made without its constructor.
+      :throws MemoryException: The texts would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false) -> array
+
+      Returns every match of ``$needle`` in :php:meth:`text`, in order, with the rectangles to
+      highlight.
+
+      - A space, no-break space or line break in the needle matches any run of them, so
+        ``total due`` matches across a line break. A tab does not.
+      - To find a word hyphenated across two lines, include its hyphen: search for ``hyphen-ated``,
+        not ``hyphenated``.
+
+      .. code-block:: php
+
+         foreach ($page->textPage()->search('invoice') as $match) {
+             echo $match->text, ' at ', $match->rects[0]->left, ',', $match->rects[0]->top, "\n";
+         }
+
+      :param string $needle: The text to find, as UTF-8.
+      :param bool $matchCase: Match upper and lower case exactly. Without it, the search ignores
+         case for every alphabet in the Basic Multilingual Plane, one character for one: ``Σ``
+         matches both ``σ`` and ``ς``, but ``ß`` does not match ``SS``.
+      :param bool $wholeWord: Only match whole words: a match that starts or ends with a letter or
+         digit of any alphabet must not have another one right before or after it. The characters
+         of scripts written without spaces between words, such as Chinese, Japanese and Thai, do
+         not count as letters, so there every match is a whole word.
+      :param bool $overlapping: Look for the next match from the second character of the last one,
+         so ``aa`` matches twice in ``aaa``.
+      :rtype: TextMatch[]
+      :throws \\ValueError: The needle is empty, is not valid UTF-8 or contains a NUL byte.
+      :throws MemoryException: The matches would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: webLinks() -> array
+
+      Returns the URLs and email addresses written in the page's text. PDFium finds them by their
+      shape: ``http://``, ``https://`` and ``www.`` addresses, and email addresses, which come back
+      as ``mailto:`` URLs.
+
+      It skips link annotations, the clickable areas a PDF can define; call :php:meth:`Page::links`
+      for those.
+
+      :rtype: WebLink[]
+      :throws MemoryException: The links would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-Annotation
+.. php:class:: Char
+
+   One character of a page's text, returned by :php:meth:`TextPage::chars`: a final, read-only
+   value.
+
+   A character PDFium added (``generated``) has no font or colour:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 60 40
+
+      * - Property
+        - Value
+      * - ``fontName``, ``fontWeight``, ``fillColor``, ``strokeColor``
+        - ``null``
+      * - ``fontSize``
+        - ``1.0``
+      * - ``box``, ``looseBox``
+        - zero-sized
+
+   Check for ``null`` before reading a colour.
+
+   .. php:attr:: text
+
+      ``string``: the character as UTF-8. Empty when PDFium cannot map it to Unicode, and for the
+      second index of a character that takes two. See :ref:`text-positions`.
+
+   .. php:attr:: box
+
+      :php:class:`Rect`: the tight bounds of the glyph's ink. Zero-sized for a space.
+
+   .. php:attr:: looseBox
+
+      :php:class:`Rect`: the bounds of the glyph's whole cell, from the font's descent to its
+      ascent. Use this one to highlight text.
+
+   .. php:attr:: x
+
+      ``float``: the x of the glyph's origin, in points.
+
+   .. php:attr:: y
+
+      ``float``: the y of the glyph's origin, which is on the baseline, in points.
+
+   .. php:attr:: fontSize
+
+      ``float``: in points.
+
+   .. php:attr:: fontName
+
+      ``?string``: for example ``Helvetica`` or ``ABCDEF+Arial-BoldMT``.
+
+   .. php:attr:: fontWeight
+
+      ``?int``: from 100 to 900, 400 being normal and 700 bold; ``null`` when the font does not say.
+
+   .. php:attr:: fontFlags
+
+      ``int``: the font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); ``0`` when
+      unknown. For example:
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 30 70
+
+         * - Flag
+           - Meaning
+         * - ``1``
+           - fixed-pitch
+         * - ``2``
+           - serif
+         * - ``64``
+           - italic
+         * - ``262144``
+           - bold
+
+   .. php:attr:: angle
+
+      ``float``: rotation in degrees, counter-clockwise, from 0 up to but not including 360,
+      rounded to four decimal places.
+
+   .. php:attr:: generated
+
+      ``bool``: PDFium added the character, such as a space between words or a line break.
+
+   .. php:attr:: hyphen
+
+      ``bool``: a hyphen that splits a word across two lines. See :ref:`text-positions`.
+
+   .. php:attr:: unicodeMapError
+
+      ``bool``: the font maps this character to Unicode wrongly, so ``text`` may be wrong.
+
+   .. php:attr:: fillColor
+
+      ``?Color``: the colour the glyph is filled with, which is the colour of ordinary text;
+      ``null`` when PDFium cannot tell.
+
+   .. php:attr:: strokeColor
+
+      ``?Color``: the colour the glyph is outlined with. It only shows for outlined text, but is
+      reported either way; ``null`` when PDFium cannot tell.
+
+   .. php:attr:: matrix
+
+      ``?Matrix``: the matrix of the text object the character is in: its text matrix combined with
+      the page's transformation; ``null`` when PDFium cannot tell.
+
+      It does not include the font size or how far along the line the character is, so the
+      characters of one text object share it. Use ``x`` and ``y`` for the character's own position.
+
+   Adjacent characters with the same colour or matrix share one :php:class:`Color` or
+   :php:class:`Matrix` object, so ``===`` on two of them depends on where the characters are.
+   Compare them with ``==``.
+
+
+.. php:class:: TextMatch
+
+   One match from :php:meth:`TextPage::search`: a final, read-only value.
+
+   .. php:attr:: index
+
+      ``int``: the index in :php:meth:`TextPage::chars` of the first character.
+
+   .. php:attr:: length
+
+      ``int``: how many character indexes the match covers. This can differ from the number of
+      characters in ``text``: an emoji takes two indexes.
+
+   .. php:attr:: text
+
+      ``string``: the matched text, as it is on the page.
+
+   .. php:attr:: rects
+
+      :php:class:`Rect[] <Rect>`: one per line the match covers.
+
+
+.. php:class:: WebLink
+
+   One URL from :php:meth:`TextPage::webLinks`: a final, read-only value.
+
+   .. php:attr:: url
+
+      ``string``: the URL. An address written as ``www.example.org`` comes back as
+      ``http://www.example.org``, and an email address as ``mailto:me@example.net``.
+
+   .. php:attr:: index
+
+      ``int``: the index in :php:meth:`TextPage::chars` of the first character.
+
+   .. php:attr:: length
+
+      ``int``: how many character indexes the URL covers, as for
+      :php:attr:`TextMatch::length <TextMatch::$length>`.
+
+   .. php:attr:: rects
+
+      :php:class:`Rect[] <Rect>`: one per line the URL covers.
+
+
+Navigation
 ----------
+
+.. php:class:: Bookmark
+
+   One entry of the outline from :php:meth:`Document::bookmarks` and
+   :php:meth:`Document::findBookmark`: a final, read-only value.
+
+   .. php:attr:: title
+
+      ``string``: the title, as UTF-8.
+
+   .. php:attr:: open
+
+      ``bool``: whether a viewer shows the children at first.
+
+   .. php:attr:: color
+
+      ``?Color``: the colour of the title, with alpha 255; ``null`` when the entry sets none
+      (viewers then use black) or sets an invalid one.
+
+   .. php:attr:: italic
+
+      ``bool``: whether the title is shown in italics.
+
+   .. php:attr:: bold
+
+      ``bool``: whether the title is shown in bold.
+
+   .. php:attr:: destination
+
+      ``?Destination``: the page in this document the entry leads to, directly or through a
+      ``"GoTo"`` action; ``null`` otherwise. See :ref:`navigation`.
+
+   .. php:attr:: action
+
+      ``?Action``: what the entry does, when it has an action rather than a plain destination;
+      ``null`` when it has none.
+
+   .. php:attr:: children
+
+      :php:class:`Bookmark[] <Bookmark>`: the entries under this one, in order.
+
+
+.. php:class:: Link
+
+   One link annotation from :php:meth:`Page::links`, :php:meth:`Page::linkAt` or
+   :php:meth:`Annotation::link`: a final, read-only value.
+
+   .. php:attr:: rect
+
+      :php:class:`Rect`: the annotation's rectangle, in points.
+
+   .. php:attr:: quadPoints
+
+      :php:class:`Quad[] <Quad>`: the areas that activate the link, when the annotation gives them,
+      such as one per line of a link that wraps; empty otherwise, and then :php:attr:`rect` is the
+      area.
+
+   .. php:attr:: destination
+
+      ``?Destination``: the page in this document the link leads to, directly or through a
+      ``"GoTo"`` action; ``null`` otherwise. See :ref:`navigation`.
+
+   .. php:attr:: action
+
+      ``?Action``: what the link does, when it has an action rather than a plain destination;
+      ``null`` when it has none.
+
+
+.. php:class:: Destination
+
+   Where a bookmark, link or action leads in this document: a final, read-only value.
+
+   .. php:attr:: pageIndex
+
+      ``int``: the 0-based index of the target page.
+
+   .. php:attr:: view
+
+      ``?string``: how the viewer shows the page; ``null`` when PDFium cannot tell.
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 30 70
+
+         * - View
+           - Shows
+         * - ``"XYZ"``
+           - A point at a zoom.
+         * - ``"Fit"``
+           - The whole page.
+         * - ``"FitH"``
+           - Full width, from a top edge.
+         * - ``"FitV"``
+           - Full height, from a left edge.
+         * - ``"FitR"``
+           - A rectangle.
+         * - ``"FitB"``, ``"FitBH"``, ``"FitBV"``
+           - The same as ``"Fit"``, ``"FitH"`` and ``"FitV"``, for the page's content only.
+
+   .. php:attr:: params
+
+      ``float[]``: the view's numbers, at most four: none for ``"Fit"``, the top edge for
+      ``"FitH"``, the left, bottom, right and top for ``"FitR"``.
+
+      For ``"XYZ"`` this array holds 0 for a missing number. Read :php:attr:`x`, :php:attr:`y` and
+      :php:attr:`zoom` instead, which are ``null`` then.
+
+   .. php:attr:: x
+
+      ``?float``: for ``"XYZ"``, the left edge to show, in points; ``null`` for other views, and
+      when the PDF leaves it out, which means keep the current one.
+
+   .. php:attr:: y
+
+      ``?float``: for ``"XYZ"``, the top edge to show, in points; ``null`` as for :php:attr:`x`.
+
+   .. php:attr:: zoom
+
+      ``?float``: for ``"XYZ"``, the zoom factor (1 is 100%); ``null`` as for :php:attr:`x`.
+
+
+.. php:class:: Action
+
+   What a bookmark, link or page event does: a final, read-only value.
+
+   .. php:attr:: type
+
+      ``string``: one of these:
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 30 70
+
+         * - Type
+           - Action
+         * - ``"GoTo"``
+           - A place in this document.
+         * - ``"GoToR"``
+           - A place in another PDF file.
+         * - ``"URI"``
+           - Open a web address.
+         * - ``"Launch"``
+           - Open a file or run an application.
+         * - ``"GoToE"``
+           - A place in an embedded PDF.
+         * - ``"Unsupported"``
+           - Every type PDFium does not read, such as JavaScript.
+
+   .. php:attr:: uri
+
+      ``?string``: for ``"URI"``, the URI as written in the PDF, with the document's base URI in
+      front when it is relative and the document sets one. ``null`` when the action names none,
+      and for every other type.
+
+      It may not be UTF-8; see :ref:`navigation`.
+
+   .. php:attr:: filePath
+
+      ``?string``: the file, as UTF-8, depending on the type:
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 30 70
+
+         * - Type
+           - Value
+         * - ``"GoToR"``, ``"Launch"``
+           - The file; ``null`` when the action names none.
+         * - ``"GoToE"``
+           - The PDF file that holds the embedded one; ``null`` when that is this document.
+         * - Every other type
+           - ``null``
+
+   .. php:attr:: destination
+
+      ``?Destination``: for ``"GoTo"``, where it leads; ``null`` for every other type.
+
+
+Annotations
+-----------
 
 .. php:class:: Annotation
 
@@ -2238,8 +2561,25 @@ Annotation
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-FormField
----------
+.. php:class:: Border
+
+   An annotation's border, from :php:meth:`Annotation::border`: a final, read-only value, in points.
+
+   .. php:attr:: horizontalRadius
+
+      ``float``: the horizontal radius of the rounded corners.
+
+   .. php:attr:: verticalRadius
+
+      ``float``: the vertical radius of the rounded corners.
+
+   .. php:attr:: width
+
+      ``float``: the line width.
+
+
+Forms
+-----
 
 .. php:class:: FormField
 
@@ -2404,9 +2744,6 @@ FormField
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-FormFieldOption
----------------
-
 .. php:class:: FormFieldOption
 
    One option of a combo box or list box, from :php:meth:`FormField::options`: a final, read-only
@@ -2420,9 +2757,6 @@ FormFieldOption
 
       ``bool``: whether the option is selected.
 
-
-FormFieldFlags
---------------
 
 .. php:class:: FormFieldFlags
 
@@ -2458,9 +2792,6 @@ FormFieldFlags
       ``bool``: list boxes only; the user can select several options.
 
 
-FormType
---------
-
 .. php:class:: FormType
 
    An enum that :php:meth:`Document::formType` returns. It tells XFA forms apart; the extension
@@ -2482,9 +2813,6 @@ FormType
         - An AcroForm that also carries XFA data (an ``/XFA`` entry).
 
 
-FormFieldType
--------------
-
 .. php:class:: FormFieldType
 
    An enum that :php:meth:`FormField::type` returns, with the cases ``Unknown``, ``PushButton``,
@@ -2492,226 +2820,226 @@ FormFieldType
    PDFium reports that is not in this list comes back as ``Unknown``.
 
 
-TextPage
---------
+Attachments
+-----------
 
-.. php:class:: TextPage
+.. php:class:: Attachment
 
-   A page's text as PDFium read it once, returned by :php:meth:`Page::textPage`. It keeps its page
-   and document alive. Its methods never throw :php:exc:`FormatException`, because the text is
-   already read.
+   A file embedded in a :php:class:`Document`, from :php:meth:`Document::attachments`,
+   :php:meth:`Document::attachment` or :php:meth:`Document::addAttachment`. It keeps its document
+   alive and becomes stale if the document's attachment list changes; see :ref:`attachments`.
 
-   Once :php:meth:`Document::deletePage` removes its page, or a failed edit leaves the page's
-   position unknown, every method throws :php:exc:`PdfiumException` with the same message as the
-   :php:class:`Page`'s methods. See :ref:`text-positions`.
+   One from :php:meth:`Annotation::attachment` or :php:meth:`Annotation::setAttachment` is a
+   FileAttachment annotation's own file instead: it keeps its annotation alive, sits outside the
+   document's list (so :php:meth:`index` always throws), and always reads the annotation's current
+   file until the annotation is removed, its page is deleted, or the annotation has no file. See
+   :ref:`annotations`.
 
-   .. php:method:: text() -> string
+   .. php:method:: index() -> int
 
-      Returns the same as :php:meth:`Page::text`, without reading the text again.
-
-      :rtype: string
-      :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: charCount() -> int
-
-      Returns the number of characters: the size of :php:meth:`chars`.
+      Returns the attachment's position in its document, starting at 0. For one returned by
+      :php:meth:`Document::addAttachment`, each call searches the list, so keep the result.
 
       :rtype: int
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The document's attachments changed since this one was fetched, or
+         PDFium cannot find it in a damaged list, or the file belongs to an annotation.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: chars(int $start = 0, ?int $length = null) -> array
+   .. php:method:: name() -> string
 
-      Returns the characters of :php:meth:`text`, in the same order, with their position and font.
-      See :ref:`text-positions`.
+      Returns the file name the entry gives, as UTF-8, or an empty string when it gives none. It can
+      differ from the key the list is sorted by, and on macOS each ``/`` shows as ``:``; see
+      :ref:`attachments`.
 
-      Without arguments it returns all of them, and the array index is the character index that
-      :php:meth:`search`, :php:meth:`webLinks` and :php:meth:`charIndexAt` use.
-
-      With arguments it builds only the characters asked for, which costs far less on a long page.
-
-      .. code-block:: php
-
-         $index = $textPage->charIndexAt(120, 700);
-         $char = $index === null ? null : $textPage->chars($index, 1)[0];
-
-         foreach ($textPage->search('total') as $match) {
-             $chars = $textPage->chars($match->index, $match->length);
-         }
-
-      :param int $start: The character index of the first character to return.
-      :param ?int $length: How many characters to return; ``null`` for all that follow. Fewer come
-         back when the text ends first.
-      :rtype: Char[]
-      :returns: A list that starts at 0 for the character at ``$start``.
-      :throws \\ValueError: ``$start`` is outside ``0..charCount()``, or ``$length`` is negative.
-      :throws MemoryException: The characters would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: charIndexAt(float $x, float $y, float $xTolerance = 0.0, float $yTolerance = 0.0) -> ?int
-
-      Returns the index of the character at a point, or ``null`` if there is none.
-
-      The tolerances are the width and height of an area centred on the point, so a character up to
-      half a tolerance away also counts.
-
-      :param float $x: Horizontal position in points.
-      :param float $y: Vertical position in points, from the bottom of the page.
-      :param float $xTolerance: Width of the area to look in, in points.
-      :param float $yTolerance: Height of the area to look in, in points.
-      :rtype: ?int
-      :throws \\ValueError: A value is not finite, or a tolerance is negative.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: textIn(Rect $rect) -> string
-
-      Returns the text of the characters inside a rectangle, as UTF-8, written as in
-      :php:meth:`text`. Returns ``""`` if there are none.
-
-      A character is inside when the centre of its :php:attr:`Char::box <Char::$box>` is inside the
-      rectangle or on its edge, so a glyph the rectangle only clips stays out.
-
-      .. code-block:: php
-
-         $total = $page->textPage()->textIn(
-             new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
-         );
-
-      :param Rect $rect: The area, in points.
       :rtype: string
-      :throws \\ValueError: A side of the rectangle is unset or one its constructor refuses, as in
-         one made without its constructor.
-      :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
+      :throws MemoryException: The name would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: textInEach(array $rects) -> array
+   .. php:method:: contents() -> ?string
 
-      Returns the :php:meth:`textIn` result for every rectangle. It reads the page's characters
-      once, which makes it far faster than one :php:meth:`textIn` call per rectangle. Use it for the
-      cells of a table.
+      Returns the file's bytes, decoded. Returns ``null`` when there is no embedded file PDFium can
+      read, for example when the entry only points to a file outside the PDF.
+
+      When PDFium cannot decode the file, returns the bytes as stored; see :ref:`attachments`.
+
+      :rtype: ?string
+      :throws PdfiumException: The document's attachments changed since this one was fetched, or
+         reading the file fails partway. For an annotation's file: its annotation was removed or its
+         page deleted (see above), or PDFium cannot find the file.
+      :throws MemoryException: The file would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: metadata() -> AttachmentMetadata
+
+      Returns the file's description, MIME type, relationship to the document, dates and checksum.
+
+      :rtype: AttachmentMetadata
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
+      :throws MemoryException: An entry would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setContents(string $contents) -> void
+
+      Replaces the file's bytes. The file keeps its name, description, relationship and place in
+      the list. Other ``Attachment`` objects for it stay usable and read the new bytes.
+
+      PDFium replaces ``/Params``, the dictionary of the file's size, dates and checksum. The new
+      one has only ``Size``, ``CreationDate`` (the current local time, with no time zone) and
+      ``CheckSum``, so ``ModDate`` is lost; put it back with :php:meth:`setStringValue`, as below.
+      PDFium also drops the MIME subtype. If the PDF stores only a Unicode file name for this
+      attachment (``/UF`` without ``/F``), ``contents()`` returns ``null`` afterwards. See
+      :ref:`attachments`.
 
       .. code-block:: php
 
-         $cells = $page->textPage()->textInEach([
-             'date' => new Pdfium\Rect(left: 40, bottom: 90, right: 200, top: 110),
-             'total' => new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
-         ]);
-         echo $cells['total'];
+         $xml = $doc->attachment(0);   // factur-x.xml
+         $xml->setContents($correctedXml);
+         $xml->setStringValue('ModDate', 'D:20261124120000');
+         $doc->save('invoice.pdf');
 
-      :param array $rects: The :php:class:`Rect` areas, in points.
-      :rtype: string[]
-      :returns: The texts, under the keys of ``$rects``.
-      :throws \\TypeError: ``$rects`` holds something that is not a :php:class:`Rect`.
-      :throws \\ValueError: A side of a rectangle is unset or one its constructor refuses, as in one
-         made without its constructor.
-      :throws MemoryException: The texts would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :param string $contents: The file's new bytes.
+      :throws \\ValueError: ``$contents`` is 2 GiB or more, more than PDFium can store (see
+         :ref:`attachments`).
+      :throws PdfiumException: The document's attachments changed since this one was fetched, or
+         PDFium refuses, as for an entry that is only a file name string (see :ref:`attachments`).
+         For an annotation's file: its annotation was removed or its page deleted (see above), or
+         PDFium cannot find the file.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false) -> array
+   .. php:method:: setDescription(string $description) -> void
 
-      Returns every match of ``$needle`` in :php:meth:`text`, in order, with the rectangles to
-      highlight.
+      Replaces the file's description. An empty one reads back as ``null`` from
+      :php:meth:`metadata`.
 
-      - A space, no-break space or line break in the needle matches any run of them, so
-        ``total due`` matches across a line break. A tab does not.
-      - To find a word hyphenated across two lines, include its hyphen: search for ``hyphen-ated``,
-        not ``hyphenated``.
-
-      .. code-block:: php
-
-         foreach ($page->textPage()->search('invoice') as $match) {
-             echo $match->text, ' at ', $match->rects[0]->left, ',', $match->rects[0]->top, "\n";
-         }
-
-      :param string $needle: The text to find, as UTF-8.
-      :param bool $matchCase: Match upper and lower case exactly. Without it, the search ignores
-         case for every alphabet in the Basic Multilingual Plane, one character for one: ``Σ``
-         matches both ``σ`` and ``ς``, but ``ß`` does not match ``SS``.
-      :param bool $wholeWord: Only match whole words: a match that starts or ends with a letter or
-         digit of any alphabet must not have another one right before or after it. The characters
-         of scripts written without spaces between words, such as Chinese, Japanese and Thai, do
-         not count as letters, so there every match is a whole word.
-      :param bool $overlapping: Look for the next match from the second character of the last one,
-         so ``aa`` matches twice in ``aaa``.
-      :rtype: TextMatch[]
-      :throws \\ValueError: The needle is empty, is not valid UTF-8 or contains a NUL byte.
-      :throws MemoryException: The matches would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :param string $description: The description, as UTF-8.
+      :throws \\ValueError: ``$description`` is not valid UTF-8, contains a NUL byte or the escape
+         character, or starts with what a PDF reader would take for a byte order mark (see
+         :ref:`accessibility`).
+      :throws PdfiumException: As :php:meth:`setContents`.
+      :throws MemoryException: The description would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: webLinks() -> array
+   .. php:method:: hasKey(string $key) -> bool
 
-      Returns the URLs and email addresses written in the page's text. PDFium finds them by their
-      shape: ``http://``, ``https://`` and ``www.`` addresses, and email addresses, which come back
-      as ``mailto:`` URLs.
+      Returns whether the key is in the embedded file's ``/Params``, the dictionary that holds its
+      size, dates and checksum. It does not see the file entry's own keys, such as ``Desc``; use
+      :php:meth:`metadata` for those. An entry with no embedded file has no keys. See
+      :ref:`attachments`.
 
-      It skips link annotations, the clickable areas a PDF can define; call :php:meth:`Page::links`
-      for those.
-
-      :rtype: WebLink[]
-      :throws MemoryException: The links would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-
-PageIterator
-------------
-
-.. php:class:: PageIterator
-
-   Returned by :php:meth:`Document::pages`. Implements ``\Iterator``: keys are page numbers, values
-   are :php:class:`Page` objects. It keeps only the current page in memory.
-
-   .. code-block:: php
-
-      foreach ($doc->pages() as $index => $page) { /* ... */ }
-
-   .. php:method:: current() -> Page
-
-      Returns the page at :php:meth:`key`. It loads the page on the first call, and again when an
-      edit has:
-
-      - deleted it;
-      - moved it away from :php:meth:`key`;
-      - left its position unknown.
-
-      A :php:class:`Page` returned earlier keeps following its own page.
-
-      :rtype: Page
-      :throws PdfiumException: The iterator is past the last page.
-      :throws FormatException: PDFium cannot load the page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
-
-   .. php:method:: key() -> int
-
-      Returns the current page number.
-
-      :rtype: int
-
-   .. php:method:: next() -> void
-
-      Moves to the next page.
-
-   .. php:method:: rewind() -> void
-
-      Moves back to the first page.
-
-   .. php:method:: valid() -> bool
-
-      Returns whether the iterator is on a page.
-
+      :param string $key: A PDF key without the slash, such as ``"Size"``, ``"CreationDate"``,
+         ``"ModDate"`` or ``"CheckSum"``.
       :rtype: bool
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: valueType(string $key) -> string
+
+      Returns the type of the key's value in ``/Params``, or ``"Unknown"`` when the key is missing:
+
+      .. hlist::
+         :columns: 3
+
+         * ``"Boolean"``
+         * ``"Number"``
+         * ``"String"``
+         * ``"Name"``
+         * ``"Array"``
+         * ``"Dictionary"``
+         * ``"Stream"``
+         * ``"Null"``
+         * ``"Reference"``
+         * ``"Unknown"``
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :rtype: string
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
+      :throws PdfiumException: As :php:meth:`hasKey`.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: stringValue(string $key) -> ?string
+
+      Returns the key's string or name value in ``/Params``, as UTF-8, or ``null`` when the key is
+      missing, the value is empty, or it is of another type, such as the numeric ``Size``.
+
+      A ``CheckSum`` stored as a hex string comes back as upper-case hex digits in angle brackets,
+      such as ``'<ABC0>'``, or ``'<>'`` when there are no digits; see :ref:`attachments`.
+
+      .. code-block:: php
+
+         echo $doc->attachment(0)->stringValue('ModDate');   // D:20260101000000
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :rtype: ?string
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
+      :throws PdfiumException: As :php:meth:`hasKey`.
+      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setStringValue(string $key, string $value) -> void
+
+      Sets the key in ``/Params`` to a string, replacing its value, so a key that held a number,
+      such as ``Size``, then holds a string. For ``CheckSum``, PDFium instead keeps only the hex
+      digits of ``$value`` and stores them as a hex string; see :ref:`attachments`.
+
+      It accepts text that :php:meth:`setDescription` refuses and stores it as given, so such text
+      does not read back as written; see the table under :php:meth:`Annotation::setStringValue`.
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :param string $value: The text, as UTF-8.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte, or ``$value`` is not valid
+         UTF-8 or contains a NUL byte.
+      :throws PdfiumException: As :php:meth:`hasKey`; also when the entry has no embedded file or
+         the file has no ``/Params`` dictionary (see :ref:`attachments`).
+      :throws MemoryException: The value would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-Bitmap
-------
+.. php:class:: AttachmentMetadata
+
+   An embedded file's details, returned by :php:meth:`Attachment::metadata`: a final, read-only
+   value. Each property is a UTF-8 string, or ``null`` when the entry is empty or missing. Dates
+   come back as stored in the PDF, for example ``D:20261031120000Z``.
+
+   It has no size, as PDFium does not read the stored one; use ``strlen($attachment->contents())``.
+
+   .. php:attr:: description
+
+      ``?string``
+
+   .. php:attr:: subtype
+
+      ``?string``: the MIME type, such as ``application/pdf``.
+
+   .. php:attr:: afRelationship
+
+      ``?string``: how the file relates to the document: ``Source``, ``Data``, ``Alternative``,
+      ``Supplement``, ``Unspecified`` or another name.
+
+   .. php:attr:: creationDate
+
+      ``?string``
+
+   .. php:attr:: modDate
+
+      ``?string``
+
+   .. php:attr:: checksum
+
+      ``?string``: the MD5 the PDF stores for the file, as 32 lowercase hex digits. The extension
+      does not check it against :php:meth:`Attachment::contents`. ``null`` when missing, not
+      stored as a hex string, or not 32 hex digits.
+
+
+Rendering
+---------
 
 .. php:class:: Bitmap
 
@@ -2774,8 +3102,42 @@ Bitmap
       :throws PdfiumException: Encoding fails.
 
 
-Rect
-----
+Geometry and colour
+-------------------
+
+.. php:class:: Size
+
+   A page size in points, as :php:meth:`Document::pageSize` returns it: a final, read-only value.
+
+   .. php:attr:: width
+
+      ``float``
+
+   .. php:attr:: height
+
+      ``float``
+
+
+.. php:class:: Point
+
+   A point, with ``x`` and ``y`` in points and ``y`` growing upwards: a final, read-only value.
+   :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line`,
+   :php:meth:`Annotation::inkStrokes` and :php:meth:`Matrix::apply` return them.
+
+   Create one to pass to :php:meth:`Annotation::addInkStroke` or :php:meth:`Matrix::apply`.
+
+   .. php:method:: __construct(float $x, float $y)
+
+      :throws \\ValueError: A coordinate is not finite.
+
+   .. php:attr:: x
+
+      ``float``
+
+   .. php:attr:: y
+
+      ``float``
+
 
 .. php:class:: Rect
 
@@ -2816,157 +3178,48 @@ Rect
       ``float``
 
 
-Char
-----
+.. php:class:: Quad
 
-.. php:class:: Char
+   The four corners of a quadrilateral, in points, from
+   :php:attr:`Link::quadPoints <Link::$quadPoints>` or :php:meth:`Annotation::quadPoints`: a final,
+   read-only value. The corners are ``x1, y1`` to ``x4, y4``, in the order the PDF gives them.
 
-   One character of a page's text, returned by :php:meth:`TextPage::chars`: a final, read-only
-   value.
+   .. php:method:: __construct(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3, float $x4, float $y4)
 
-   A character PDFium added (``generated``) has no font or colour:
+      :throws \\ValueError: A coordinate is not finite.
 
-   .. list-table::
-      :header-rows: 1
-      :widths: 60 40
+   .. php:attr:: x1
 
-      * - Property
-        - Value
-      * - ``fontName``, ``fontWeight``, ``fillColor``, ``strokeColor``
-        - ``null``
-      * - ``fontSize``
-        - ``1.0``
-      * - ``box``, ``looseBox``
-        - zero-sized
+      ``float``
 
-   Check for ``null`` before reading a colour.
+   .. php:attr:: y1
 
-   .. php:attr:: text
+      ``float``
 
-      ``string``: the character as UTF-8. Empty when PDFium cannot map it to Unicode, and for the
-      second index of a character that takes two. See :ref:`text-positions`.
+   .. php:attr:: x2
 
-   .. php:attr:: box
+      ``float``
 
-      :php:class:`Rect`: the tight bounds of the glyph's ink. Zero-sized for a space.
+   .. php:attr:: y2
 
-   .. php:attr:: looseBox
+      ``float``
 
-      :php:class:`Rect`: the bounds of the glyph's whole cell, from the font's descent to its
-      ascent. Use this one to highlight text.
+   .. php:attr:: x3
 
-   .. php:attr:: x
+      ``float``
 
-      ``float``: the x of the glyph's origin, in points.
+   .. php:attr:: y3
 
-   .. php:attr:: y
+      ``float``
 
-      ``float``: the y of the glyph's origin, which is on the baseline, in points.
+   .. php:attr:: x4
 
-   .. php:attr:: fontSize
+      ``float``
 
-      ``float``: in points.
+   .. php:attr:: y4
 
-   .. php:attr:: fontName
+      ``float``
 
-      ``?string``: for example ``Helvetica`` or ``ABCDEF+Arial-BoldMT``.
-
-   .. php:attr:: fontWeight
-
-      ``?int``: from 100 to 900, 400 being normal and 700 bold; ``null`` when the font does not say.
-
-   .. php:attr:: fontFlags
-
-      ``int``: the font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); ``0`` when
-      unknown. For example:
-
-      .. list-table::
-         :header-rows: 1
-         :widths: 30 70
-
-         * - Flag
-           - Meaning
-         * - ``1``
-           - fixed-pitch
-         * - ``2``
-           - serif
-         * - ``64``
-           - italic
-         * - ``262144``
-           - bold
-
-   .. php:attr:: angle
-
-      ``float``: rotation in degrees, counter-clockwise, from 0 up to but not including 360,
-      rounded to four decimal places.
-
-   .. php:attr:: generated
-
-      ``bool``: PDFium added the character, such as a space between words or a line break.
-
-   .. php:attr:: hyphen
-
-      ``bool``: a hyphen that splits a word across two lines. See :ref:`text-positions`.
-
-   .. php:attr:: unicodeMapError
-
-      ``bool``: the font maps this character to Unicode wrongly, so ``text`` may be wrong.
-
-   .. php:attr:: fillColor
-
-      ``?Color``: the colour the glyph is filled with, which is the colour of ordinary text;
-      ``null`` when PDFium cannot tell.
-
-   .. php:attr:: strokeColor
-
-      ``?Color``: the colour the glyph is outlined with. It only shows for outlined text, but is
-      reported either way; ``null`` when PDFium cannot tell.
-
-   .. php:attr:: matrix
-
-      ``?Matrix``: the matrix of the text object the character is in: its text matrix combined with
-      the page's transformation; ``null`` when PDFium cannot tell.
-
-      It does not include the font size or how far along the line the character is, so the
-      characters of one text object share it. Use ``x`` and ``y`` for the character's own position.
-
-   Adjacent characters with the same colour or matrix share one :php:class:`Color` or
-   :php:class:`Matrix` object, so ``===`` on two of them depends on where the characters are.
-   Compare them with ``==``.
-
-
-Color
------
-
-.. php:class:: Color
-
-   An RGB colour with values from 0 to 255: a final, read-only value.
-   :php:attr:`Char::fillColor <Char::$fillColor>`,
-   :php:attr:`Char::strokeColor <Char::$strokeColor>`,
-   :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
-   :php:meth:`Annotation::interiorColor` return it.
-
-   PDFium converts other colour spaces, such as CMYK, to RGB.
-
-   .. php:attr:: red
-
-      ``int``
-
-   .. php:attr:: green
-
-      ``int``
-
-   .. php:attr:: blue
-
-      ``int``
-
-   .. php:attr:: alpha
-
-      ``int``: 255 is opaque, 0 is invisible.
-
-
-Matrix
-------
 
 .. php:class:: Matrix
 
@@ -3096,350 +3349,31 @@ Matrix
       ``float``
 
 
-TextMatch
----------
+.. php:class:: Color
 
-.. php:class:: TextMatch
+   An RGB colour with values from 0 to 255: a final, read-only value.
+   :php:attr:`Char::fillColor <Char::$fillColor>`,
+   :php:attr:`Char::strokeColor <Char::$strokeColor>`,
+   :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
+   :php:meth:`Annotation::interiorColor` return it.
 
-   One match from :php:meth:`TextPage::search`: a final, read-only value.
+   PDFium converts other colour spaces, such as CMYK, to RGB.
 
-   .. php:attr:: index
+   .. php:attr:: red
 
-      ``int``: the index in :php:meth:`TextPage::chars` of the first character.
+      ``int``
 
-   .. php:attr:: length
+   .. php:attr:: green
 
-      ``int``: how many character indexes the match covers. This can differ from the number of
-      characters in ``text``: an emoji takes two indexes.
+      ``int``
 
-   .. php:attr:: text
+   .. php:attr:: blue
 
-      ``string``: the matched text, as it is on the page.
+      ``int``
 
-   .. php:attr:: rects
+   .. php:attr:: alpha
 
-      :php:class:`Rect[] <Rect>`: one per line the match covers.
-
-
-WebLink
--------
-
-.. php:class:: WebLink
-
-   One URL from :php:meth:`TextPage::webLinks`: a final, read-only value.
-
-   .. php:attr:: url
-
-      ``string``: the URL. An address written as ``www.example.org`` comes back as
-      ``http://www.example.org``, and an email address as ``mailto:me@example.net``.
-
-   .. php:attr:: index
-
-      ``int``: the index in :php:meth:`TextPage::chars` of the first character.
-
-   .. php:attr:: length
-
-      ``int``: how many character indexes the URL covers, as for
-      :php:attr:`TextMatch::length <TextMatch::$length>`.
-
-   .. php:attr:: rects
-
-      :php:class:`Rect[] <Rect>`: one per line the URL covers.
-
-
-Bookmark
---------
-
-.. php:class:: Bookmark
-
-   One entry of the outline from :php:meth:`Document::bookmarks` and
-   :php:meth:`Document::findBookmark`: a final, read-only value.
-
-   .. php:attr:: title
-
-      ``string``: the title, as UTF-8.
-
-   .. php:attr:: open
-
-      ``bool``: whether a viewer shows the children at first.
-
-   .. php:attr:: color
-
-      ``?Color``: the colour of the title, with alpha 255; ``null`` when the entry sets none
-      (viewers then use black) or sets an invalid one.
-
-   .. php:attr:: italic
-
-      ``bool``: whether the title is shown in italics.
-
-   .. php:attr:: bold
-
-      ``bool``: whether the title is shown in bold.
-
-   .. php:attr:: destination
-
-      ``?Destination``: the page in this document the entry leads to, directly or through a
-      ``"GoTo"`` action; ``null`` otherwise. See :ref:`navigation`.
-
-   .. php:attr:: action
-
-      ``?Action``: what the entry does, when it has an action rather than a plain destination;
-      ``null`` when it has none.
-
-   .. php:attr:: children
-
-      :php:class:`Bookmark[] <Bookmark>`: the entries under this one, in order.
-
-
-Link
-----
-
-.. php:class:: Link
-
-   One link annotation from :php:meth:`Page::links`, :php:meth:`Page::linkAt` or
-   :php:meth:`Annotation::link`: a final, read-only value.
-
-   .. php:attr:: rect
-
-      :php:class:`Rect`: the annotation's rectangle, in points.
-
-   .. php:attr:: quadPoints
-
-      :php:class:`Quad[] <Quad>`: the areas that activate the link, when the annotation gives them,
-      such as one per line of a link that wraps; empty otherwise, and then :php:attr:`rect` is the
-      area.
-
-   .. php:attr:: destination
-
-      ``?Destination``: the page in this document the link leads to, directly or through a
-      ``"GoTo"`` action; ``null`` otherwise. See :ref:`navigation`.
-
-   .. php:attr:: action
-
-      ``?Action``: what the link does, when it has an action rather than a plain destination;
-      ``null`` when it has none.
-
-
-Quad
-----
-
-.. php:class:: Quad
-
-   The four corners of a quadrilateral, in points, from
-   :php:attr:`Link::quadPoints <Link::$quadPoints>` or :php:meth:`Annotation::quadPoints`: a final,
-   read-only value. The corners are ``x1, y1`` to ``x4, y4``, in the order the PDF gives them.
-
-   .. php:method:: __construct(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3, float $x4, float $y4)
-
-      :throws \\ValueError: A coordinate is not finite.
-
-   .. php:attr:: x1
-
-      ``float``
-
-   .. php:attr:: y1
-
-      ``float``
-
-   .. php:attr:: x2
-
-      ``float``
-
-   .. php:attr:: y2
-
-      ``float``
-
-   .. php:attr:: x3
-
-      ``float``
-
-   .. php:attr:: y3
-
-      ``float``
-
-   .. php:attr:: x4
-
-      ``float``
-
-   .. php:attr:: y4
-
-      ``float``
-
-
-Point
------
-
-.. php:class:: Point
-
-   A point, with ``x`` and ``y`` in points and ``y`` growing upwards: a final, read-only value.
-   :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line`,
-   :php:meth:`Annotation::inkStrokes` and :php:meth:`Matrix::apply` return them.
-
-   Create one to pass to :php:meth:`Annotation::addInkStroke` or :php:meth:`Matrix::apply`.
-
-   .. php:method:: __construct(float $x, float $y)
-
-      :throws \\ValueError: A coordinate is not finite.
-
-   .. php:attr:: x
-
-      ``float``
-
-   .. php:attr:: y
-
-      ``float``
-
-
-Border
-------
-
-.. php:class:: Border
-
-   An annotation's border, from :php:meth:`Annotation::border`: a final, read-only value, in points.
-
-   .. php:attr:: horizontalRadius
-
-      ``float``: the horizontal radius of the rounded corners.
-
-   .. php:attr:: verticalRadius
-
-      ``float``: the vertical radius of the rounded corners.
-
-   .. php:attr:: width
-
-      ``float``: the line width.
-
-
-Destination
------------
-
-.. php:class:: Destination
-
-   Where a bookmark, link or action leads in this document: a final, read-only value.
-
-   .. php:attr:: pageIndex
-
-      ``int``: the 0-based index of the target page.
-
-   .. php:attr:: view
-
-      ``?string``: how the viewer shows the page; ``null`` when PDFium cannot tell.
-
-      .. list-table::
-         :header-rows: 1
-         :widths: 30 70
-
-         * - View
-           - Shows
-         * - ``"XYZ"``
-           - A point at a zoom.
-         * - ``"Fit"``
-           - The whole page.
-         * - ``"FitH"``
-           - Full width, from a top edge.
-         * - ``"FitV"``
-           - Full height, from a left edge.
-         * - ``"FitR"``
-           - A rectangle.
-         * - ``"FitB"``, ``"FitBH"``, ``"FitBV"``
-           - The same as ``"Fit"``, ``"FitH"`` and ``"FitV"``, for the page's content only.
-
-   .. php:attr:: params
-
-      ``float[]``: the view's numbers, at most four: none for ``"Fit"``, the top edge for
-      ``"FitH"``, the left, bottom, right and top for ``"FitR"``.
-
-      For ``"XYZ"`` this array holds 0 for a missing number. Read :php:attr:`x`, :php:attr:`y` and
-      :php:attr:`zoom` instead, which are ``null`` then.
-
-   .. php:attr:: x
-
-      ``?float``: for ``"XYZ"``, the left edge to show, in points; ``null`` for other views, and
-      when the PDF leaves it out, which means keep the current one.
-
-   .. php:attr:: y
-
-      ``?float``: for ``"XYZ"``, the top edge to show, in points; ``null`` as for :php:attr:`x`.
-
-   .. php:attr:: zoom
-
-      ``?float``: for ``"XYZ"``, the zoom factor (1 is 100%); ``null`` as for :php:attr:`x`.
-
-
-Action
-------
-
-.. php:class:: Action
-
-   What a bookmark, link or page event does: a final, read-only value.
-
-   .. php:attr:: type
-
-      ``string``: one of these:
-
-      .. list-table::
-         :header-rows: 1
-         :widths: 30 70
-
-         * - Type
-           - Action
-         * - ``"GoTo"``
-           - A place in this document.
-         * - ``"GoToR"``
-           - A place in another PDF file.
-         * - ``"URI"``
-           - Open a web address.
-         * - ``"Launch"``
-           - Open a file or run an application.
-         * - ``"GoToE"``
-           - A place in an embedded PDF.
-         * - ``"Unsupported"``
-           - Every type PDFium does not read, such as JavaScript.
-
-   .. php:attr:: uri
-
-      ``?string``: for ``"URI"``, the URI as written in the PDF, with the document's base URI in
-      front when it is relative and the document sets one. ``null`` when the action names none,
-      and for every other type.
-
-      It may not be UTF-8; see :ref:`navigation`.
-
-   .. php:attr:: filePath
-
-      ``?string``: the file, as UTF-8, depending on the type:
-
-      .. list-table::
-         :header-rows: 1
-         :widths: 30 70
-
-         * - Type
-           - Value
-         * - ``"GoToR"``, ``"Launch"``
-           - The file; ``null`` when the action names none.
-         * - ``"GoToE"``
-           - The PDF file that holds the embedded one; ``null`` when that is this document.
-         * - Every other type
-           - ``null``
-
-   .. php:attr:: destination
-
-      ``?Destination``: for ``"GoTo"``, where it leads; ``null`` for every other type.
-
-
-JavaScript
-----------
-
-.. php:class:: JavaScript
-
-   One script from :php:meth:`Document::javaScripts`: a final, read-only value.
-
-   .. php:attr:: name
-
-      ``string``: the name the document gives the script, as UTF-8.
-
-   .. php:attr:: script
-
-      ``string``: the source, as UTF-8.
+      ``int``: 255 is opaque, 0 is invisible.
 
 
 Ini settings

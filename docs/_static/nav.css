@@ -1,0 +1,67 @@
+/* Live PHP API sidebar filter */
+.wy-menu-vertical .api-filter {
+    padding: 0.5em 1.2em;
+    background: #e3e3e3;
+    border-bottom: 1px solid #d6d6d6;
+}
+
+.wy-menu-vertical .api-filter input[type="search"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.35em 0.7em;
+    font-size: 0.85em;
+    line-height: 1.4;
+    color: #404040;
+    background: #fcfcfc;
+    border: 1px solid #c9c9c9;
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.wy-menu-vertical .api-filter input[type="search"]:focus {
+    outline: none;
+    border-color: #2980b9;
+    background: #fff;
+}
+
+.wy-menu-vertical .api-filter-empty {
+    display: none;
+    padding: 0.5em 1.618em;
+    font-size: 0.85em;
+    color: #666;
+    background: #e3e3e3;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering .api-filter-empty.is-visible {
+    display: block;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.api-filter-hidden {
+    display: none;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li:not(.api-filter-open) > ul {
+    display: none;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.api-filter-open > ul {
+    display: block;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.api-filter-open > a button.toctree-expand::before {
+    content: "\f147";
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.toctree-l2 > a {
+    padding: 0.4045em 2.427em;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.toctree-l3 > a {
+    padding: 0.4045em 1.618em 0.4045em 4.045em;
+    background: #c9c9c9;
+}
+
+.wy-menu-vertical li.toctree-l1.current.api-filtering li.toctree-l4 > a {
+    padding: 0.4045em 1.618em 0.4045em 5.663em;
+    background: #bdbdbd;
+}

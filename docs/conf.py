@@ -32,15 +32,22 @@ rst_epilog = f"""
 """
 
 exclude_patterns = ["_build"]
-templates_path = []
+templates_path = ["_templates"]
 
 html_theme = "sphinx_rtd_theme"
 html_title = f"php-pdfium {release}"
 html_short_title = "php-pdfium"
 html_show_sourcelink = True
+html_static_path = ["_static"]
+html_css_files = [
+    "nav.css",
+]
+html_js_files = [
+    ("nav.js", {"defer": "defer"}),
+]
 html_theme_options = {
-    "navigation_depth": 3,
-    "collapse_navigation": False,
+    "navigation_depth": 4,
+    "collapse_navigation": True,
 }
 
 # PHP's built-in types and exceptions have no target in these docs.
@@ -56,5 +63,23 @@ def setup(app):
     # Snippets start without "<?php", so highlight them as inline PHP.
     from sphinx.highlighting import lexers
     from pygments.lexers.php import PhpLexer
+    from sphinxcontrib.phpdomain import PhpClassmember, PhpObject
 
     lexers["php"] = PhpLexer(startinline=True)
+
+    # sphinxcontrib-phpdomain omits parentheses on staticmethod signatures and TOC entries.
+    PhpClassmember.needs_arglist = lambda self: self.objtype in {"method", "staticmethod"}
+    _orig_toc_entry_name = PhpObject._toc_entry_name
+
+    def _toc_entry_name(self, sig_node):
+        entry = _orig_toc_entry_name(self, sig_node)
+        if (
+            entry
+            and self.env.app.config.add_function_parentheses
+            and sig_node.parent.get("objtype") == "staticmethod"
+            and not entry.endswith("()")
+        ):
+            return entry + "()"
+        return entry
+
+    PhpObject._toc_entry_name = _toc_entry_name
