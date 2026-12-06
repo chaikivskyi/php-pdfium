@@ -46,7 +46,8 @@ html_theme_options = {
 # PHP's built-in types and exceptions have no target in these docs.
 _builtins = [
     "int", "float", "string", "bool", "array", "void", "?string",
-    "\\ValueError", "\\TypeError", "\\RuntimeException", "\\Countable", "\\Iterator",
+    "\\ValueError", "\\TypeError", "\\RuntimeException", "\\ArithmeticError", "\\Error",
+    "\\Countable", "\\Iterator",
 ]
 nitpick_ignore = [(f"php:{role}", name) for role in ("obj", "exc", "class") for name in _builtins]
 

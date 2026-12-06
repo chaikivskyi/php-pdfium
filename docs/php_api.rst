@@ -31,18 +31,19 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
        :php:meth:`Matrix::apply`.
    * - :php:class:`Matrix`
-     - Create it with ``new`` or :php:meth:`Matrix::identity`, or read :php:attr:`Char::matrix`.
+     - Create it with ``new`` or :php:meth:`Matrix::identity`, or read
+       :php:attr:`Char::matrix <Char::$matrix>`.
    * - Everything else
      - Get it from the document.
 
-Cloning and serializing:
+Cloning and serialising:
 
 .. list-table::
    :header-rows: 1
    :widths: 75 25
 
    * - Classes
-     - Clone and serialize
+     - Clone and serialise
    * - :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation` and
        :php:class:`FormField`
@@ -101,7 +102,7 @@ Document
       :throws MemoryException: The file would not fit under ``memory_limit``.
       :throws FormatException: The file is not a PDF or is corrupted.
       :throws PasswordException: A password is needed, or the password is wrong.
-      :throws UnsupportedException: The document uses an encryption PDFium does not support, or
+      :throws UnsupportedException: The document uses encryption PDFium does not support, or
          ``$lazy`` is true and the path goes through a stream wrapper.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -126,7 +127,7 @@ Document
       :throws \\ValueError: The string is empty, or the password contains a NUL byte.
       :throws FormatException: The data is not a PDF or is corrupted.
       :throws PasswordException: A password is needed, or the password is wrong.
-      :throws UnsupportedException: The document uses an encryption PDFium does not support.
+      :throws UnsupportedException: The document uses encryption PDFium does not support.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Information
@@ -228,7 +229,7 @@ Document
    .. php:method:: trailerEnds() -> array
 
       Returns the byte offset where each trailer of the file ends, in file order, counted from the
-      file's ``%PDF-`` header. Each incremental save adds one, and a linearized file also lists the
+      file's ``%PDF-`` header. Each incremental save adds one, and a linearised file also lists the
       trailer of its first page. Some ends can be missing, and ends past 4 GiB wrap around; see
       :ref:`signatures`. It reads the bytes the document was opened from on each call, so edits
       since then do not change the result. A document that was not read from a file or string
@@ -244,8 +245,8 @@ Document
 
    .. php:method:: isLinearized() -> ?bool
 
-      Returns whether the file is linearized ("fast web view"), judged from the bytes the document
-      was opened from. A linearized file whose length changed afterwards, even by one byte added at
+      Returns whether the file is linearised ("fast web view"), judged from the bytes the document
+      was opened from. A linearised file whose length changed afterwards, even by one byte added at
       its end, reads as ``false``. Edits since opening do not change the result. You get ``null``
       for a document that was not read from a file or string.
 
@@ -275,13 +276,13 @@ Document
    .. php:method:: setLanguage(string $language) -> void
 
       Sets the document's language, for example ``"en-US"``, without checking that it is a
-      language tag. Pass an empty string to mark the language unknown; ``language()`` then returns
-      ``null``.
+      language tag. Pass an empty string to mark the language unknown; :php:meth:`language` then
+      returns ``null``.
 
-      Changes the loaded document; ``save()`` or ``toString()`` writes it out.
+      Changes the loaded document; :php:meth:`save` or :php:meth:`toString` writes it out.
 
       :param string $language: The language, as UTF-8.
-      :throws \\ValueError: ``$language`` is not valid UTF-8, contains a null byte or the escape
+      :throws \\ValueError: ``$language`` is not valid UTF-8, contains a NUL byte or the escape
          character, or starts with what a PDF reader would take for a byte order mark (see
          :ref:`accessibility`).
       :throws MemoryException: ``$language`` would not fit under ``memory_limit``.
@@ -316,8 +317,8 @@ Document
    .. php:method:: bookmarks() -> array
 
       Returns the document outline: the top-level :php:class:`Bookmark` entries, in order, each
-      with its :php:attr:`Bookmark::children`. Returns an empty array when the document has no
-      outline.
+      with its :php:attr:`Bookmark::children <Bookmark::$children>`. Returns an empty array when
+      the document has no outline.
 
       .. code-block:: php
 
@@ -349,7 +350,7 @@ Document
 
       :param string $title: The title, as UTF-8.
       :rtype: ?Bookmark
-      :throws \\ValueError: ``$title`` is empty, is not valid UTF-8 or contains a null byte. PDFium
+      :throws \\ValueError: ``$title`` is empty, is not valid UTF-8 or contains a NUL byte. PDFium
          never matches an empty title, not even an entry whose title is empty.
       :throws FormatException: The outline nests deeper than 100 levels; see :ref:`navigation`.
       :throws MemoryException: ``$title``, the outline or the entry would not fit under
@@ -397,7 +398,8 @@ Document
          foreach ($doc->attachments() as $index => $a) {
              $bytes = $a->contents();
              if ($bytes !== null) {
-                 file_put_contents("/tmp/out/$index.bin", $bytes);   // names can be empty, repeated or unsafe
+                 // names can be empty, repeated or unsafe
+                 file_put_contents("/tmp/out/$index.bin", $bytes);
              }
          }
 
@@ -430,7 +432,7 @@ Document
       :param ?string $description: Shown by viewers next to the file, as UTF-8.
       :rtype: Attachment
       :throws \\ValueError: ``$name`` is empty; ``$name`` or ``$description`` is not valid UTF-8,
-         contains a null byte or the escape character, or starts with what a PDF reader would take
+         contains a NUL byte or the escape character, or starts with what a PDF reader would take
          for a byte order mark (see :ref:`accessibility`); or ``$contents`` is 2 GiB or more, more
          than PDFium can store (see :ref:`attachments`).
       :throws PdfiumException: PDFium refuses: the name may already be used, or the list of
@@ -441,14 +443,9 @@ Document
 
    .. php:method:: deleteAttachment(int $index) -> void
 
-      Removes an embedded file from this document, in place. What a saved PDF then holds:
-
-      - A deleted file that came with the loaded document: left out, unless something else in the
-        document still points to it.
-      - A file added since loading and then deleted: kept, unused.
-
-      Every :php:class:`Attachment` fetched from the document's list before this call is now
-      stale; an annotation's file is not.
+      Removes an embedded file from this document, in place. Every :php:class:`Attachment` fetched
+      from the document's list earlier becomes stale; an annotation's file does not. See
+      :ref:`attachments` for what a saved PDF keeps.
 
       To delete several, collect their indexes first and delete from the highest down:
 
@@ -562,8 +559,8 @@ Document
 
       What the copy leaves behind or changes:
 
-      - Does not copy bookmarks, attachments or viewer preferences.
-      - Copied form fields can no longer be filled in.
+      - Copies pages only (no bookmarks, document attachments or viewer preferences); see
+        :ref:`copied-pages`.
       - Sets the document's producer to ``"PDFium"``, replacing the old one, if the file has
         document information (what :php:meth:`metadata` reads), as most files do.
 
@@ -632,10 +629,8 @@ Document
    .. php:method:: extractPages(array $indexes, bool $removeSecurity = false) -> Document
 
       Returns a new document with the given pages, in the given order. A page can appear more than
-      once. The new document keeps this document's viewer preferences.
-
-      The new document is unencrypted and has no bookmarks or metadata beyond what PDFium writes.
-      Form fields still draw but can no longer be filled in. See :ref:`pdfium-defaults`.
+      once. The result is unencrypted and keeps viewer preferences, copied annotations and form
+      fields (without ``/AcroForm``, so :php:meth:`formType` is ``None``); see :ref:`copied-pages`.
 
       :param array $indexes: A non-empty list of page numbers (``int[]``).
       :param bool $removeSecurity: Pass ``true`` if this document is encrypted, because PDFium
@@ -662,10 +657,9 @@ Document
       links, form fields or other annotations.
 
       With one column and one row, PDFium instead copies the pages whole and ignores ``$width`` and
-      ``$height``: links stay, and form fields draw but can no longer be filled in.
-
-      The new document is unencrypted and has no viewer preferences, bookmarks, attachments or
-      metadata beyond what PDFium writes.
+      ``$height``: links, annotations and form fields stay (without ``/AcroForm``, so
+      :php:meth:`formType` is ``None``). The result is unencrypted and keeps no viewer preferences
+      or document-level data; see :ref:`copied-pages`.
 
       :param float $width: Sheet width in points, finite and greater than 0.
       :param float $height: Sheet height in points, finite and greater than 0.
@@ -685,11 +679,9 @@ Document
 
    .. php:staticmethod:: merge(array $documents, bool $removeSecurity = false) -> Document
 
-      Returns a new document with all pages of each document, one after another. The new document
-      uses the first document's viewer preferences.
-
-      Like :php:meth:`extractPages`, the result is unencrypted and has no bookmarks or metadata
-      beyond what PDFium writes, and its form fields can no longer be filled in.
+      Returns a new document with all pages of each document, one after another. The result is
+      unencrypted and keeps the first document's viewer preferences; like :php:meth:`extractPages`,
+      it drops document-level data and ``/AcroForm`` (see :ref:`copied-pages`).
 
       :param array $documents: A non-empty list of ``Document`` objects.
       :param bool $removeSecurity: Pass ``true`` if any document is encrypted, because PDFium
@@ -701,6 +693,7 @@ Document
       :throws UnsupportedException: A document is encrypted and ``$removeSecurity`` is ``false``.
       :throws FormatException: A document was opened with ``lazy: true`` and its file could not be
          read in full; see :ref:`large-files`.
+      :throws MemoryException: PDFium cannot create the new document.
       :throws PdfiumException: PDFium cannot copy the pages.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -712,13 +705,11 @@ Document
       :param bool $removeSecurity: ``true`` writes the document without encryption. By default an
          encrypted document stays encrypted.
       :param bool $incremental: ``true`` keeps the original file from its ``%PDF`` header on and
-         appends the changes, with copies of the objects PDFium has read. PDFium writes a full copy
-         instead when ``$removeSecurity`` is ``true`` or the document came from :php:meth:`create`,
-         :php:meth:`extractPages`, :php:meth:`merge` or :php:meth:`nUp`; see
+         appends the changes; falls back to a full copy with ``$removeSecurity`` or on documents
+         without original bytes. See :ref:`pdfium-defaults`.
+      :param ?int $version: PDF header version from ``10`` (1.0) to ``17`` (1.7); ``null`` lets
+         PDFium choose, and out-of-range values are ignored. Ignored on incremental saves; see
          :ref:`pdfium-defaults`.
-      :param ?int $version: The PDF version for the header, from ``10`` for 1.0 to ``17`` for 1.7;
-         PDFium ignores other values. ``null`` lets PDFium choose. An incremental save keeps the
-         original header unless it falls back to a full copy; see :ref:`pdfium-defaults`.
       :rtype: string
       :throws \\ValueError: ``$version`` does not fit a 32-bit integer.
       :throws MemoryException: The result would not fit under ``memory_limit``.
@@ -733,20 +724,14 @@ Document
       ``open_basedir`` work here.
 
       If writing a new file fails, the extension deletes the half-written file. It replaces an
-      existing file by renaming a complete copy over it where possible; see
-      :ref:`the behaviour page <pdfium-defaults>`.
+      existing file by renaming a complete copy over it where possible; see :ref:`pdfium-defaults`.
 
       :param string $path: File to write.
-      :param bool $removeSecurity: ``true`` writes the document without encryption.
-      :param bool $incremental: ``true`` keeps the original file from its ``%PDF`` header on and
-         appends the changes, with copies of the objects PDFium has read. PDFium writes a full copy
-         instead when ``$removeSecurity`` is ``true`` or the document came from :php:meth:`create`,
-         :php:meth:`extractPages`, :php:meth:`merge` or :php:meth:`nUp`; see
-         :ref:`pdfium-defaults`.
-      :param ?int $version: The PDF version for the header, from ``10`` for 1.0 to ``17`` for 1.7;
-         PDFium ignores other values. ``null`` lets PDFium choose. An incremental save keeps the
-         original header unless it falls back to a full copy; see :ref:`pdfium-defaults`.
-      :throws \\ValueError: The path is empty, or ``$version`` does not fit a 32-bit integer.
+      :param bool $removeSecurity: Same as :php:meth:`toString`.
+      :param bool $incremental: Same as :php:meth:`toString`; see :ref:`pdfium-defaults`.
+      :param ?int $version: Same as :php:meth:`toString`; see :ref:`pdfium-defaults`.
+      :throws \\ValueError: The path is empty or contains a NUL byte, or ``$version`` does not fit
+         a 32-bit integer.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
       :throws MemoryException: The result would not fit under ``memory_limit``.
@@ -990,14 +975,14 @@ Page
    copied in or moved, and :php:meth:`index` reports where the page is now.
 
    Once its page is deleted, or a failed edit leaves its position unknown, every method throws
-   ``PdfiumException``; see :ref:`page-editing`.
+   :php:exc:`PdfiumException`; see :ref:`page-editing`.
 
    .. php:method:: index() -> int
 
       Returns the page's position in its document, starting at 0.
 
       :rtype: int
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
 
    .. php:method:: width() -> float
 
@@ -1005,7 +990,7 @@ Page
       inch), after rotation. For example, ``595.28`` for A4.
 
       :rtype: float
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: height() -> float
@@ -1014,7 +999,7 @@ Page
       rotation. For example, ``841.89`` for A4.
 
       :rtype: float
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: rotation() -> int
@@ -1023,18 +1008,18 @@ Page
       it includes a rotation the page takes from its page tree; see :ref:`page-editing`.
 
       :rtype: int
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: setRotation(int $degrees) -> void
 
-      Sets the rotation, clockwise and absolute: it replaces the current rotation, not adds to it.
-      :php:meth:`width` and :php:meth:`height` follow, also on every other :php:class:`Page`
-      object at the same index.
+      Sets the rotation, clockwise and absolute: it replaces the current rotation rather than
+      adding to it. :php:meth:`width` and :php:meth:`height` follow, also on every other
+      :php:class:`Page` object at the same index.
 
       :param int $degrees: ``0``, ``90``, ``180`` or ``270``.
       :throws \\ValueError: ``$degrees`` is another value.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: mediaBox() -> ?Rect
@@ -1044,11 +1029,11 @@ Page
                    artBox() -> ?Rect
 
       Returns the page's own box, in points, as stored, with the corners ordered so that
-      ``left <= right`` and ``bottom <= top``. The getters don't clip a box other than the media
-      box to it.
+      ``left <= right`` and ``bottom <= top``. The getters do not clip other boxes to the media
+      box.
 
-      Returns ``null`` when the page has no box of its own, also when it takes one from its page
-      tree; :php:meth:`boundingBox` includes those. See :ref:`page-editing`.
+      Returns ``null`` when the page has no box of its own, including when it inherits one from its
+      page tree; :php:meth:`boundingBox` includes inherited boxes. See :ref:`page-editing`.
 
       .. list-table::
          :header-rows: 1
@@ -1064,7 +1049,7 @@ Page
            - Used in print production; most files leave them unset.
 
       :rtype: ?Rect
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: setMediaBox(Rect $box) -> void
@@ -1073,32 +1058,33 @@ Page
                    setTrimBox(Rect $box) -> void
                    setArtBox(Rect $box) -> void
 
-      Writes the page's own box as given. The setters don't check a crop, bleed, trim or art box
+      Writes the page's own box as given. The setters do not check a crop, bleed, trim or art box
       against the media box; viewers clip it to the media box.
 
       Every other :php:class:`Page` object at the same index reports the new box too. After
       :php:meth:`setMediaBox` or :php:meth:`setCropBox`, :php:meth:`width`, :php:meth:`height` and
-      :php:meth:`boundingBox` follow on every such object; the bleed, trim and art boxes don't
+      :php:meth:`boundingBox` follow on every such object; the bleed, trim and art boxes do not
       affect them.
 
-      A crop box and media box that don't overlap leave the page with zero width and height, and
+      A crop box and media box that do not overlap leave the page with zero width and height, and
       :php:meth:`render` then returns a 1 × 1 image of just the background.
 
       :param Rect $box: The box, in points.
       :throws \\ValueError: A side is unset or not finite, or ``left`` is not less than ``right``
          or ``bottom`` not less than ``top`` once rounded to floats.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: boundingBox() -> Rect
 
       Returns the area a viewer shows, in points: where the media box and crop box overlap, before
-      rotation, or a rectangle of zeros when they don't overlap. Unlike the box getters, it includes
-      boxes the page takes from its page tree; see :ref:`page-editing`. It is not the extent of the
-      page's content.
+      rotation, or a rectangle of zeros when they do not overlap. Unlike the box getters, it
+      includes boxes inherited from the page tree; see :ref:`page-editing`. It is not the extent of
+      the page's content.
 
       :rtype: Rect
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box.
+      :throws PdfiumException: PDFium cannot read the box, or the page was deleted or its position
+         is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: hasTransparency() -> bool
@@ -1108,7 +1094,7 @@ Page
       ``true``; opacity and soft masks alone leave it ``false``.
 
       :rtype: bool
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: text() -> string
@@ -1122,7 +1108,7 @@ Page
       :rtype: string
       :throws FormatException: PDFium cannot read the page's text.
       :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: render(int $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false) -> Bitmap
@@ -1133,18 +1119,18 @@ Page
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
       :param bool $transparent: Render on a transparent background instead of white.
-      :param bool $annotations: Draw annotations and form fields. PDFium gives form fields, and
-         annotations of most types, that have no appearance stream one, stored in the document; on
-         a form with ``/NeedAppearances true`` it can replace the fields' streams too. A later save
-         writes them. Pass ``false`` to leave the document unchanged. See :ref:`annotations`.
-      :param bool $grayscale: Render in gray: PNG and JPEG output have one gray channel, two in a
+      :param bool $annotations: Draw annotations and form fields. This can generate appearance
+         streams stored in the document (and replace existing ones on forms with
+         ``/NeedAppearances true``); pass ``false`` to leave the document unchanged. See
+         :ref:`pdfium-defaults` and :ref:`annotations`.
+      :param bool $grayscale: Render in grey: PNG and JPEG output have one grey channel, two in a
          transparent PNG.
       :rtype: Bitmap
       :throws \\ValueError: The DPI is out of range, a limit in :ref:`rendering` is exceeded, or the
          region has no width or height, does not overlap the page, or has a side unset or one its
          constructor refuses, as in one made without its constructor.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textPage() -> TextPage
@@ -1161,7 +1147,7 @@ Page
 
       :rtype: TextPage
       :throws FormatException: PDFium cannot read the page's text.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Navigation
@@ -1173,7 +1159,7 @@ Page
 
       :rtype: ?Action
       :throws MemoryException: The action would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: closeAction() -> ?Action
@@ -1183,7 +1169,7 @@ Page
 
       :rtype: ?Action
       :throws MemoryException: The action would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: links() -> array
@@ -1204,29 +1190,24 @@ Page
 
       :rtype: Link[]
       :throws MemoryException: The links would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: linkAt(float $x, float $y) -> ?Link
 
       Returns the topmost link annotation at a point, or ``null`` if there is none.
 
-      The first call of ``linkAt()``, :php:meth:`linkZOrderAt` or :php:meth:`linkAnnotationAt` for
-      a page reads its link annotations, and ``linkAt()`` keeps finding them as they were then:
-
-      - It still finds a link removed since with :php:meth:`removeAnnotation`,
-        :php:meth:`Annotation::remove` or :php:meth:`flatten`.
-      - It doesn't find one added with :php:meth:`addAnnotation`.
-
-      :php:meth:`links` and :php:meth:`Annotation::link` see the change; use them after adding or
-      removing annotations. See :ref:`annotations`.
+      Shares a per-page link cache with :php:meth:`linkZOrderAt` and :php:meth:`linkAnnotationAt`
+      built on the first call to any of the three, so it misses links added afterwards and still
+      finds removed or flattened ones. Use :php:meth:`links` or :php:meth:`Annotation::link` after
+      editing annotations; see :ref:`annotations`.
 
       :param float $x: Horizontal position in points.
       :param float $y: Vertical position in points, from the bottom of the page.
       :rtype: ?Link
       :throws \\ValueError: ``$x`` or ``$y`` is not finite.
       :throws MemoryException: The link would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: linkZOrderAt(float $x, float $y) -> ?int
@@ -1235,22 +1216,22 @@ Page
       ``null`` if there is none. Annotations later in the page's annotation list are drawn on top,
       so the index is also the link's z-order.
 
-      It uses the links :php:meth:`linkAt` keeps, so it misses a link added after they were read.
-      After a removal, the index can point to another annotation or past the end. See
+      Uses the same cached link list as :php:meth:`linkAt`, so it misses links added later, and
+      after a removal the index can point to another annotation or past the end. See
       :ref:`annotations`.
 
       :param float $x: Horizontal position in points.
       :param float $y: Vertical position in points, from the bottom of the page.
       :rtype: ?int
       :throws \\ValueError: ``$x`` or ``$y`` is not finite.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: linkAnnotationAt(float $x, float $y) -> ?Annotation
 
       Returns the topmost link annotation at a point as an :php:class:`Annotation`, or ``null`` if
-      there is none. Like ``linkAt()``, it misses a link added after the page's links were read.
-      Unlike ``linkAt()``, it returns ``null`` for a link removed since then. See
+      there is none. Like :php:meth:`linkAt`, it misses links added after the page's links were
+      cached; unlike :php:meth:`linkAt`, it returns ``null`` for a link removed since then. See
       :ref:`annotations`.
 
       .. code-block:: php
@@ -1262,7 +1243,7 @@ Page
       :param float $y: Vertical position in points, from the bottom of the page.
       :rtype: ?Annotation
       :throws \\ValueError: ``$x`` or ``$y`` is not finite.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Annotations
@@ -1273,6 +1254,7 @@ Page
       annotations).
 
       :rtype: int
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: annotations() -> array
@@ -1291,6 +1273,7 @@ Page
 
       :rtype: Annotation[]
       :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: annotation(int $index) -> Annotation
@@ -1301,6 +1284,7 @@ Page
       :rtype: Annotation
       :throws \\ValueError: The index is out of range.
       :throws FormatException: The entry is not an annotation, in a damaged list.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: addAnnotation(string $type, Rect $rect) -> Annotation
@@ -1327,26 +1311,21 @@ Page
          ``$rect`` is unset or one its constructor refuses, as in one made without its constructor.
       :throws UnsupportedException: PDFium cannot create annotations of that type, such as
          ``"Line"`` or ``"Widget"``.
-      :throws PdfiumException: PDFium cannot add the annotation.
+      :throws PdfiumException: PDFium cannot add the annotation, or the page was deleted or its
+         position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: removeAnnotation(int $index) -> void
 
-      Removes an annotation from the page, in place. The annotations after it move down one index.
-
-      - Every :php:class:`Annotation` for the removed one throws from then on; the others stay
-        usable.
-      - Every :php:class:`FormField` of another widget stays usable; one of a removed Widget
-        throws.
-      - On a damaged page that lists the annotation twice, nothing throws; see
-        :ref:`annotations`.
-      - A Widget's form field stays in the document.
-
-      To remove several by index, remove from the highest down.
+      Removes an annotation from the page, in place. Later annotations shift down by one index;
+      existing :php:class:`Annotation` (and Widget :php:class:`FormField`) objects for the removed
+      entry throw afterwards, while other objects stay usable. To remove several by index, work
+      from the highest down. See :ref:`annotations`.
 
       :param int $index: Annotation number, starting at 0.
       :throws \\ValueError: The index is out of range.
-      :throws PdfiumException: PDFium cannot remove the annotation.
+      :throws PdfiumException: PDFium cannot remove the annotation, or the page was deleted or its
+         position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Forms
@@ -1369,25 +1348,28 @@ Page
 
       :rtype: FormField[]
       :throws MemoryException: The fields would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: formFieldAt(float $x, float $y) -> ?FormField
 
-      Returns the form field whose widget is at a point, or ``null`` if there is none. It doesn't
-      find a widget that PDFium cannot tie to a field, which :php:meth:`formFields` lists with the
-      type ``Unknown``; see :ref:`forms`.
+      Returns the form field whose widget is at a point, or ``null`` if there is none. It does not
+      find a widget that PDFium cannot tie to a field (listed as ``Unknown`` by
+      :php:meth:`formFields`). Like :php:meth:`formFields`, this can add appearance streams that a
+      later save writes; see :ref:`pdfium-defaults` and :ref:`forms`.
 
       :param float $x: Horizontal position in points.
       :param float $y: Vertical position in points, from the bottom of the page.
       :rtype: ?FormField
       :throws \\ValueError: ``$x`` or ``$y`` is not finite.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: flatten(bool $forPrint = false) -> bool
 
       Turns every annotation of the page, form fields with their current values and links included,
-      into page content, in place and for good. This ``Page`` shows the new content, but objects
-      made before the flatten don't; see :ref:`forms`.
+      into page content, in place and for good. This ``Page`` shows the new content, while objects
+      made before the flatten do not; see :ref:`forms`.
 
       .. code-block:: php
 
@@ -1395,10 +1377,11 @@ Page
          $page->flatten();
          $doc->save('flat.pdf');
 
-      :param bool $forPrint: Flatten for printing instead of for the screen.
+      :param bool $forPrint: Keep only annotations flagged for printing.
       :returns: ``false`` when the page has nothing to flatten.
       :rtype: bool
-      :throws PdfiumException: PDFium cannot flatten the page.
+      :throws PdfiumException: PDFium cannot flatten the page, or the page was deleted or its
+         position is unknown after a failed edit.
       :throws FormatException: PDFium cannot load the flattened page again; every later call on this
          ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
          :php:meth:`Document::page`.
@@ -1412,24 +1395,13 @@ Attachment
 
    A file embedded in a :php:class:`Document`, from :php:meth:`Document::attachments`,
    :php:meth:`Document::attachment` or :php:meth:`Document::addAttachment`. It keeps its document
-   alive.
+   alive and becomes stale if the document's attachment list changes; see :ref:`attachments`.
 
-   Once you add a file to or delete one from the document, the object is stale: fetch it again. See
-   :ref:`attachments`.
-
-   One from :php:meth:`Annotation::attachment` or :php:meth:`Annotation::setAttachment` is the file
-   of a FileAttachment annotation instead:
-
-   - It keeps its annotation alive, is separate from the document's list, and its :php:meth:`index`
-     always throws.
-   - It reads the annotation's current file on every call, also after
-     :php:meth:`Annotation::setAttachment` or :php:meth:`Annotation::setStringValue` with the key
-     ``FS`` replaces it.
-   - Adding or deleting a document file does not affect it.
-   - Every method throws once the annotation is removed from its page, its page is deleted, or it
-     has no file.
-
-   See :ref:`annotations`.
+   One from :php:meth:`Annotation::attachment` or :php:meth:`Annotation::setAttachment` is a
+   FileAttachment annotation's own file instead: it keeps its annotation alive, sits outside the
+   document's list (so :php:meth:`index` always throws), and always reads the annotation's current
+   file until the annotation is removed, its page is deleted, or the annotation has no file. See
+   :ref:`annotations`.
 
    .. php:method:: index() -> int
 
@@ -1513,7 +1485,7 @@ Attachment
       :php:meth:`metadata`.
 
       :param string $description: The description, as UTF-8.
-      :throws \\ValueError: ``$description`` is not valid UTF-8, contains a null byte or the escape
+      :throws \\ValueError: ``$description`` is not valid UTF-8, contains a NUL byte or the escape
          character, or starts with what a PDF reader would take for a byte order mark (see
          :ref:`accessibility`).
       :throws PdfiumException: As :php:meth:`setContents`.
@@ -1530,7 +1502,7 @@ Attachment
       :param string $key: A PDF key without the slash, such as ``"Size"``, ``"CreationDate"``,
          ``"ModDate"`` or ``"CheckSum"``.
       :rtype: bool
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The document's attachments changed since this one was fetched. For an
          annotation's file: its annotation was removed or its page deleted (see above), or PDFium
          cannot find the file.
@@ -1538,13 +1510,25 @@ Attachment
 
    .. php:method:: valueType(string $key) -> string
 
-      Returns the type of the key's value in ``/Params``: ``"Boolean"``, ``"Number"``, ``"String"``,
-      ``"Name"``, ``"Array"``, ``"Dictionary"``, ``"Stream"``, ``"Null"``, ``"Reference"``, or
-      ``"Unknown"`` when the key is missing.
+      Returns the type of the key's value in ``/Params``, or ``"Unknown"`` when the key is missing:
+
+      .. hlist::
+         :columns: 3
+
+         * ``"Boolean"``
+         * ``"Number"``
+         * ``"String"``
+         * ``"Name"``
+         * ``"Array"``
+         * ``"Dictionary"``
+         * ``"Stream"``
+         * ``"Null"``
+         * ``"Reference"``
+         * ``"Unknown"``
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: string
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: As :php:meth:`hasKey`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1562,7 +1546,7 @@ Attachment
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: ?string
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: As :php:meth:`hasKey`.
       :throws MemoryException: The value would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -1578,8 +1562,8 @@ Attachment
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :param string $value: The text, as UTF-8.
-      :throws \\ValueError: ``$key`` is empty or contains a null byte, or ``$value`` is not valid
-         UTF-8 or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte, or ``$value`` is not valid
+         UTF-8 or contains a NUL byte.
       :throws PdfiumException: As :php:meth:`hasKey`; also when the entry has no embedded file or
          the file has no ``/Params`` dictionary (see :ref:`attachments`).
       :throws MemoryException: The value would not fit under ``memory_limit``.
@@ -1598,7 +1582,7 @@ Annotation
    Two objects for the same annotation see each other's changes, but they are not ``==``; compare
    :php:meth:`index` instead.
 
-   Every method throws :php:class:`PdfiumException` once the annotation is removed from its page,
+   Every method throws :php:exc:`PdfiumException` once the annotation is removed from its page,
    by :php:meth:`remove` or :php:meth:`Page::removeAnnotation`, or its page is flattened with
    :php:meth:`Page::flatten`.
 
@@ -1610,43 +1594,43 @@ Annotation
    :php:meth:`Document::toString` writes the change out. :php:meth:`Page::render` draws an
    annotation's appearance stream, which blocks some changes; see :ref:`annotations`.
 
-   The bits of :php:meth:`flags`, as the PDF standard defines them:
+   The bits of :php:meth:`flags`, as defined by the PDF specification:
 
    .. php:const:: FLAG_INVISIBLE
 
-      ``1``
+      ``1``: do not draw an unknown annotation type without an appearance stream.
 
    .. php:const:: FLAG_HIDDEN
 
-      ``2``
+      ``2``: do not display, print or allow interaction.
 
    .. php:const:: FLAG_PRINT
 
-      ``4``
+      ``4``: print the annotation when printing the page.
 
    .. php:const:: FLAG_NO_ZOOM
 
-      ``8``
+      ``8``: do not scale the annotation when zooming the page.
 
    .. php:const:: FLAG_NO_ROTATE
 
-      ``16``
+      ``16``: do not rotate the annotation with the page.
 
    .. php:const:: FLAG_NO_VIEW
 
-      ``32``
+      ``32``: do not display on screen (may still print).
 
    .. php:const:: FLAG_READ_ONLY
 
-      ``64``
+      ``64``: disallow user interaction (ignored for widgets; use ``FormFieldFlags::$readOnly``).
 
    .. php:const:: FLAG_LOCKED
 
-      ``128``
+      ``128``: disallow deleting the annotation or changing its position and size.
 
    .. php:const:: FLAG_TOGGLE_NO_VIEW
 
-      ``256``
+      ``256``: invert ``FLAG_NO_VIEW`` for viewer events such as hovering or clicking.
 
 
    Appearance modes, for how the annotation looks normally, under the pointer and when pressed:
@@ -1790,12 +1774,8 @@ Annotation
    .. php:method:: setColor(int $red, int $green, int $blue, int $alpha = 255) -> void
 
       Sets the colour (``/C``) and the opacity (``/CA``). PDFium refuses while the annotation has
-      a normal appearance stream, which most types get from a :php:meth:`Page::render` with
-      annotations.
-
-      Call :php:meth:`clearAppearance` first; the extension never drops one for you. The next
-      render then draws the new colour for the types listed in :ref:`annotations`. Any other type,
-      except a form field, is left with no appearance and draws nothing.
+      a normal appearance stream; call :php:meth:`clearAppearance` first (the extension never drops
+      one for you). See :ref:`annotations`.
 
       :param int $red: From 0 to 255.
       :param int $green: From 0 to 255.
@@ -1835,12 +1815,9 @@ Annotation
 
    .. php:method:: setBorder(float $horizontalRadius, float $verticalRadius, float $width) -> void
 
-      Sets the border (``/Border``), in points. This also removes the annotation's appearance
-      streams of every mode, including one another tool wrote.
-
-      The next :php:meth:`Page::render` generates a new one only for the types listed in
-      :ref:`annotations` and for form fields. An annotation of another type, such as a Stamp, then
-      draws nothing.
+      Sets the border (``/Border``), in points. This also removes appearance streams of every mode
+      (including one another tool wrote), with the same effect as :php:meth:`clearAppearance`; see
+      :ref:`annotations`.
 
       :param float $horizontalRadius: The horizontal radius of the rounded corners.
       :param float $verticalRadius: The vertical radius of the rounded corners.
@@ -1938,12 +1915,12 @@ Annotation
              new Pdfium\Point(110, 690), new Pdfium\Point(200, 660), new Pdfium\Point(290, 690),
          ]);
 
-      :param Point[] $points: The stroke's points, in order.
+      :param array $points: The stroke's :php:class:`Point` values, in order.
       :rtype: int
       :throws \\ValueError: ``$points`` is empty, or a point has a coordinate unset or not finite.
       :throws \\TypeError: An element of ``$points`` is not a :php:class:`Point`.
-      :throws PdfiumException: The annotation was removed from its page, or PDFium refuses: it is not
-         an Ink annotation.
+      :throws PdfiumException: The annotation was removed from its page, or it is not an Ink
+         annotation.
       :throws MemoryException: The points would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1953,8 +1930,8 @@ Annotation
       :php:meth:`Page::render` keeps drawing the old strokes until you call
       :php:meth:`clearAppearance`.
 
-      :throws PdfiumException: The annotation was removed from its page, or PDFium refuses: it is not
-         an Ink annotation.
+      :throws PdfiumException: The annotation was removed from its page, or it is not an Ink
+         annotation.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: hasKey(string $key) -> bool
@@ -1964,22 +1941,34 @@ Annotation
       :param string $key: A PDF key without the slash, such as ``"Contents"``, ``"T"`` (the author),
          ``"M"`` (the modification date), ``"Subj"``, ``"NM"`` or ``"CreationDate"``.
       :rtype: bool
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: valueType(string $key) -> string
 
-      Returns the type of the key's value: ``"Boolean"``, ``"Number"``, ``"String"``,
-      ``"Name"``, ``"Array"``, ``"Dictionary"``, ``"Stream"``, ``"Null"``, ``"Reference"``, or
-      ``"Unknown"`` when the key is missing.
+      Returns the type of the key's value, or ``"Unknown"`` when the key is missing:
+
+      .. hlist::
+         :columns: 3
+
+         * ``"Boolean"``
+         * ``"Number"``
+         * ``"String"``
+         * ``"Name"``
+         * ``"Array"``
+         * ``"Dictionary"``
+         * ``"Stream"``
+         * ``"Null"``
+         * ``"Reference"``
+         * ``"Unknown"``
 
       ``"Reference"`` is an indirect reference, such as ``/Popup``, even when the object it names
       does not exist.
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: string
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1990,7 +1979,7 @@ Annotation
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: ?string
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The value would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -2001,13 +1990,14 @@ Annotation
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: ?float
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: linkedAnnotation(string $key) -> ?Annotation
 
-      Returns the annotation the key points to, as a new object. It follows one step only.
+      Returns the annotation on this page that the key points to, as a new object (following one
+      step only), or ``null`` if missing or not in this page's list. See :ref:`annotations`.
 
       .. list-table::
          :header-rows: 1
@@ -2022,16 +2012,6 @@ Annotation
          * - ``"Parent"``
            - A pop-up's annotation.
 
-      Returns ``null`` when:
-
-      - the key is missing or not a dictionary;
-      - the annotation it points to is not in this page's annotation list, such as one of another
-        page;
-      - that dictionary has no ``/Type /Annot``, which PDF makes optional, so some files leave it
-        out.
-
-      See :ref:`annotations`.
-
       .. code-block:: php
 
          foreach ($page->annotations() as $a) {
@@ -2043,7 +2023,7 @@ Annotation
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: ?Annotation
-      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -2086,8 +2066,8 @@ Annotation
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :param string $value: The text, as UTF-8.
-      :throws \\ValueError: ``$key`` is empty or contains a null byte, or ``$value`` is not valid
-         UTF-8 or contains a null byte.
+      :throws \\ValueError: ``$key`` is empty or contains a NUL byte, or ``$value`` is not valid
+         UTF-8 or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          value.
       :throws MemoryException: The value would not fit under ``memory_limit``.
@@ -2134,18 +2114,14 @@ Annotation
          $stamp = $page->addAnnotation('Stamp', new Pdfium\Rect(100, 650, 300, 700));
          $stamp->setAppearance('1 0 0 rg 100 650 200 50 re f');   // fills the rectangle red
 
-      ``setAppearance()`` stores the stream one byte per character, in PDFDocEncoding. If any
-      character is not in PDFDocEncoding, it stores all of it as UTF-16, which draws nothing.
-
-      Keep the stream to ASCII, and write other bytes in strings as octal escapes or hex strings.
-
-      On a form with ``/NeedAppearances true``, the next :php:meth:`Page::render` of the page with
-      annotations replaces a Widget's stream with one PDFium generates, and a later save writes
-      that. On other forms the stream stays. See :ref:`annotations`.
+      Keep the stream to ASCII (use octal escapes or hex strings for other bytes); characters
+      outside PDFDocEncoding store as UTF-16 and draw nothing. On forms with
+      ``/NeedAppearances true``, the next render replaces a Widget's stream; see
+      :ref:`annotations`.
 
       :param string $stream: The content stream, as UTF-8.
       :param int $mode: One of the ``APPEARANCE_*`` constants.
-      :throws \\ValueError: ``$stream`` is not valid UTF-8 or contains a null byte, or ``$mode`` is
+      :throws \\ValueError: ``$stream`` is not valid UTF-8 or contains a NUL byte, or ``$mode`` is
          not one of the ``APPEARANCE_*`` constants.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          appearance: the annotation's rectangle has no width or height.
@@ -2195,7 +2171,7 @@ Annotation
          echo $link->link()->action->uri;   // https://example.com/
 
       :param string $uri: The URI.
-      :throws \\ValueError: ``$uri`` is empty or contains a null byte.
+      :throws \\ValueError: ``$uri`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page, or it is not a Link
          annotation.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -2234,7 +2210,7 @@ Annotation
       :param ?string $description: A description, as UTF-8.
       :rtype: Attachment
       :throws \\ValueError: ``$name`` is empty; ``$name`` or ``$description`` is not valid UTF-8,
-         contains a null byte or the escape character, or starts with what a PDF reader would take
+         contains a NUL byte or the escape character, or starts with what a PDF reader would take
          for a byte order mark (see :ref:`accessibility`); or ``$contents`` is 2 GiB or more, more
          than PDFium can store (see :ref:`attachments`).
       :throws PdfiumException: The annotation was removed from its page, or it is not a
@@ -2245,12 +2221,9 @@ Annotation
 
    .. php:method:: remove() -> void
 
-      Removes the annotation from its page, in place, as :php:meth:`Page::removeAnnotation` does
-      with its index. The annotations after it move down one index; this object and every other
-      one for the same annotation throw from then on.
-
-      One exception: when a damaged page lists the annotation twice, the first entry goes and only
-      this object throws; the others find the entry that is left.
+      Removes the annotation from its page, in place, like :php:meth:`Page::removeAnnotation`. Later
+      annotations shift down by one index; this object and others for the same annotation throw
+      afterwards (see :ref:`annotations` for duplicate entries on damaged pages).
 
       .. code-block:: php
 
@@ -2276,7 +2249,7 @@ FormField
 
    It keeps its page and document alive and reads the field's current state on every call.
 
-   Once the field is gone, every method throws :php:class:`PdfiumException`. The field is gone when:
+   Once the field is gone, every method throws :php:exc:`PdfiumException`. The field is gone when:
 
    - :php:meth:`Page::removeAnnotation` or :php:meth:`Annotation::remove` removes its widget from
      the page;
@@ -2396,7 +2369,7 @@ FormField
       characters above U+FFFF correctly; see :ref:`forms`.
 
       :param string $value: The text, as UTF-8.
-      :throws \\ValueError: ``$value`` is not valid UTF-8 or contains a null byte.
+      :throws \\ValueError: ``$value`` is not valid UTF-8 or contains a NUL byte.
       :throws PdfiumException: The field is gone, it is not a text field or a combo box with the
          ``editable`` flag, or PDFium refuses to edit it.
       :throws MemoryException: The text would not fit under ``memory_limit``.
@@ -2436,19 +2409,16 @@ FormFieldOption
 
 .. php:class:: FormFieldOption
 
-   One option of a combo box or list box, from :php:meth:`FormField::options`. Read-only.
+   One option of a combo box or list box, from :php:meth:`FormField::options`: a final, read-only
+   value.
 
    .. php:attr:: label
 
-      ``string``
-
-      The text shown for the option, as UTF-8.
+      ``string``: the text shown for the option, as UTF-8.
 
    .. php:attr:: selected
 
-      ``bool``
-
-      Whether the option is selected.
+      ``bool``: whether the option is selected.
 
 
 FormFieldFlags
@@ -2456,50 +2426,36 @@ FormFieldFlags
 
 .. php:class:: FormFieldFlags
 
-   The flags of a form field, from :php:meth:`FormField::flags`. Read-only. Each flag is ``false``
-   unless it applies to the field's type.
+   The flags of a form field, from :php:meth:`FormField::flags`: a final, read-only value. Each
+   flag is ``false`` unless it applies to the field's type.
 
    .. php:attr:: readOnly
 
-      ``bool``
-
-      The field is read-only.
+      ``bool``: the field is read-only.
 
    .. php:attr:: required
 
-      ``bool``
-
-      The field must have a value before the form is submitted.
+      ``bool``: the field must have a value before the form is submitted.
 
    .. php:attr:: noExport
 
-      ``bool``
-
-      Submitting the form leaves the field out.
+      ``bool``: submitting the form leaves the field out.
 
    .. php:attr:: multiline
 
-      ``bool``
-
-      Text fields only: the text can have several lines.
+      ``bool``: text fields only; the text can have several lines.
 
    .. php:attr:: password
 
-      ``bool``
-
-      Text fields only: the text is hidden.
+      ``bool``: text fields only; the text is hidden.
 
    .. php:attr:: editable
 
-      ``bool``
-
-      Combo boxes only: the user can type a value that is not an option.
+      ``bool``: combo boxes only; the user can type a value that is not an option.
 
    .. php:attr:: multiSelect
 
-      ``bool``
-
-      List boxes only: the user can select several options.
+      ``bool``: list boxes only; the user can select several options.
 
 
 FormType
@@ -2542,11 +2498,11 @@ TextPage
 .. php:class:: TextPage
 
    A page's text as PDFium read it once, returned by :php:meth:`Page::textPage`. It keeps its page
-   and document alive. Its methods never throw ``FormatException``, because the text is already
-   read.
+   and document alive. Its methods never throw :php:exc:`FormatException`, because the text is
+   already read.
 
    Once :php:meth:`Document::deletePage` removes its page, or a failed edit leaves the page's
-   position unknown, every method throws ``PdfiumException`` with the same message as the
+   position unknown, every method throws :php:exc:`PdfiumException` with the same message as the
    :php:class:`Page`'s methods. See :ref:`text-positions`.
 
    .. php:method:: text() -> string
@@ -2555,7 +2511,7 @@ TextPage
 
       :rtype: string
       :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: charCount() -> int
@@ -2563,7 +2519,7 @@ TextPage
       Returns the number of characters: the size of :php:meth:`chars`.
 
       :rtype: int
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: chars(int $start = 0, ?int $length = null) -> array
@@ -2592,7 +2548,7 @@ TextPage
       :returns: A list that starts at 0 for the character at ``$start``.
       :throws \\ValueError: ``$start`` is outside ``0..charCount()``, or ``$length`` is negative.
       :throws MemoryException: The characters would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: charIndexAt(float $x, float $y, float $xTolerance = 0.0, float $yTolerance = 0.0) -> ?int
@@ -2608,7 +2564,7 @@ TextPage
       :param float $yTolerance: Height of the area to look in, in points.
       :rtype: ?int
       :throws \\ValueError: A value is not finite, or a tolerance is negative.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textIn(Rect $rect) -> string
@@ -2616,19 +2572,21 @@ TextPage
       Returns the text of the characters inside a rectangle, as UTF-8, written as in
       :php:meth:`text`. Returns ``""`` if there are none.
 
-      A character is inside when the centre of its :php:attr:`Char::box` is inside the rectangle or
-      on its edge, so a glyph the rectangle only clips stays out.
+      A character is inside when the centre of its :php:attr:`Char::box <Char::$box>` is inside the
+      rectangle or on its edge, so a glyph the rectangle only clips stays out.
 
       .. code-block:: php
 
-         $total = $page->textPage()->textIn(new Rect(left: 400, bottom: 90, right: 560, top: 110));
+         $total = $page->textPage()->textIn(
+             new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
+         );
 
       :param Rect $rect: The area, in points.
       :rtype: string
       :throws \\ValueError: A side of the rectangle is unset or one its constructor refuses, as in
          one made without its constructor.
       :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textInEach(array $rects) -> array
@@ -2640,19 +2598,19 @@ TextPage
       .. code-block:: php
 
          $cells = $page->textPage()->textInEach([
-             'date' => new Rect(left: 40, bottom: 90, right: 200, top: 110),
-             'total' => new Rect(left: 400, bottom: 90, right: 560, top: 110),
+             'date' => new Pdfium\Rect(left: 40, bottom: 90, right: 200, top: 110),
+             'total' => new Pdfium\Rect(left: 400, bottom: 90, right: 560, top: 110),
          ]);
          echo $cells['total'];
 
-      :param Rect[] $rects: The areas, in points.
+      :param array $rects: The :php:class:`Rect` areas, in points.
       :rtype: string[]
       :returns: The texts, under the keys of ``$rects``.
       :throws \\TypeError: ``$rects`` holds something that is not a :php:class:`Rect`.
       :throws \\ValueError: A side of a rectangle is unset or one its constructor refuses, as in one
          made without its constructor.
       :throws MemoryException: The texts would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false) -> array
@@ -2684,7 +2642,7 @@ TextPage
       :rtype: TextMatch[]
       :throws \\ValueError: The needle is empty, is not valid UTF-8 or contains a NUL byte.
       :throws MemoryException: The matches would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: webLinks() -> array
@@ -2698,7 +2656,7 @@ TextPage
 
       :rtype: WebLink[]
       :throws MemoryException: The links would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
@@ -2774,7 +2732,7 @@ Bitmap
 
    .. php:method:: toPng() -> string
 
-      Returns the bitmap as PNG data: RGB, RGBA, gray, or gray and alpha, following the render's
+      Returns the bitmap as PNG data: RGB, RGBA, grey, or grey and alpha, following the render's
       options (see :ref:`rendering`).
 
       :rtype: string
@@ -2783,7 +2741,7 @@ Bitmap
 
    .. php:method:: toJpeg(int $quality = 85) -> string
 
-      Returns the bitmap as JPEG data, RGB or gray. It draws a transparent render on white.
+      Returns the bitmap as JPEG data, RGB or grey. It draws a transparent render on white.
 
       :param int $quality: Quality, from 1 to 100.
       :rtype: string
@@ -2796,7 +2754,7 @@ Bitmap
       Writes :php:meth:`toPng` to a file. Works like :php:meth:`Document::save`.
 
       :param string $path: File to write.
-      :throws \\ValueError: The path is empty.
+      :throws \\ValueError: The path is empty or contains a NUL byte.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
       :throws MemoryException: The PNG would not fit under ``memory_limit``.
@@ -2808,7 +2766,8 @@ Bitmap
 
       :param string $path: File to write.
       :param int $quality: Quality, from 1 to 100.
-      :throws \\ValueError: The path is empty, or the quality is out of range.
+      :throws \\ValueError: The path is empty or contains a NUL byte, or the quality is out of
+         range.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
       :throws MemoryException: The JPEG would not fit under ``memory_limit``.
@@ -2824,9 +2783,9 @@ Rect
    :ref:`text-positions`.
 
    :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
-   :php:meth:`Annotation::rect`, :php:attr:`Link::rect`, :php:meth:`Page::boundingBox`,
-   :php:meth:`Matrix::applyToRect` and the box getters such as :php:meth:`Page::cropBox` return
-   them.
+   :php:meth:`Annotation::rect`, :php:meth:`FormField::rect`, :php:attr:`Link::rect <Link::$rect>`,
+   :php:meth:`Page::boundingBox`, :php:meth:`Matrix::applyToRect` and the box getters such as
+   :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect`,
@@ -2862,7 +2821,8 @@ Char
 
 .. php:class:: Char
 
-   One character of a page's text, returned by :php:meth:`TextPage::chars`: a final, read-only value.
+   One character of a page's text, returned by :php:meth:`TextPage::chars`: a final, read-only
+   value.
 
    A character PDFium added (``generated``) has no font or colour:
 
@@ -2892,8 +2852,8 @@ Char
 
    .. php:attr:: looseBox
 
-      :php:class:`Rect`: the bounds of the glyph's whole cell, from the font's descent to its ascent.
-      Use this one to highlight text.
+      :php:class:`Rect`: the bounds of the glyph's whole cell, from the font's descent to its
+      ascent. Use this one to highlight text.
 
    .. php:attr:: x
 
@@ -2980,8 +2940,10 @@ Color
 
 .. php:class:: Color
 
-   An RGB colour with values from 0 to 255: a final, read-only value. :php:attr:`Char::fillColor`,
-   :php:attr:`Char::strokeColor`, :php:attr:`Bookmark::color`, :php:meth:`Annotation::color` and
+   An RGB colour with values from 0 to 255: a final, read-only value.
+   :php:attr:`Char::fillColor <Char::$fillColor>`,
+   :php:attr:`Char::strokeColor <Char::$strokeColor>`,
+   :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
    :php:meth:`Annotation::interiorColor` return it.
 
    PDFium converts other colour spaces, such as CMYK, to RGB.
@@ -3009,9 +2971,10 @@ Matrix
 .. php:class:: Matrix
 
    A PDF transformation matrix ``[a b c d e f]``: a final, read-only value. Create one with
-   ``new`` or :php:meth:`Matrix::identity`, or read one from :php:attr:`Char::matrix`. A point
-   ``x, y`` maps to ``a·x + c·y + e, b·x + d·y + f``. ``e`` and ``f`` are the translation;
-   ``a b c d`` hold the scale, rotation and skew.
+   ``new`` or :php:meth:`Matrix::identity`, or read one from
+   :php:attr:`Char::matrix <Char::$matrix>`. A point ``x, y`` maps to
+   ``a·x + c·y + e, b·x + d·y + f``: ``e`` and ``f`` hold the translation, and ``a b c d`` hold
+   the scale, rotation and skew.
 
    .. php:method:: __construct(float $a = 1.0, float $b = 0.0, float $c = 0.0, float $d = 1.0, float $e = 0.0, float $f = 0.0)
 
@@ -3024,21 +2987,18 @@ Matrix
       Returns the identity matrix ``[1 0 0 1 0 0]``, which leaves every point where it is.
 
    :php:meth:`multiply`, :php:meth:`translate`, :php:meth:`scale`, :php:meth:`rotate`,
-   :php:meth:`mirror` and :php:meth:`skew` return a new matrix: this one followed by their
+   :php:meth:`mirror` and :php:meth:`skew` return a new matrix applying this one followed by their
    transformation, so ``Matrix::identity()->rotate(90)->translate(0, 612)`` rotates first and then
-   moves. pypdfium2's ``PdfMatrix`` has no :php:meth:`invert`; the other methods match it, except
-   that :php:meth:`rotate` brings the angle into (-180, 180] first and is exact for multiples of 90
-   degrees. Every returned matrix, unlike pypdfium2's, has 0 where the arithmetic gives -0.
+   moves. Every returned matrix normalises ``-0.0`` to ``0.0``. Methods below throw ``\Error`` if
+   this matrix has an unset or non-finite value (for example, one created without its constructor).
 
    .. php:method:: multiply(Matrix $other) -> Matrix
 
       Returns this matrix followed by ``$other``.
 
-      :throws \\ValueError: A value of ``$other`` is unset or not finite, as in one made without its
-         constructor.
+      :throws \\ValueError: A value of ``$other`` is unset or not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: translate(float $x, float $y) -> Matrix
 
@@ -3046,8 +3006,7 @@ Matrix
 
       :throws \\ValueError: An argument is not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: scale(float $x, float $y) -> Matrix
 
@@ -3055,28 +3014,25 @@ Matrix
 
       :throws \\ValueError: An argument is not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: rotate(float $degrees, bool $counterClockwise = false) -> Matrix
 
       Returns this matrix followed by a rotation around the origin, clockwise unless
-      ``$counterClockwise`` is true. It first brings the angle into (-180, 180], so angles that
-      differ by a multiple of 360 give the same matrix. A multiple of 90 degrees rotates exactly:
-      the cosine of 90 degrees comes out as 0 rather than a tiny number.
+      ``$counterClockwise`` is true. Angles are reduced into ``(-180, 180]``, so angles differing by
+      a multiple of 360 give the same matrix, and multiples of 90 degrees rotate exactly (the cosine
+      of 90 degrees is ``0`` rather than a tiny number).
 
       :throws \\ValueError: ``$degrees`` is not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: mirror(bool $x, bool $y) -> Matrix
 
       Returns this matrix followed by negating x (flipping around the y axis) when ``$x`` is true,
       and y (flipping around the x axis) when ``$y`` is true.
 
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: skew(float $xDegrees, float $yDegrees) -> Matrix
 
@@ -3087,28 +3043,23 @@ Matrix
 
       :throws \\ValueError: An argument is not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: apply(Point $point) -> Point
 
       Returns where this matrix maps ``$point``.
 
-      :throws \\ValueError: A coordinate of ``$point`` is unset or not finite, as in one made
-         without its constructor.
+      :throws \\ValueError: A coordinate of ``$point`` is unset or not finite.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: applyToRect(Rect $rect) -> Rect
 
       Returns the bounding box of the four corners of ``$rect`` after this matrix maps them.
 
-      :throws \\ValueError: A side of ``$rect`` is unset or one its constructor refuses, as in one
-         made without its constructor.
+      :throws \\ValueError: A side of ``$rect`` is unset or invalid.
       :throws \\ArithmeticError: The result is not finite.
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:method:: invert() -> ?Matrix
 
@@ -3118,8 +3069,7 @@ Matrix
       matrix that would be singular but for rounding, such as ``new Matrix(0.1 * 3, 0.7, 0.3, 0.7)``,
       gets a huge inverse instead of ``null``.
 
-      :throws \\Error: This matrix has a value unset or not finite, as in one made without its
-         constructor.
+      :throws \\Error: This matrix has an unset or non-finite value.
 
    .. php:attr:: a
 
@@ -3189,7 +3139,8 @@ WebLink
 
    .. php:attr:: length
 
-      ``int``: how many character indexes the URL covers, as for :php:attr:`TextMatch::length`.
+      ``int``: how many character indexes the URL covers, as for
+      :php:attr:`TextMatch::length <TextMatch::$length>`.
 
    .. php:attr:: rects
 
@@ -3274,9 +3225,9 @@ Quad
 
 .. php:class:: Quad
 
-   The four corners of a quadrilateral, in points, from :php:attr:`Link::quadPoints` or
-   :php:meth:`Annotation::quadPoints`: a final, read-only value. The corners are ``x1, y1`` to
-   ``x4, y4``, in the order the PDF gives them.
+   The four corners of a quadrilateral, in points, from
+   :php:attr:`Link::quadPoints <Link::$quadPoints>` or :php:meth:`Annotation::quadPoints`: a final,
+   read-only value. The corners are ``x1, y1`` to ``x4, y4``, in the order the PDF gives them.
 
    .. php:method:: __construct(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3, float $x4, float $y4)
 
@@ -3523,13 +3474,14 @@ these:
 
    Also thrown on its own:
 
-   - when PDFium cannot copy pages, edit pages, write a document, encode a bitmap or flatten a
-     page, or refuses a change to an annotation;
+   - when PDFium cannot copy pages, edit pages, write a document, encode a bitmap, flatten a page,
+     set the document language, add, delete or change an attachment, or change an annotation;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
    - when a :php:class:`FormField` cannot be read or changed;
    - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
-   - when PDFium cannot add, delete or change an attachment;
+   - when :php:meth:`Attachment::contents` fails partway through reading a file;
+   - by :php:meth:`PageIterator::current` when called past the last page;
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation` or
      :php:class:`FormField` whose page was deleted or whose position is unknown after a failed
      edit;
@@ -3562,8 +3514,8 @@ these:
 
    The data is not a PDF, or it is too damaged to read. Also thrown when:
 
-   - a page or its text cannot be loaded, or :php:meth:`Document::pageSize` cannot read a page's
-     size;
+   - a page, its text, a page size (:php:meth:`Document::pageSize`), or an attachment entry
+     (:php:meth:`Document::attachment`) cannot be loaded;
    - an entry of a page's annotation list is not an annotation;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, or call
@@ -3578,7 +3530,7 @@ these:
 
    Thrown when:
 
-   - the document uses an encryption PDFium does not support;
+   - the document uses encryption PDFium does not support;
    - :php:meth:`Document::extractPages`, :php:meth:`Document::insertPages`,
      :php:meth:`Document::merge` or :php:meth:`Document::nUp` gets an encrypted document without
      ``removeSecurity: true``;
@@ -3603,7 +3555,8 @@ these:
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
    :php:class:`Attachment`, :php:class:`Annotation` and :php:class:`FormField` method can throw it,
-   including ``current()`` and ``valid()`` in the middle of a ``foreach``. These are the exceptions:
+   including ``current()`` and ``valid()`` in the middle of a ``foreach``. These methods do not
+   throw it:
 
    - :php:meth:`Document::pages` and :php:meth:`Document::getIterator`;
    - :php:meth:`Page::index`;

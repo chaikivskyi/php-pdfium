@@ -7,25 +7,25 @@ What it does
 - Open a PDF from a file or a string, with an optional password.
 - Read the page count, metadata, permissions, file identifiers, PDF version, page labels, page
   sizes, rotation and text.
-- Read facts about the file: whether it is linearized for fast web view, whether its cross-reference
-  table is valid, and where each trailer ends.
-- Read the outline (bookmarks), link annotations and page open and close actions, with where they
-  lead, and find an outline entry by its title.
+- Check file structure: whether the file is linearised for fast web view, whether its
+  cross-reference table is valid, and where each trailer ends.
+- Read bookmarks, link annotations and page open/close actions, where they lead, and find a
+  bookmark by title.
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
   and get every character with its position, font and colour.
-- Render pages, or part of a page, to PNG or JPEG at 1 to 2400 DPI, in colour or gray, on white or
+- Render pages, or part of a page, to PNG or JPEG at 1 to 2400 DPI, in colour or grey, on white or
   transparent.
 - List, extract, add, change and delete embedded files (attachments).
 - List digital signatures and read their details.
-- Read whether a document is tagged, and read and set its language.
+- Check whether a document is tagged, and read or set its language.
 - List, read, add, change and remove annotations, such as highlights, notes and links. Change and
   remove form fields as Widget annotations; you cannot add them.
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
 - Edit pages: delete, add, copy in from another document, move, rotate and set their boxes.
-- Split and merge documents, put several pages on one sheet, start an empty document, and save,
-  incrementally if you want to keep the original file.
+- Split, merge and create documents, lay out several pages on one sheet, and save (full or
+  incremental).
 - Open large local files without loading them whole into memory.
 
 Requirements:
@@ -92,8 +92,8 @@ pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configur
 
 .. warning::
 
-   ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure`` again
-   afterwards to download it again.
+   ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure`` again to
+   re-download it.
 
 
 Usage
@@ -132,7 +132,7 @@ Read document information
    $doc->permissions()->copy;      // false
 
    $doc->bookmarks();              // Bookmark[]: the outline, each with title, destination, children
-   $doc->javaScripts();            // JavaScript[]: the named scripts, each with name and source
+   $doc->javaScripts();            // JavaScript[]: the named scripts, each with name and script
 
 Work with pages
 ~~~~~~~~~~~~~~~
@@ -187,15 +187,15 @@ Render pages
    $png  = $bitmap->toPng();    // as a string
    $jpeg = $bitmap->toJpeg();
 
-   // Just the total, at 300 DPI, gray on a transparent background:
+   // Just the total, at 300 DPI, grey on a transparent background:
    $total = new Rect(left: 400, bottom: 90, right: 560, top: 110);
    $doc->page(0)->render(dpi: 300, region: $total, transparent: true, grayscale: true)
        ->savePng('/tmp/total.png');
 
 See :ref:`rendering` for the options, sizes and limits.
 
-Create, split, merge, put pages on a sheet and save
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Create, split, merge and save
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: php
 
@@ -212,7 +212,7 @@ Create, split, merge, put pages on a sheet and save
    $blank = Document::create();
    $blank->addPage(595, 842);
 
-   // An encrypted source must opt in, because the result cannot be encrypted:
+   // Encrypted sources must opt in; the result is unencrypted:
    $doc->extractPages([0], removeSecurity: true);
 
    // As a string:
@@ -227,10 +227,10 @@ Create, split, merge, put pages on a sheet and save
    // Write a PDF 1.4 header:
    $doc->save('/tmp/old.pdf', version: 14);
 
-The new documents keep only the pages. They get no encryption, no bookmarks, no viewer preferences,
-no metadata beyond what PDFium writes, and no ``/AcroForm``, so ``formType()`` is ``None``.
-
-See :ref:`pdfium-defaults`.
+New documents from ``extractPages()``, ``merge()`` and ``nUp()`` keep only the pages (plus viewer
+preferences for ``extractPages()`` and the first document of ``merge()``). They have no encryption,
+bookmarks, original metadata or ``/AcroForm``, so ``formType()`` is ``None``. See
+:ref:`pdfium-defaults`.
 
 Edit pages
 ~~~~~~~~~~
@@ -366,12 +366,13 @@ Handle errors
 
    use Pdfium\Document;
    use Pdfium\PasswordException;
+   use Pdfium\PdfiumException;
 
    try {
        $doc = Document::fromFile($path);
    } catch (PasswordException) {
        $doc = Document::fromFile($path, password: askForPassword());
-   } catch (Pdfium\PdfiumException $e) {
+   } catch (PdfiumException $e) {
        error_log($e->getMessage());   // "Cannot open document: not a PDF or corrupted"
        throw $e;
    }
@@ -382,56 +383,56 @@ See :ref:`exceptions` for the full list.
 Development
 -----------
 
-Run the tests. The script builds the extension first if needed:
+Tests
+~~~~~
+
+Run the tests (the script builds the extension first if needed):
 
 .. code-block:: sh
 
    scripts/test.sh                      # all tests
    scripts/test.sh tests/render.phpt    # one test
 
-Or run them inside Docker, with all tools installed:
+Or run them in Docker, with all tools installed:
 
 .. code-block:: sh
 
    scripts/dev.sh scripts/test.sh
    PDFIUM_ZTS=1 scripts/dev.sh scripts/test.sh   # ZTS PHP, with the thread tests
 
-The thread tests need the ``parallel`` extension; ``scripts/test.sh`` loads it.
-
-Without the scripts, run PHP's test runner directly. On ZTS PHP, add ``-d extension=parallel`` or
-the runner skips the thread tests:
+The thread tests need the ``parallel`` extension; ``scripts/test.sh`` loads it. To run PHP's test
+runner directly, pass ``-d extension=parallel`` on ZTS PHP so the thread tests are not skipped:
 
 .. code-block:: sh
 
    php run-tests.php -n -d extension=$PWD/modules/pdfium.so tests
 
-``pdfium.stub.php`` defines the public API. PHP's ``build/gen_stub.php`` generates
-``pdfium_arginfo.h`` from it.
+Generated files and CI
+~~~~~~~~~~~~~~~~~~~~~~
 
-``src/unicode_tables.h`` holds the case-folding and word-character tables for
-``TextPage::search()``. ``scripts/unicode-tables.py`` generates it from the Unicode data of the
-Python that runs it, and records that version as ``PDFIUM_UNICODE_VERSION``.
+- ``pdfium.stub.php`` defines the public API. PHP's ``build/gen_stub.php`` generates
+  ``pdfium_arginfo.h`` from it.
+- ``src/unicode_tables.h`` holds the case-folding and word-character tables for
+  ``TextPage::search()``. Do not edit it by hand; regenerate it with ``scripts/unicode-tables.py``,
+  which pulls Unicode data from the Python running it and records ``PDFIUM_UNICODE_VERSION``.
 
-Do not edit the header; run the script again.
+CI builds with ``-Wall -Wextra -Werror``, checks that ``pdfium_arginfo.h`` matches the stub, runs
+the tests on every supported platform and PHP version, and runs them again under Valgrind,
+AddressSanitizer and UndefinedBehaviorSanitizer. Linux jobs use prebuilt images from ``ci/docker/``
+published to ``ghcr.io`` by the ``CI images`` workflow.
 
-CI does the following:
+Updating PDFium
+~~~~~~~~~~~~~~~
 
-- builds with ``-Wall -Wextra -Werror``;
-- checks that ``pdfium_arginfo.h`` matches the stub;
-- runs the tests on every supported platform and PHP version;
-- runs them again under Valgrind, AddressSanitizer and UndefinedBehaviorSanitizer.
+``PDFIUM_VERSION`` and ``pdfium.sha256`` pin PDFium. Run ``scripts/update-pdfium.sh`` to update
+both to the latest pdfium-binaries release (or pass a specific version as an argument).
 
-The Linux jobs run in prebuilt images from ``ci/docker/``, which the ``CI images`` workflow
-publishes to ``ghcr.io``.
+The ``PDFium update`` workflow runs this script on the first day of each month and opens a pull
+request using the ``PDFIUM_BOT_TOKEN`` secret (a fine-grained token with contents and pull request
+write access, so CI runs on the PR).
 
-``PDFIUM_VERSION`` and ``pdfium.sha256`` pin PDFium. ``scripts/update-pdfium.sh`` moves both to the
-latest pdfium-binaries release, or to the one you pass as its argument.
-
-The ``PDFium update`` workflow runs that script on the first day of each month and opens a pull
-request when there is a new release.
-
-The workflow uses the ``PDFIUM_BOT_TOKEN`` secret: a fine-grained token with contents and pull
-request write access to this repository. A pull request opened with it triggers CI.
+Documentation
+~~~~~~~~~~~~~
 
 Build these docs:
 
@@ -450,11 +451,11 @@ Include the output of ``php -v`` and ``php --ri pdfium``, and the PDF that cause
 you can share it.
 
 
-License
+Licence
 -------
 
-The extension is MIT licensed. PDFium is BSD-3-Clause / Apache-2.0. Its license files ship with
-the prebuilt binaries; include them if you distribute those binaries.
+The extension is MIT-licensed. PDFium is BSD-3-Clause / Apache-2.0. Its licence files ship with the
+prebuilt binaries; include them if you distribute those binaries.
 
 Thanks to the `PDFium <https://pdfium.googlesource.com/pdfium/>`_ authors,
 `pdfium-binaries <https://github.com/bblanchon/pdfium-binaries>`_ for the prebuilt releases, and
