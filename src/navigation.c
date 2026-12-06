@@ -343,9 +343,6 @@ static pdfium_page_handle *point_enter(INTERNAL_FUNCTION_PARAMETERS, float *x, f
 		Z_PARAM_DOUBLE(dy)
 	ZEND_PARSE_PARAMETERS_END_EX(return NULL);
 
-	if (!pdfium_page_live(ph)) {
-		return NULL;
-	}
 	if (!zend_finite(dx) || !zend_finite(dy)) {
 		zend_argument_value_error(zend_finite(dx) ? 2 : 1, "must be finite");
 		return NULL;
