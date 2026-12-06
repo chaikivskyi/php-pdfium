@@ -9,6 +9,35 @@ PHP 8.2 to 8.5, NTS and ZTS, on Linux x86_64 and arm64 and macOS arm64.
 
 **Documentation: <https://php-pdfium.readthedocs.io/>**
 
+## Why
+
+Pure-PHP parsers are slow and use far more memory just from running in PHP; on large PDFs they read
+the whole file into memory and blow past `memory_limit`. Shelling out via `spatie/pdf-to-text`,
+`spatie/pdf-to-image`, Poppler, Ghostscript or `qpdf` avoids that, but you end up spawning
+processes, wiring several tools together and still lacking support for text positions, annotations,
+forms, bookmarks and attachments.
+
+With `php-pdfium`, PDFium runs inside PHP. Pass `lazy: true` and it reads pages from disk as you
+need them instead of loading the whole file.
+
+### Benchmark
+
+2,000-page, 149 MB PDF, median of 3 runs on PHP 8.4.27 (Debian 12 x86_64, Ryzen 7 4700U,
+`memory_limit=2G`). Memory is peak process RSS, including any spawned CLI binary:
+
+| Task | `php-pdfium` (`lazy: true`) | C CLI (Poppler 22.12 / `qpdf` 11.3) | `smalot/pdfparser` 2.14 |
+| :--- | :--- | :--- | :--- |
+| Count pages | **1.5 ms** · 27 MB | 13.1 ms · 47 MB (`pdfinfo`) | 742 ms · 350 MB |
+| Text, 1 page (page 1,000) | **15.4 ms** · 30 MB | 23.6 ms · 48 MB (`spatie/pdf-to-text`) | 762 ms · 350 MB |
+| Text, all 2,000 pages | 1.72 s · 185 MB | **1.33 s** · 56 MB (`spatie/pdf-to-text`) | 3.48 s · 349 MB |
+| Render 1 page (150 DPI PNG) | **115 ms** · 40 MB | 406 ms · 47 MB (`pdftoppm`) | — |
+| Render 10 pages (150 DPI PNG) | **1.17 s** · 40 MB | 3.58 s · 47 MB (`pdftoppm`) | — |
+| Extract 10 pages to PDF | **14.4 ms** · 32 MB | 203 ms · 47 MB (`qpdf`) | — |
+| Extract 500 pages to PDF | **119 ms** · 170 MB | 367 ms · 52 MB (`qpdf`) | — |
+
+At PHP's default `memory_limit=128M`, `smalot/pdfparser` runs out of memory even when counting
+pages. Every `php-pdfium` task above works fine under 128M.
+
 ## Install
 
 You need libpng and libjpeg first:
