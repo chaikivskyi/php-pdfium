@@ -318,5 +318,6 @@ unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count)
 const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units);
 bool pdfium_utf16_arg_units(const zend_string *s, uint32_t arg, size_t *units);
 unsigned short *pdfium_utf16_arg(const zend_string *s, uint32_t arg, const char *what);
+unsigned short *pdfium_pdf_text_arg(const zend_string *s, uint32_t arg, const char *what);
 
 #endif

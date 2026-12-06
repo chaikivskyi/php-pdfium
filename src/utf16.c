@@ -209,3 +209,18 @@ unsigned short *pdfium_utf16_arg(const zend_string *s, uint32_t arg, const char 
 	}
 	return pdfium_utf8_to_utf16le_sized(s, units);
 }
+
+unsigned short *pdfium_pdf_text_arg(const zend_string *s, uint32_t arg, const char *what)
+{
+	size_t units;
+	const char *bad = pdfium_pdf_text_fault(s, &units);
+
+	if (bad) {
+		zend_argument_value_error(arg, "%s", bad);
+		return NULL;
+	}
+	if (!pdfium_fits_or_throw((units + 1) * sizeof(unsigned short), what)) {
+		return NULL;
+	}
+	return pdfium_utf8_to_utf16le_sized(s, units);
+}

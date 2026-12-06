@@ -1,5 +1,5 @@
 --TEST--
-A file added to an encrypted document is encrypted when saved with encryption kept and reads back with the password; with removeSecurity it is saved in clear
+A file added to or replaced in an encrypted document is encrypted when saved with encryption kept and reads back with the password; with removeSecurity it is saved in clear
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -13,6 +13,11 @@ try { Pdfium\Document::fromString($kept); } catch (Pdfium\PasswordException $e) 
 $back = Pdfium\Document::fromString($kept, password: 'user')->attachment(0);
 var_dump($back->name(), $back->contents(), $back->metadata()->description);
 var_dump(Pdfium\Document::fromString($clear)->attachment(0)->contents());
+$re = Pdfium\Document::fromString($kept, password: 'user');
+$re->attachment(0)->setContents('REPLACED-MARKER-5678');
+$out = $re->toString();
+var_dump(str_contains($out, 'REPLACED-MARKER-5678'));
+var_dump(Pdfium\Document::fromString($out, password: 'user')->attachment(0)->contents());
 ?>
 --EXPECT--
 bool(false)
@@ -22,3 +27,5 @@ string(10) "secret.txt"
 string(21) "PLAINTEXT-MARKER-1234"
 string(18) "DESCRIPTION-MARKER"
 string(21) "PLAINTEXT-MARKER-1234"
+bool(false)
+string(20) "REPLACED-MARKER-5678"

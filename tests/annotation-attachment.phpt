@@ -38,6 +38,8 @@ var_dump($t->name());
 $a->remove();
 try { $t->name(); } catch (Pdfium\PdfiumException $e) { echo $e->getMessage(), "\n"; }
 $calls = [
+    'setContents' => ['x'],
+    'setDescription' => ['x'],
     'setStringValue' => ['ModDate', 'x'],
     'hasKey' => ['Size'],
     'valueType' => ['Size'],
@@ -173,6 +175,8 @@ string(1) "b"
 string(1) "b"
 string(9) "third.txt"
 The annotation was removed from its page
+setContents: The annotation was removed from its page
+setDescription: The annotation was removed from its page
 setStringValue: The annotation was removed from its page
 hasKey: The annotation was removed from its page
 valueType: The annotation was removed from its page

@@ -40,7 +40,8 @@ The extension follows PDFium and adds few rules of its own:
 
 - ``extractPages()``, ``insertPages()``, ``merge()`` and ``nUp()`` refuse an encrypted source
   unless you pass ``removeSecurity: true`` (below).
-- ``setLanguage()`` and ``addAttachment()`` refuse a few values PDFium would read back wrongly; see
+- ``setLanguage()``, ``addAttachment()``, ``Annotation::setAttachment()`` and
+  ``Attachment::setDescription()`` refuse a few values PDFium would read back wrongly; see
   :ref:`accessibility`.
 - For a document from ``fromFile(lazy: true)``, a save never overwrites its file in place.
 - Once such a document's file could not be read in full, it refuses to be saved, split, merged,
@@ -578,6 +579,9 @@ To read a file again, call ``attachments()`` or ``attachment()`` for a new ``Att
 the one ``addAttachment()`` returned: it is not stale. To delete several files, see
 ``deleteAttachment()`` in :doc:`php_api`.
 
+``setContents()``, ``setDescription()`` and ``setStringValue()`` change a file in place, also in the
+loaded document only. They do not change the list, so no ``Attachment`` goes stale.
+
 Strictly, PDFium sorts and checks the list by a key it does not show. PDFium sets that key to the
 file name, but other tools may not.
 
@@ -597,19 +601,21 @@ PDFium decodes a file in its own memory, which ``memory_limit`` does not count, 
 A small compressed file that expands to gigabytes can exhaust the process's memory before
 ``MemoryException`` is thrown.
 
-``addAttachment()`` also gives PDFium a copy of ``$contents``, and ``addAttachment()`` and
-``setStringValue()`` give it copies of the text they write several times its size, outside
-``memory_limit``. If PDFium cannot allocate them, it ends the process.
+``addAttachment()`` and ``setContents()`` also give PDFium a copy of ``$contents``, and
+``addAttachment()``, ``setDescription()`` and ``setStringValue()`` give it copies of the text they
+write several times its size, outside ``memory_limit``. If PDFium cannot allocate them, it ends the
+process.
 
-Saving an encrypted document encrypts a file you added to it, unless you pass
-``removeSecurity: true``.
+Saving an encrypted document encrypts a file you added to it or replaced with ``setContents()``,
+unless you pass ``removeSecurity: true``.
 
 ``addAttachment()`` throws ``ValueError`` for:
 
-- names and descriptions that break the same rules as ``setLanguage()``; see
-  :ref:`accessibility`;
-- ``$contents`` longer than 2147483647 bytes. The limit is PDFium's: it stores a file's size as a
-  32-bit number and refuses anything longer, so raising ``memory_limit`` does not help.
+- names and descriptions that break the same rules as ``setLanguage()``, as ``setDescription()``
+  does; see :ref:`accessibility`;
+- ``$contents`` longer than 2147483647 bytes, as ``setContents()`` does. The limit is PDFium's: it
+  stores a file's size as a 32-bit number and refuses anything longer, so raising ``memory_limit``
+  does not help.
 
 PDFium reads a damaged list, one that loops or nests too deeply, as far as it can follow it. It
 does not count entries past that point, and ``addAttachment()`` throws ``PdfiumException`` on a
@@ -633,12 +639,30 @@ PHP-FPM's ``request_terminate_timeout``.
 Ordinary large lists can be slow too: ``attachments()`` takes about two seconds for 20,000 files
 stored as a tree of nested parts of 50 entries each. A flat list stays fast.
 
+``setContents()`` gives the file a new embedded stream. It keeps:
+
+- the file's place in the list and its name (``/F``, ``/UF``);
+- its description and ``AFRelationship``.
+
+PDFium writes ``Size``, ``CreationDate`` (the current time) and ``CheckSum`` into the new
+``/Params``, and drops:
+
+- ``ModDate`` and every other ``/Params`` key; ``setStringValue()`` can put back string keys such
+  as ``ModDate``;
+- the MIME subtype (``metadata()->subtype`` becomes ``null``), which PDFium has no call to set. A
+  PDF/A-3 or Factur-X validator may then report the file's type as missing;
+- an ``/EF /UF`` entry, if the file had one.
+
+An entry that pointed to a file outside the PDF gets an embedded file. A saved PDF leaves out the
+bytes the file had before, except with ``incremental: true``: that keeps the original file whole,
+old bytes included. Save without it when the old contents must not reach the output.
+
 ``hasKey()``, ``valueType()``, ``stringValue()`` and ``setStringValue()`` work on the embedded
 file's ``/Params``. They do not reach the file entry itself, so keys such as ``Desc`` or
 ``AFRelationship`` are not among them; ``metadata()`` reads those.
 
 PDFium does not create ``/Params``: on a file that has none, ``setStringValue()`` throws
-``PdfiumException``. ``addAttachment()`` and ``setAttachment()`` write one.
+``PdfiumException``. ``addAttachment()``, ``setAttachment()`` and ``setContents()`` write one.
 
 ``stringValue()`` reads only strings and names: the numeric ``Size`` that PDFium and most tools
 write is ``null``. Use ``strlen($file->contents())`` for the size.
@@ -691,7 +715,8 @@ An empty string marks the language as unknown, and ``language()`` then returns `
 remove the entry.
 
 ``setLanguage()`` throws ``ValueError`` for a value PDFium would read back wrongly, and
-``addAttachment()`` does the same for names and descriptions. Such a value either:
+``addAttachment()``, ``Annotation::setAttachment()`` and ``Attachment::setDescription()`` do the
+same for names and descriptions. Such a value either:
 
 - contains the escape character (U+001B), or
 - starts with ``þÿ``, ``ÿþ`` or ``ï»¿`` (U+00FE U+00FF, U+00FF U+00FE, U+00EF U+00BB U+00BF) and
@@ -966,7 +991,9 @@ Annotations
 
 **File attachments.**
    A FileAttachment annotation holds one file. Read it with ``attachment()`` and replace it with
-   ``setAttachment()``.
+   ``setAttachment()``. To change its bytes, description or ``/Params`` in place, keeping its name,
+   use that ``Attachment``'s ``setContents()``, ``setDescription()`` or ``setStringValue()``; see
+   :ref:`attachments`.
 
    The file need not be in the document's attachment list. The ``Attachment`` from the annotation
    throws from ``index()`` even when it is.
@@ -1404,7 +1431,7 @@ Rough memory needed:
      - About 130 bytes per attachment.
    * - ``Attachment::name()``, ``metadata()``, ``stringValue()``
      - About 5 bytes per character.
-   * - ``Attachment::setStringValue()``
+   * - ``Attachment::setDescription()``, ``setStringValue()``
      - 2 bytes per character.
    * - ``Attachment::contents()``
      - The size of the file. See :ref:`attachments` for PDFium's own copy.

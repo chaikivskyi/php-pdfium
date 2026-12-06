@@ -91,6 +91,8 @@ zend_object *pdfium_attachment_for_annotation(zend_object *annotation)
 	pdfium_attachment *a = pdfium_attachment_from_obj(Z_OBJ(zv));
 	a->owner = annotation;
 	GC_ADDREF(annotation);
+	a->h = pdfium_annotation_from_obj(annotation)->ph->h;
+	pdfium_doc_handle_addref(a->h);
 	return Z_OBJ(zv);
 }
 
@@ -198,6 +200,15 @@ static int attachment_index_of(FPDF_DOCUMENT doc, FPDF_ATTACHMENT att)
 	return -1;
 }
 
+static bool contents_fit(const zend_string *contents, uint32_t arg)
+{
+	if (ZSTR_LEN(contents) > INT_MAX) {
+		zend_argument_value_error(arg, "must be at most %d bytes", INT_MAX);
+		return false;
+	}
+	return true;
+}
+
 bool pdfium_attachment_args(zend_string *name, zend_string *contents, zend_string *description, unsigned short **wname,
 	unsigned short **wdesc)
 {
@@ -212,8 +223,7 @@ bool pdfium_attachment_args(zend_string *name, zend_string *contents, zend_strin
 		zend_argument_value_error(1, "%s", bad);
 		return false;
 	}
-	if (ZSTR_LEN(contents) > INT_MAX) {
-		zend_argument_value_error(2, "must be at most %d bytes", INT_MAX);
+	if (!contents_fit(contents, 2)) {
 		return false;
 	}
 	if (description && (bad = pdfium_pdf_text_fault(description, &desc_units))) {
@@ -477,6 +487,61 @@ ZEND_METHOD(Pdfium_Attachment, metadata)
 		} else {
 			ZVAL_NULL(pdfium_slot(Z_OBJ_P(return_value), i));
 		}
+	}
+}
+
+ZEND_METHOD(Pdfium_Attachment, setContents)
+{
+	zend_string *contents;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_STR(contents)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!contents_fit(contents, 1)) {
+		RETURN_THROWS();
+	}
+	FPDF_ATTACHMENT att = attachment_enter(ZEND_THIS);
+
+	if (!att) {
+		RETURN_THROWS();
+	}
+	bool done = pdfium_attachment_fill(att, pdfium_attachment_from_obj(Z_OBJ_P(ZEND_THIS))->h->doc, contents, NULL);
+
+	pdfium_leave();
+	if (!done) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot store the attachment's contents", 0);
+		RETURN_THROWS();
+	}
+}
+
+ZEND_METHOD(Pdfium_Attachment, setDescription)
+{
+	zend_string *description;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_STR(description)
+	ZEND_PARSE_PARAMETERS_END();
+
+	unsigned short *wdesc = pdfium_pdf_text_arg(description, 1, "The attachment description needs");
+
+	if (!wdesc) {
+		RETURN_THROWS();
+	}
+	FPDF_ATTACHMENT att = attachment_enter(ZEND_THIS);
+	bool done = false;
+
+	if (att) {
+		done = FPDFAttachment_SetDescription(att, wdesc);
+		pdfium_leave();
+	}
+	efree(wdesc);
+	if (!att) {
+		RETURN_THROWS();
+	}
+	if (!done) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot set the attachment's description", 0);
+		RETURN_THROWS();
 	}
 }
 

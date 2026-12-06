@@ -2029,6 +2029,35 @@ final class Attachment
     public function metadata(): AttachmentMetadata {}
 
     /**
+     * Replaces the file's bytes, keeping its place in the list, its name, description and
+     * AFRelationship. PDFium writes a new embedded file whose /Params hold only Size, CreationDate
+     * (now) and CheckSum. ModDate, the other keys and the MIME subtype are dropped; setStringValue()
+     * can put ModDate back, but nothing can set the subtype again. An entry that pointed to a file
+     * outside the PDF gets an embedded file. Other Attachment objects for the file stay usable and
+     * read the new bytes.
+     *
+     * @throws \ValueError when $contents is longer than 2147483647 bytes, the most PDFium can store
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or
+     *         PDFium refuses; for an annotation's file, also when its annotation was removed or
+     *         PDFium cannot find the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setContents(string $contents): void {}
+
+    /**
+     * Replaces the file's description; an empty one reads back as null from metadata().
+     *
+     * @throws \ValueError when $description is not valid UTF-8, contains a null byte or the escape
+     *         character, or starts with what a PDF reader would take for a byte order mark
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or
+     *         PDFium refuses; for an annotation's file, also when its annotation was removed or
+     *         PDFium cannot find the file
+     * @throws MemoryException when the description would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setDescription(string $description): void {}
+
+    /**
      * Whether the embedded file's /Params dictionary has the key, such as "Size", "CreationDate",
      * "ModDate" or "CheckSum". The keys are those of the file's parameters, not of the file entry;
      * an entry with no embedded file has none.

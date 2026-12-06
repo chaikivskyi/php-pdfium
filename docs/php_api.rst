@@ -1442,6 +1442,44 @@ Attachment
       :throws MemoryException: An entry would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setContents(string $contents) -> void
+
+      Replaces the file's bytes. The file keeps its place in the list, its name, description and
+      relationship, and other ``Attachment`` objects for it stay usable and read the new bytes.
+
+      PDFium writes a new embedded file. Its ``/Params`` hold only ``Size``, ``CreationDate`` (now)
+      and ``CheckSum``: ``ModDate``, every other key and the MIME subtype are gone. See
+      :ref:`attachments`.
+
+      .. code-block:: php
+
+         $xml = $doc->attachment(0);                        // factur-x.xml
+         $xml->setContents($correctedXml);
+         $xml->setStringValue('ModDate', 'D:20261124120000');
+         $doc->save('invoice.pdf');
+
+      :param string $contents: The file's new bytes.
+      :throws \\ValueError: ``$contents`` is longer than 2147483647 bytes, the most PDFium can store
+         (see :ref:`attachments`).
+      :throws PdfiumException: The document's attachments changed since this one was fetched, or
+         PDFium refuses.
+         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
+         the file.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setDescription(string $description) -> void
+
+      Replaces the file's description. An empty one reads back as ``null`` from
+      :php:meth:`metadata`.
+
+      :param string $description: The description, as UTF-8.
+      :throws \\ValueError: ``$description`` is not valid UTF-8, contains a null byte or the escape
+         character, or starts with what a PDF reader would take for a byte order mark (see
+         :ref:`accessibility`).
+      :throws PdfiumException: As :php:meth:`setContents`.
+      :throws MemoryException: The description would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: hasKey(string $key) -> bool
 
       Returns whether the embedded file's ``/Params`` dictionary has the key. This method,

@@ -16,6 +16,8 @@ $calls = [
     'name' => [],
     'contents' => [],
     'metadata' => [],
+    'setContents' => ['z'],
+    'setDescription' => ['z'],
     'hasKey' => ['Size'],
     'valueType' => ['Size'],
     'stringValue' => ['Size'],
@@ -44,6 +46,8 @@ var_dump($fresh->name());
 name: The document's attachments changed since this Attachment was fetched; fetch it again
 contents: The document's attachments changed since this Attachment was fetched; fetch it again
 metadata: The document's attachments changed since this Attachment was fetched; fetch it again
+setContents: The document's attachments changed since this Attachment was fetched; fetch it again
+setDescription: The document's attachments changed since this Attachment was fetched; fetch it again
 hasKey: The document's attachments changed since this Attachment was fetched; fetch it again
 valueType: The document's attachments changed since this Attachment was fetched; fetch it again
 stringValue: The document's attachments changed since this Attachment was fetched; fetch it again

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 20a241975a4a73ef88222240f1e0a821ffc84741 */
+ * Stub hash: c4167d45925050dbb3fe010a082dd7ef7fe590e9 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -490,6 +490,14 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Attachment_metadata, 0, 0, Pdfium\\AttachmentMetadata, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setContents, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, contents, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setDescription, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, description, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Attachment_hasKey arginfo_class_Pdfium_Annotation_hasKey
 
 #define arginfo_class_Pdfium_Attachment_valueType arginfo_class_Pdfium_Annotation_valueType
@@ -752,6 +760,8 @@ ZEND_METHOD(Pdfium_Attachment, index);
 ZEND_METHOD(Pdfium_Attachment, name);
 ZEND_METHOD(Pdfium_Attachment, contents);
 ZEND_METHOD(Pdfium_Attachment, metadata);
+ZEND_METHOD(Pdfium_Attachment, setContents);
+ZEND_METHOD(Pdfium_Attachment, setDescription);
 ZEND_METHOD(Pdfium_Attachment, hasKey);
 ZEND_METHOD(Pdfium_Attachment, valueType);
 ZEND_METHOD(Pdfium_Attachment, stringValue);
@@ -1047,6 +1057,8 @@ static const zend_function_entry class_Pdfium_Attachment_methods[] = {
 	ZEND_ME(Pdfium_Attachment, name, arginfo_class_Pdfium_Attachment_name, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, contents, arginfo_class_Pdfium_Attachment_contents, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, metadata, arginfo_class_Pdfium_Attachment_metadata, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, setContents, arginfo_class_Pdfium_Attachment_setContents, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, setDescription, arginfo_class_Pdfium_Attachment_setDescription, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, hasKey, arginfo_class_Pdfium_Attachment_hasKey, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, valueType, arginfo_class_Pdfium_Attachment_valueType, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, stringValue, arginfo_class_Pdfium_Attachment_stringValue, ZEND_ACC_PUBLIC)
