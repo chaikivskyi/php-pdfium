@@ -13,6 +13,18 @@ function build_pdf(array $objs, string $trailer = ''): string
         . "trailer\n<< /Size $size /Root 1 0 R $trailer>>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n";
 }
 
+function pdf_stream_contains(string $pdf, string $needle): bool
+{
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
+    foreach ($m[1] as $data) {
+        $plain = @gzuncompress($data);
+        if (str_contains($plain === false ? $data : $plain, $needle)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function stream_obj(string $data, string $dict = ''): string
 {
     return "<< $dict/Length " . strlen($data) . " >>\nstream\n$data\nendstream";

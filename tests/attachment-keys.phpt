@@ -29,11 +29,15 @@ $a->setStringValue('CheckSum', 'FEDCBA9876543210FEDCBA9876543210');
 echo $a->stringValue('CheckSum'), ' ', $a->metadata()->checksum, "\n";
 $a->setStringValue('CheckSum', 'ab c');
 var_dump($a->stringValue('CheckSum'), $a->metadata()->checksum);
+$a->setStringValue('CheckSum', 'zz');
+var_dump($a->stringValue('CheckSum'));
+$a->setStringValue('CheckSum', 'ab>cd');
+var_dump($a->stringValue('CheckSum'));
 
 $re = Pdfium\Document::fromString($doc->toString())->attachment(0);
 echo $re->stringValue('Note'), ' ', $re->stringValue('ModDate'), "\n";
 var_dump($doc->attachmentCount(), $a->index());
-foreach (["a\x1Bb", 'þÿAB', 'ï»¿x'] as $v) {
+foreach (["a\x1Bb", "a\x1Bb\x1Bc", 'þÿAB', 'ï»¿x', 'ï»¿café', 'ï»¿Ã©'] as $v) {
     $a->setStringValue('Quirk', $v);
     var_dump($a->stringValue('Quirk'));
 }
@@ -66,12 +70,17 @@ String
 <FEDCBA9876543210FEDCBA9876543210> fedcba9876543210fedcba9876543210
 string(6) "<ABC0>"
 NULL
+string(2) "<>"
+string(4) "<AB>"
 café D:20261124120000
 int(3)
 int(0)
 string(1) "a"
+string(2) "ac"
 string(3) "䅂"
 string(1) "x"
+string(3) "caf"
+string(2) "é"
 bool(false)
 string(7) "Unknown"
 NULL

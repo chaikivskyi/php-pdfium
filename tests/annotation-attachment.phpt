@@ -1,5 +1,5 @@
 --TEST--
-Annotation::attachment() and setAttachment() read and replace the file of a FileAttachment annotation; its Attachment keeps the annotation alive, has no index, is separate from the document's list even when that names the same file, reads the annotation's current file after setAttachment() or setStringValue('FS') on it, is not affected by a change to another annotation's file, and throws once the annotation is removed or has no file; extractPages() and merge() keep the annotations and the file
+Annotation::attachment() and setAttachment() read and replace the file of a FileAttachment annotation; its Attachment keeps the annotation alive, has no index, is separate from the document's list even when that names the same file, reads the annotation's current file after setAttachment() or setStringValue('FS') on it, is not affected by a change to another annotation's file, and throws once the annotation is removed, its page is deleted, or it has no file; extractPages() and merge() keep the annotations and the file
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -144,6 +144,22 @@ foreach ([$source->extractPages([0]), Pdfium\Document::merge([$source])] as $cop
 $held = $sourcePage->annotation(1)->attachment();
 $sourcePage->annotation(0)->setStringValue('FS', 'text.txt');
 var_dump($held->name(), $held->contents());
+
+$source->deletePage(0);
+$deletedCalls = [
+    'name' => [],
+    'contents' => [],
+    'metadata' => [],
+    'setContents' => ['x'],
+    'setDescription' => ['x'],
+    'setStringValue' => ['ModDate', 'x'],
+    'hasKey' => ['Size'],
+    'valueType' => ['Size'],
+    'stringValue' => ['Size'],
+];
+foreach ($deletedCalls as $m => $args) {
+    try { $held->$m(...$args); } catch (Pdfium\PdfiumException $e) { echo 'deleted ', $m, ': ', $e->getMessage(), "\n"; }
+}
 ?>
 --EXPECT--
 NULL
@@ -245,3 +261,12 @@ string(10) "copied.txt"
 string(6) "copied"
 string(10) "copied.txt"
 string(6) "copied"
+deleted name: The page was deleted from its document
+deleted contents: The page was deleted from its document
+deleted metadata: The page was deleted from its document
+deleted setContents: The page was deleted from its document
+deleted setDescription: The page was deleted from its document
+deleted setStringValue: The page was deleted from its document
+deleted hasKey: The page was deleted from its document
+deleted valueType: The page was deleted from its document
+deleted stringValue: The page was deleted from its document

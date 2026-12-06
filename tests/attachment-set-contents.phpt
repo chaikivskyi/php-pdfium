@@ -1,7 +1,8 @@
 --TEST--
-Attachment::setContents() replaces a file's bytes in place: the index, name, description and AFRelationship stay, PDFium writes new Size, CreationDate and CheckSum and drops ModDate, other /Params keys and the MIME subtype, and the saved PDF leaves out the old bytes unless saved incrementally; setDescription() replaces the description; neither makes other handles stale
+Attachment::setContents() replaces a file's bytes in place: the index, name, description and AFRelationship stay, PDFium writes new Size, CreationDate and CheckSum and drops ModDate, other /Params keys and the MIME subtype, and the saved PDF leaves out the bytes the file came with unless saved incrementally or another entry shares them, but keeps bytes written since loading; setDescription() replaces the description; neither makes other handles stale; an entry named only in /UF reads as having no embedded file afterwards; an entry that is only a file name string refuses both
 --EXTENSIONS--
 pdfium
+zlib
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
@@ -27,8 +28,11 @@ $saved = Pdfium\Document::fromString($source);
 $saved->attachment(2)->setContents('<new/>');
 $saved->addAttachment('z.txt', 'ADDED-BYTES')->setContents('z');
 $out = $saved->toString();
-var_dump(str_contains($out, '<old/>'), str_contains($out, 'ADDED-BYTES'));
-var_dump(str_contains($saved->toString(incremental: true), '<old/>'));
+var_dump(pdf_stream_contains($out, '<old/>'), pdf_stream_contains($out, '<new/>'), pdf_stream_contains($out, 'ADDED-BYTES'));
+var_dump(pdf_stream_contains($saved->toString(incremental: true), '<old/>'));
+$shared = Pdfium\Document::fromString(attach_pdf('(a) 6 0 R (b) 8 0 R', [file_spec('a', 7), stream_obj('SHARED-BYTES'), file_spec('b', 7)]));
+$shared->attachment(0)->setContents('new');
+var_dump(pdf_stream_contains($shared->toString(), 'SHARED-BYTES'), $shared->attachment(1)->contents());
 
 $x->setStringValue('ModDate', 'D:20261124120000');
 $x->setDescription('Invoice, corrected');
@@ -56,6 +60,16 @@ $f->setContents('bye');
 $f->setDescription('e');
 var_dump($f->contents(), $f->metadata()->description);
 var_dump(Pdfium\Document::fromString($doc->toString())->page(0)->annotation(0)->attachment()->contents());
+
+$uf = Pdfium\Document::fromString(attach_pdf('(u.txt) 6 0 R', ['<< /Type /Filespec /UF (u.txt) /EF << /UF 7 0 R >> >>', stream_obj('old')]));
+$u = $uf->attachment(0);
+var_dump($u->contents());
+$u->setContents('new');
+var_dump($u->contents(), $u->hasKey('Size'), Pdfium\Document::fromString($uf->toString())->attachment(0)->contents());
+
+$bare = Pdfium\Document::fromString(attach_pdf('(s.txt) (bare.txt)', []))->attachment(0);
+try { $bare->setContents('x'); } catch (Pdfium\PdfiumException $e) { echo $e->getMessage(), "\n"; }
+try { $bare->setDescription('d'); } catch (Pdfium\PdfiumException $e) { echo $e->getMessage(), "\n"; }
 ?>
 --EXPECT--
 string(8) "text/xml"
@@ -74,8 +88,11 @@ int(1)
 bool(false)
 string(6) "Number"
 bool(false)
-bool(false)
 bool(true)
+bool(true)
+bool(true)
+bool(true)
+string(12) "SHARED-BYTES"
 array(3) {
   [0]=>
   string(5) "a.txt"
@@ -99,3 +116,9 @@ Pdfium\Attachment::setDescription(): Argument #1 ($description) must not contain
 string(3) "bye"
 string(1) "e"
 string(3) "bye"
+string(3) "old"
+NULL
+bool(false)
+NULL
+Cannot store the attachment's contents
+Cannot set the attachment's description

@@ -1,5 +1,5 @@
 --TEST--
-Page::linkAnnotationAt() returns the topmost link at a point as an Annotation on this page, and null when there is none or its annotation was removed from the page since the page's links were read; the first call of linkAt(), linkZOrderAt() or linkAnnotationAt() for a page reads them, and a link added after that is not found
+Page::linkAnnotationAt() returns the topmost link at a point as an Annotation on this page, and null when there is none or its annotation was removed from the page (or flattened) since the page's links were read; the first call of linkAt(), linkZOrderAt() or linkAnnotationAt() for a page reads them, and a link added after that is not found
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -35,6 +35,12 @@ foreach ([[NAN, 1], [1, INF]] as [$x, $y]) {
 $kept = $page->linkAnnotationAt(20, 20);
 unset($page, $doc, $a);
 echo $kept->link()->action->uri, "\n";
+
+$flat = Pdfium\Document::fromString(annots_pdf(
+    '<< /Type /Annot /Subtype /Link /Rect [10 10 50 50] /A << /S /URI /URI (http://flat) >> >>',
+))->page(0);
+var_dump($flat->linkAnnotationAt(20, 20)->index(), $flat->flatten());
+var_dump($flat->linkAt(20, 20)->action->uri, $flat->linkZOrderAt(20, 20), $flat->linkAnnotationAt(20, 20));
 ?>
 --EXPECT--
 string(17) "Pdfium\Annotation"
@@ -55,3 +61,8 @@ NULL
 Pdfium\Page::linkAnnotationAt(): Argument #1 ($x) must be finite
 Pdfium\Page::linkAnnotationAt(): Argument #2 ($y) must be finite
 http://one
+int(0)
+bool(true)
+string(11) "http://flat"
+int(0)
+NULL
