@@ -418,8 +418,9 @@ Document
    .. php:method:: addAttachment(string $name, string $contents, ?string $description = null) -> Attachment
 
       Embeds a file in this document, in place: :php:meth:`save` or :php:meth:`toString` writes it
-      out. PDFium sets the size, creation date and checksum; the MIME type, relationship and
-      modification date stay empty.
+      out. PDFium sets the size, creation date (local time, with no time zone) and checksum; the
+      MIME type, relationship and modification date stay empty. Set the modification date with
+      ``Attachment::setStringValue('ModDate', ...)``.
 
       The new file can take any index. Every :php:class:`Attachment` fetched from the document's
       list before this call is now stale; an annotation's file is not. See :ref:`attachments`.
@@ -430,8 +431,8 @@ Document
       :rtype: Attachment
       :throws \\ValueError: ``$name`` is empty; ``$name`` or ``$description`` is not valid UTF-8,
          contains a null byte or the escape character, or starts with what a PDF reader would take
-         for a byte order mark (see :ref:`accessibility`); or ``$contents`` is longer than
-         2147483647 bytes, the most PDFium can store (see :ref:`attachments`).
+         for a byte order mark (see :ref:`accessibility`); or ``$contents`` is 2 GiB or more, more
+         than PDFium can store (see :ref:`attachments`).
       :throws PdfiumException: PDFium refuses: the name may already be used, or the list of
          attachments is damaged. Also when PDFium cannot store the contents or description; the
          extension then removes the new entry if possible, and the message says when it stays.
@@ -833,8 +834,8 @@ AttachmentMetadata
    .. php:attr:: checksum
 
       ``?string``: the MD5 the PDF stores for the file, as 32 lowercase hex digits. The extension
-      does not check it against :php:meth:`Attachment::contents`. ``null`` when missing or not
-      stored as a hex string.
+      does not check it against :php:meth:`Attachment::contents`. ``null`` when missing, not
+      stored as a hex string, or not 32 hex digits.
 
 
 Signature
@@ -1210,12 +1211,11 @@ Page
 
       Returns the topmost link annotation at a point, or ``null`` if there is none.
 
-      Once ``linkAt()``, :php:meth:`linkZOrderAt` or :php:meth:`linkAnnotationAt` has looked at a
-      page of a document, ``linkAt()`` keeps finding that page's link annotations as they were
-      then:
+      The first call of ``linkAt()``, :php:meth:`linkZOrderAt` or :php:meth:`linkAnnotationAt` for
+      a page reads its link annotations, and ``linkAt()`` keeps finding them as they were then:
 
-      - It still finds a link removed since with :php:meth:`removeAnnotation` or
-        :php:meth:`Annotation::remove`.
+      - It still finds a link removed since with :php:meth:`removeAnnotation`,
+        :php:meth:`Annotation::remove` or :php:meth:`flatten`.
       - It doesn't find one added with :php:meth:`addAnnotation`.
 
       :php:meth:`links` and :php:meth:`Annotation::link` see the change; use them after adding or
@@ -1231,11 +1231,13 @@ Page
 
    .. php:method:: linkZOrderAt(float $x, float $y) -> ?int
 
-      Returns the index in the page's annotation list, as :php:meth:`annotation` takes it, of the
-      topmost link annotation at a point, or ``null`` if there is none.
+      Returns the :php:meth:`annotation` index of the topmost link annotation at a point, or
+      ``null`` if there is none. Annotations later in the page's annotation list are drawn on top,
+      so the index is also the link's z-order.
 
-      It uses the links :php:meth:`linkAt` keeps: a link added since is not found, and after a
-      removal the index can point to another annotation or past the end. See :ref:`annotations`.
+      It uses the links :php:meth:`linkAt` keeps, so it misses a link added after they were read.
+      After a removal, the index can point to another annotation or past the end. See
+      :ref:`annotations`.
 
       :param float $x: Horizontal position in points.
       :param float $y: Vertical position in points, from the bottom of the page.
@@ -1246,9 +1248,9 @@ Page
 
    .. php:method:: linkAnnotationAt(float $x, float $y) -> ?Annotation
 
-      Returns the :php:class:`Annotation` of the link :php:meth:`linkAt` finds at a point. Returns
-      ``null`` if there is none, or if its annotation was removed from the page since the page's
-      links were read (see :php:meth:`linkAt`). A link added since is not found. See
+      Returns the topmost link annotation at a point as an :php:class:`Annotation`, or ``null`` if
+      there is none. Like ``linkAt()``, it misses a link added after the page's links were read.
+      Unlike ``linkAt()``, it returns ``null`` for a link removed since then. See
       :ref:`annotations`.
 
       .. code-block:: php
@@ -1424,7 +1426,8 @@ Attachment
      :php:meth:`Annotation::setAttachment` or :php:meth:`Annotation::setStringValue` with the key
      ``FS`` replaces it.
    - Adding or deleting a document file does not affect it.
-   - Every method throws once the annotation is removed from its page or has no file.
+   - Every method throws once the annotation is removed from its page, its page is deleted, or it
+     has no file.
 
    See :ref:`annotations`.
 
@@ -1445,9 +1448,9 @@ Attachment
       :ref:`attachments`.
 
       :rtype: string
-      :throws PdfiumException: The document's attachments changed since this one was fetched.
-         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
-         the file.
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
       :throws MemoryException: The name would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1460,9 +1463,8 @@ Attachment
 
       :rtype: ?string
       :throws PdfiumException: The document's attachments changed since this one was fetched, or
-         reading the file fails partway.
-         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
-         the file.
+         reading the file fails partway. For an annotation's file: its annotation was removed or its
+         page deleted (see above), or PDFium cannot find the file.
       :throws MemoryException: The file would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1471,35 +1473,38 @@ Attachment
       Returns the file's description, MIME type, relationship to the document, dates and checksum.
 
       :rtype: AttachmentMetadata
-      :throws PdfiumException: The document's attachments changed since this one was fetched.
-         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
-         the file.
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
       :throws MemoryException: An entry would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: setContents(string $contents) -> void
 
-      Replaces the file's bytes. The file keeps its place in the list, its name, description and
-      relationship, and other ``Attachment`` objects for it stay usable and read the new bytes.
+      Replaces the file's bytes. The file keeps its name, description, relationship and place in
+      the list. Other ``Attachment`` objects for it stay usable and read the new bytes.
 
-      PDFium writes a new embedded file. Its ``/Params`` hold only ``Size``, ``CreationDate`` (now)
-      and ``CheckSum``: ``ModDate``, every other key and the MIME subtype are gone. See
+      PDFium replaces ``/Params``, the dictionary of the file's size, dates and checksum. The new
+      one has only ``Size``, ``CreationDate`` (the current local time, with no time zone) and
+      ``CheckSum``, so ``ModDate`` is lost; put it back with :php:meth:`setStringValue`, as below.
+      PDFium also drops the MIME subtype. If the PDF stores only a Unicode file name for this
+      attachment (``/UF`` without ``/F``), ``contents()`` returns ``null`` afterwards. See
       :ref:`attachments`.
 
       .. code-block:: php
 
-         $xml = $doc->attachment(0);                        // factur-x.xml
+         $xml = $doc->attachment(0);   // factur-x.xml
          $xml->setContents($correctedXml);
          $xml->setStringValue('ModDate', 'D:20261124120000');
          $doc->save('invoice.pdf');
 
       :param string $contents: The file's new bytes.
-      :throws \\ValueError: ``$contents`` is longer than 2147483647 bytes, the most PDFium can store
-         (see :ref:`attachments`).
+      :throws \\ValueError: ``$contents`` is 2 GiB or more, more than PDFium can store (see
+         :ref:`attachments`).
       :throws PdfiumException: The document's attachments changed since this one was fetched, or
-         PDFium refuses.
-         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
-         the file.
+         PDFium refuses, as for an entry that is only a file name string (see :ref:`attachments`).
+         For an annotation's file: its annotation was removed or its page deleted (see above), or
+         PDFium cannot find the file.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: setDescription(string $description) -> void
@@ -1517,29 +1522,23 @@ Attachment
 
    .. php:method:: hasKey(string $key) -> bool
 
-      Returns whether the embedded file's ``/Params`` dictionary has the key. This method,
-      :php:meth:`valueType`, :php:meth:`stringValue` and :php:meth:`setStringValue` work on
-      ``/Params``, not on the file entry. An entry with no embedded file has no keys. See
+      Returns whether the key is in the embedded file's ``/Params``, the dictionary that holds its
+      size, dates and checksum. It does not see the file entry's own keys, such as ``Desc``; use
+      :php:meth:`metadata` for those. An entry with no embedded file has no keys. See
       :ref:`attachments`.
-
-      .. code-block:: php
-
-         $file = $doc->attachment(0);
-         echo $file->stringValue('ModDate');            // D:20260101000000
-         $file->setStringValue('ModDate', 'D:20261124120000');
 
       :param string $key: A PDF key without the slash, such as ``"Size"``, ``"CreationDate"``,
          ``"ModDate"`` or ``"CheckSum"``.
       :rtype: bool
       :throws \\ValueError: ``$key`` is empty or contains a null byte.
-      :throws PdfiumException: The document's attachments changed since this one was fetched.
-         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
-         the file.
+      :throws PdfiumException: The document's attachments changed since this one was fetched. For an
+         annotation's file: its annotation was removed or its page deleted (see above), or PDFium
+         cannot find the file.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: valueType(string $key) -> string
 
-      Returns the type of the key's value: ``"Boolean"``, ``"Number"``, ``"String"``,
+      Returns the type of the key's value in ``/Params``: ``"Boolean"``, ``"Number"``, ``"String"``,
       ``"Name"``, ``"Array"``, ``"Dictionary"``, ``"Stream"``, ``"Null"``, ``"Reference"``, or
       ``"Unknown"`` when the key is missing.
 
@@ -1551,11 +1550,15 @@ Attachment
 
    .. php:method:: stringValue(string $key) -> ?string
 
-      Returns the key's string or name value as UTF-8. Returns ``null`` when the key is missing,
-      empty or of another type, so the usual numeric ``Size`` is ``null``.
+      Returns the key's string or name value in ``/Params``, as UTF-8, or ``null`` when the key is
+      missing, the value is empty, or it is of another type, such as the numeric ``Size``.
 
-      ``CheckSum`` comes in PDFium's form, upper-case hex in angle brackets;
-      :php:meth:`metadata` gives it as lower-case hex.
+      A ``CheckSum`` stored as a hex string comes back as upper-case hex digits in angle brackets,
+      such as ``'<ABC0>'``, or ``'<>'`` when there are no digits; see :ref:`attachments`.
+
+      .. code-block:: php
+
+         echo $doc->attachment(0)->stringValue('ModDate');   // D:20260101000000
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
       :rtype: ?string
@@ -1566,21 +1569,19 @@ Attachment
 
    .. php:method:: setStringValue(string $key, string $value) -> void
 
-      Sets the key to a string, replacing its value. A key that held a number, such as ``Size``,
-      then holds a string. For ``CheckSum``, PDFium reads ``$value`` as hex digits and stores the
-      bytes they give, skipping other characters and padding an odd count with ``0``; see
-      :ref:`attachments`.
+      Sets the key in ``/Params`` to a string, replacing its value, so a key that held a number,
+      such as ``Size``, then holds a string. For ``CheckSum``, PDFium instead keeps only the hex
+      digits of ``$value`` and stores them as a hex string; see :ref:`attachments`.
 
-      Like :php:meth:`Annotation::setStringValue`, it stores the value as given, so text starting
-      with what a PDF reader takes for a byte order mark, or holding the escape character, does not
-      read back as written.
+      It accepts text that :php:meth:`setDescription` refuses and stores it as given, so such text
+      does not read back as written; see the table under :php:meth:`Annotation::setStringValue`.
 
       :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
-      :param string $value: The value, as UTF-8.
+      :param string $value: The text, as UTF-8.
       :throws \\ValueError: ``$key`` is empty or contains a null byte, or ``$value`` is not valid
          UTF-8 or contains a null byte.
-      :throws PdfiumException: As :php:meth:`hasKey`, or the entry has no embedded file, or the file
-         has no ``/Params`` dictionary; see :ref:`attachments`.
+      :throws PdfiumException: As :php:meth:`hasKey`; also when the entry has no embedded file or
+         the file has no ``/Params`` dictionary (see :ref:`attachments`).
       :throws MemoryException: The value would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -2067,12 +2068,16 @@ Annotation
 
          * - Value
            - Reads back
-         * - Starts with ``þÿ`` or ``ÿþ``, which a reader takes for a UTF-16 byte order mark
+         * - Starts with ``þÿ`` or ``ÿþ``, which a reader takes for a UTF-16 byte order mark, and
+             has only characters PDF can store as single bytes (see :ref:`accessibility`)
            - As UTF-16: ``"þÿAB"`` gives ``"䅂"``.
-         * - Starts with ``ï»¿``, a UTF-8 byte order mark
-           - Without those three characters.
+         * - Starts with ``ï»¿``, a UTF-8 byte order mark, and has only characters PDF can store as
+             single bytes
+           - The rest is read as UTF-8: ASCII stays, and other characters are dropped or changed.
+             ``"ï»¿café"`` gives ``"caf"`` and ``"ï»¿Ã©"`` gives ``"é"``.
          * - Contains the escape character U+001B
-           - Cut there: ``"a\x1bb"`` gives ``"a"``.
+           - Loses the text from there to the next escape character, or to the end: ``"a\x1bb"``
+             gives ``"a"`` and ``"a\x1bb\x1bc"`` gives ``"ac"``.
 
       .. code-block:: php
 
@@ -2230,8 +2235,8 @@ Annotation
       :rtype: Attachment
       :throws \\ValueError: ``$name`` is empty; ``$name`` or ``$description`` is not valid UTF-8,
          contains a null byte or the escape character, or starts with what a PDF reader would take
-         for a byte order mark (see :ref:`accessibility`); or ``$contents`` is longer than
-         2147483647 bytes, the most PDFium can store (see :ref:`attachments`).
+         for a byte order mark (see :ref:`accessibility`); or ``$contents`` is 2 GiB or more, more
+         than PDFium can store (see :ref:`attachments`).
       :throws PdfiumException: The annotation was removed from its page, or it is not a
          FileAttachment annotation; or PDFium cannot store the contents or description, and the
          annotation's previous file is gone.
@@ -3524,11 +3529,13 @@ these:
    - when a :php:class:`FormField` cannot be read or changed;
    - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
+   - when PDFium cannot add, delete or change an attachment;
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation` or
      :php:class:`FormField` whose page was deleted or whose position is unknown after a failed
      edit;
    - by an :php:class:`Annotation` once its annotation is removed from its page;
-   - by a stale :php:class:`Attachment`;
+   - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
+     or whose page was deleted;
    - by :php:meth:`Attachment::index` for an annotation's file.
 
 .. php:exception:: FileException

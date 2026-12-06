@@ -315,7 +315,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws \ValueError when $name is empty; $name or $description is not valid UTF-8, contains a
      *         null byte or the escape character, or starts with what a PDF reader would take for a
-     *         byte order mark; or $contents is longer than 2147483647 bytes, the most PDFium can store
+     *         byte order mark; or $contents is 2 GiB or more, more than PDFium can store
      * @throws PdfiumException when PDFium refuses: the name may already be used, or the attachment list is damaged;
      *         or when PDFium cannot store the contents or description (the message says if the entry stays)
      * @throws MemoryException when the name or description would not fit under memory_limit
@@ -594,8 +594,8 @@ final readonly class AttachmentMetadata
     public ?string $creationDate;
     public ?string $modDate;
     /**
-     * The MD5 the PDF stores for the file, as 32 lowercase hex digits; null when missing or not stored
-     * as a hex string. It is not checked against contents().
+     * The MD5 the PDF stores for the file, as 32 lowercase hex digits; null when missing, not stored
+     * as a hex string, or not 32 hex digits. It is not checked against contents().
      */
     public ?string $checksum;
 
@@ -1434,10 +1434,11 @@ final class Page
     public function links(): array {}
 
     /**
-     * The topmost link annotation at this point, in points as TextPage gives them; null when there is none.
-     * Once linkAt(), linkZOrderAt() or linkAnnotationAt() has looked at a page of a document,
-     * linkAt() keeps finding that page's link annotations as they were then: a link removed since is
-     * still found, and one added is not. links() and Annotation::link() see the change.
+     * The topmost link annotation at this point, in points as TextPage gives them; null when there
+     * is none. The first call of linkAt(), linkZOrderAt() or linkAnnotationAt() for a page reads
+     * its link annotations, and linkAt() keeps finding them as they were then: it still finds a
+     * link removed since, even by flatten(), but not one added since. links() and
+     * Annotation::link() see the change.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws MemoryException when the link would not fit under memory_limit
@@ -1447,10 +1448,10 @@ final class Page
     public function linkAt(float $x, float $y): ?Link {}
 
     /**
-     * The index in the page's annotation list, as annotation() takes it, of the topmost link
-     * annotation at this point, in points as TextPage gives them; null when there is none. It uses
-     * the list linkAt() keeps: a link added since is not found, and after a removal the index can
-     * point to another annotation or past the end.
+     * The annotation() index of the topmost link annotation at this point, in points as TextPage
+     * gives them; null when there is none. Later annotations are drawn on top, so the index is the
+     * link's z-order. It uses the list linkAt() keeps, so it misses a link added after the list was
+     * read. After a removal, the index can point to another annotation or past the end.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
@@ -1459,9 +1460,9 @@ final class Page
     public function linkZOrderAt(float $x, float $y): ?int {}
 
     /**
-     * The Annotation of the link linkAt() finds at this point; null when there is none, or its
-     * annotation was removed from the page since the page's links were read (see linkAt()). A link
-     * added since is not found.
+     * The topmost link annotation at this point as an Annotation, in points as TextPage gives them;
+     * null when there is none. Like linkAt(), it misses a link added after the page's links were
+     * read; unlike linkAt(), it returns null for a link removed since then.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
@@ -1882,8 +1883,8 @@ final class Annotation
      * Sets the key, such as "Contents" or "T" (the author), to a string, replacing its value. PDFium
      * cannot remove a key or write another type, so a name key such as "Subtype" then holds a string
      * PDFium ignores (type() gives "Unknown"). "FS" replaces a FileAttachment's file, as
-     * setAttachment() does. Text starting with þÿ, ÿþ or ï»¿ (read as a byte order mark) or holding
-     * U+001B is stored as given but does not read back as written.
+     * setAttachment() does. Text that holds U+001B, or starts with þÿ, ÿþ or ï»¿ and has only
+     * characters PDF stores as single bytes, is stored as given but does not read back as written.
      *
      * @throws \ValueError when $key is empty or contains a null byte, or $value is not valid UTF-8
      *         or contains a null byte
@@ -1969,7 +1970,7 @@ final class Annotation
      *
      * @throws \ValueError when $name is empty; $name or $description is not valid UTF-8, contains a
      *         null byte or the escape character, or starts with what a PDF reader would take for a
-     *         byte order mark; or $contents is longer than 2147483647 bytes, the most PDFium can store
+     *         byte order mark; or $contents is 2 GiB or more, more than PDFium can store
      * @throws PdfiumException when the annotation was removed from its page, or it is not a
      *         FileAttachment annotation; or when PDFium cannot store the contents or description,
      *         in which case the annotation's previous file is gone too
@@ -1997,8 +1998,8 @@ final class Annotation
  * One from Annotation::attachment() or setAttachment() is that annotation's own file, separate from
  * the document's list; it keeps the annotation alive and its index() throws. It reads the
  * annotation's current file on every call, also after setAttachment() or
- * Annotation::setStringValue("FS", ...), and throws once its annotation is removed or has no file.
- * Adding or deleting a document file does not affect it.
+ * Annotation::setStringValue("FS", ...), and throws once its annotation is removed, its page is
+ * deleted, or it has no file. Adding or deleting a document file does not affect it.
  *
  * @strict-properties
  * @not-serializable
@@ -2022,8 +2023,8 @@ final class Attachment
      * the list is sorted by, which PDFium does not show.
      *
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
-     *         annotation's file, when its annotation was removed or PDFium cannot find the
-     *         file
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
      * @throws MemoryException when the name would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -2036,7 +2037,7 @@ final class Attachment
      *
      * @throws PdfiumException when the document's attachments changed since it was fetched, or
      *         reading the file fails partway; for an annotation's file, also when its annotation
-     *         was removed or PDFium cannot find the file
+     *         was removed or its page deleted, or PDFium cannot find the file
      * @throws MemoryException when the file would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -2044,25 +2045,25 @@ final class Attachment
 
     /**
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
-     *         annotation's file, when its annotation was removed or PDFium cannot find the
-     *         file
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
      * @throws MemoryException when an entry would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function metadata(): AttachmentMetadata {}
 
     /**
-     * Replaces the file's bytes, keeping its place in the list, its name, description and
-     * AFRelationship. PDFium writes a new embedded file whose /Params hold only Size, CreationDate
-     * (now) and CheckSum. ModDate, the other keys and the MIME subtype are dropped; setStringValue()
-     * can put ModDate back, but nothing can set the subtype again. An entry that pointed to a file
-     * outside the PDF gets an embedded file. Other Attachment objects for the file stay usable and
-     * read the new bytes.
+     * Replaces the file's bytes, keeping its name, description, AFRelationship and place in the
+     * list; other Attachment objects for the file read the new bytes. PDFium writes new /Params
+     * with only Size, CreationDate (local time) and CheckSum, and drops the MIME subtype;
+     * setStringValue() can put ModDate back. An attachment that stores only a Unicode file name
+     * (/UF without /F) then reads as having no embedded file.
      *
-     * @throws \ValueError when $contents is longer than 2147483647 bytes, the most PDFium can store
+     * @throws \ValueError when $contents is 2 GiB or more, more than PDFium can store
      * @throws PdfiumException when the document's attachments changed since it was fetched, or
-     *         PDFium refuses; for an annotation's file, also when its annotation was removed or
-     *         PDFium cannot find the file
+     *         PDFium refuses, as for an entry that is only a file name string; for an annotation's
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function setContents(string $contents): void {}
@@ -2073,8 +2074,9 @@ final class Attachment
      * @throws \ValueError when $description is not valid UTF-8, contains a null byte or the escape
      *         character, or starts with what a PDF reader would take for a byte order mark
      * @throws PdfiumException when the document's attachments changed since it was fetched, or
-     *         PDFium refuses; for an annotation's file, also when its annotation was removed or
-     *         PDFium cannot find the file
+     *         PDFium refuses, as for an entry that is only a file name string; for an annotation's
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
      * @throws MemoryException when the description would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -2082,52 +2084,57 @@ final class Attachment
 
     /**
      * Whether the embedded file's /Params dictionary has the key, such as "Size", "CreationDate",
-     * "ModDate" or "CheckSum". The keys are those of the file's parameters, not of the file entry;
-     * an entry with no embedded file has none.
+     * "ModDate" or "CheckSum". It sees only /Params, not the file entry's own keys such as Desc; an
+     * entry with no embedded file has no keys.
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
-     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function hasKey(string $key): bool {}
 
     /**
-     * The type of the /Params key's value: "Boolean", "Number", "String", "Name", "Array",
+     * The type of the key's value in /Params: "Boolean", "Number", "String", "Name", "Array",
      * "Dictionary", "Stream", "Null", "Reference", or "Unknown" when the key is missing.
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
-     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function valueType(string $key): string {}
 
     /**
-     * The /Params key's string or name value as UTF-8; null when the key is missing, empty or of
-     * another type, so the usual numeric "Size" is null. "CheckSum" comes in PDFium's form, upper-case
-     * hex in angle brackets; metadata() gives it as lower-case hex.
+     * The key's string or name value in /Params, as UTF-8; null when the key is missing, the value
+     * is empty, or it is of another type, such as the numeric "Size". A "CheckSum" stored as a hex
+     * string comes back as upper-case hex digits in angle brackets, or "<>" when there are no
+     * digits.
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
-     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
      * @throws MemoryException when the value would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function stringValue(string $key): ?string {}
 
     /**
-     * Sets the /Params key to a string, replacing its value; a key that held a number, such as
-     * "Size", then holds a string. For "CheckSum", PDFium reads $value as hex digits and stores the
-     * bytes they give, skipping other characters and padding an odd count with 0. Text starting with
-     * þÿ, ÿþ or ï»¿ (read as a byte order mark) or holding U+001B is stored as given but does not
-     * read back as written.
+     * Sets the key in /Params to a string, replacing its value; a key that held a number, such as
+     * "Size", then holds a string. For "CheckSum", PDFium reads $value up to the first >, keeps its
+     * hex digits, pads an odd count with 0 and stores them as a hex string. Text that holds U+001B,
+     * or starts with þÿ, ÿþ or ï»¿ and has only characters PDF stores as single bytes, is stored as
+     * given but does not read back as written.
      *
      * @throws \ValueError when $key is empty or contains a null byte, or $value is not valid UTF-8
      *         or contains a null byte
      * @throws PdfiumException when the document's attachments changed since it was fetched, or the
      *         entry has no embedded file or the file has no /Params dictionary; for an annotation's
-     *         file, also when its annotation was removed or PDFium cannot find the file
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
      * @throws MemoryException when the value would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */

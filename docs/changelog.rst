@@ -38,6 +38,14 @@ Changes:
 - ``--with-pdfium=DIR`` needs the ``VERSION`` file of the pdfium-binaries tree, with its ``BUILD=``
   line. ``php --ri pdfium`` now reports the build of the PDFium tree the extension was built with,
   not the pinned release.
+- ``Page::linkAt()`` shares its cached per-page link list with ``linkZOrderAt()`` and
+  ``linkAnnotationAt()``: whichever of the three is called first reads the page's links.
+
+Fixes:
+
+- ``Page::linkAt()`` throws ``ValueError`` for non-finite coordinates before checking whether the
+  page was deleted, matching ``Page::formFieldAt()``. It used to throw ``PdfiumException`` on a
+  deleted page.
 
 v0.4.0 (2026-11-28)
 -------------------
