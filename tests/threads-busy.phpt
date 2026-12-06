@@ -1,5 +1,5 @@
 --TEST--
-While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits and the document and page queries included; Bitmap methods, an iterator's already loaded page and releasing objects never do
+While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits, the document and page queries, the link lookups and the attachment keys and edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
 --EXTENSIONS--
 pdfium
 --SKIPIF--
@@ -63,6 +63,9 @@ foreach (['setValue', 'setChecked', 'select'] as $name) {
 }
 $formBusy = [];
 $infoPage = $doc->page(1);
+$linkPage = Pdfium\Document::fromString(annots_pdf(
+    '<< /Type /Annot /Subtype /Link /Rect [10 10 50 50] /A << /S /URI /URI (http://one) >> >>',
+))->page(0);
 $infoOps = [
     'pageLabel' => fn () => $doc->pageLabel(0),
     'pageSize' => fn () => $doc->pageSize(0),
@@ -75,8 +78,27 @@ $infoOps = [
     'findBookmark' => fn () => $doc->findBookmark('x'),
     'boundingBox' => fn () => $infoPage->boundingBox(),
     'hasTransparency' => fn () => $infoPage->hasTransparency(),
+    'linkZOrderAt' => fn () => $linkPage->linkZOrderAt(20, 20),
+    'linkAnnotationAt' => fn () => $linkPage->linkAnnotationAt(20, 20),
 ];
 $infoBusy = [];
+$fileDoc = Pdfium\Document::fromFile(__DIR__ . '/fixtures/tiny.pdf');
+$file = $fileDoc->addAttachment('f', 'held', 'held');
+$file->setStringValue('ModDate', 'held');
+$fileState = fn () => with_retry(fn () => [$file->contents(), $file->metadata()->description, $file->stringValue('ModDate')]);
+$fileOps = [
+    'hasKey' => [fn () => $file->hasKey('Size'), null],
+    'valueType' => [fn () => $file->valueType('Size'), null],
+    'stringValue' => [fn () => $file->stringValue('ModDate'), null],
+    'setContents' => [fn () => $file->setContents('changed'), function () use ($file): void {
+        with_retry(fn () => $file->setContents('held'));
+        with_retry(fn () => $file->setStringValue('ModDate', 'held'));
+    }],
+    'setDescription' => [fn () => $file->setDescription('changed'), fn () => with_retry(fn () => $file->setDescription('held'))],
+    'setStringValue' => [fn () => $file->setStringValue('ModDate', 'changed'), fn () => with_retry(fn () => $file->setStringValue('ModDate', 'held'))],
+];
+$fileBusy = [];
+$fileUnchanged = true;
 $known = $snapshot();
 $flattenBusy = false;
 $used = [];
@@ -87,7 +109,7 @@ $renderer = renderer_start();
 $busyMessage = $saveBusy = $addBusy = $addBusyChangedNothing = $sigBusy = $sigCountBusy = $langBusy = $langBusyChangedNothing = $tagBusy = $readBusy = $jsBusy = $lazyBusy = false;
 $noFileAfterSaveBusy = $bitmapNeverBusy = $releaseNeverBusy = $currentNeverBusy = $typeErrorNeverBusy = true;
 $end = microtime(true) + 10;
-while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, true) || !$sigBusy || !$sigCountBusy || !$langBusy || !$tagBusy || !$readBusy || count($formBusy) < count($formOps) || count($infoBusy) < count($infoOps) || !$flattenBusy || !$jsBusy || !$lazyBusy) && microtime(true) < $end) {
+while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, true) || !$sigBusy || !$sigCountBusy || !$langBusy || !$tagBusy || !$readBusy || count($formBusy) < count($formOps) || count($infoBusy) < count($infoOps) || count($fileBusy) < count($fileOps) || !$flattenBusy || !$jsBusy || !$lazyBusy) && microtime(true) < $end) {
     try {
         $lazy->pageCount();
     } catch (Pdfium\BusyException $e) {
@@ -225,6 +247,20 @@ while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, t
             $infoBusy[$name] = true;
         }
     }
+    foreach ($fileOps as $name => [$op, $reset]) {
+        if (isset($fileBusy[$name])) {
+            continue;
+        }
+        try {
+            $op();
+            if ($reset) {
+                $reset();
+            }
+        } catch (Pdfium\BusyException $e) {
+            $fileBusy[$name] = true;
+            $fileUnchanged = $fileUnchanged && (!$reset || $fileState() === ['held', 'held', 'held']);
+        }
+    }
     if (!$flattenBusy && $pool) {
         $flat = $used[] = array_pop($pool);
         try {
@@ -258,6 +294,7 @@ echo 'isTagged and language busy: ', $tagBusy && $readBusy ? 'yes' : 'no', "\n";
 echo 'form methods busy: ', count($formBusy) === count($formOps) ? 'yes' : 'no', "\n";
 echo 'flatten busy: ', $flattenBusy ? 'yes' : 'no', "\n";
 echo 'document and page queries busy: ', count($infoBusy) === count($infoOps) ? 'yes' : 'no', "\n";
+echo 'attachment keys and edits busy, edits changing nothing: ', count($fileBusy) === count($fileOps) && $fileUnchanged ? 'yes' : 'no', "\n";
 echo 'busy form calls changed nothing: ', $formUnchanged && $flattenUnchanged ? 'yes' : 'no', "\n";
 $after = $snapshot();
 echo 'form handles work: ', $after[0] === 'busy' && $after[1] === true && array_sum($after[2]) >= 1
@@ -283,6 +320,7 @@ isTagged and language busy: yes
 form methods busy: yes
 flatten busy: yes
 document and page queries busy: yes
+attachment keys and edits busy, edits changing nothing: yes
 busy form calls changed nothing: yes
 form handles work: yes
 bitmap never busy: yes

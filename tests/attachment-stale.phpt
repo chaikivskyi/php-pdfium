@@ -1,5 +1,5 @@
 --TEST--
-An Attachment fetched before an add or delete throws instead of reading another or a freed entry, even for an inline filespec; a failed add or another document's change leaves it usable
+An Attachment fetched before an add or delete throws from every method, the edits and key lookups included, instead of reading another or a freed entry, even for an inline filespec; a failed add or another document's change leaves it usable
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -12,8 +12,19 @@ $doc = Pdfium\Document::fromString(attach_pdf(
 $old = $doc->attachment(0);
 $keep = $doc->attachment(1);
 $doc->deleteAttachment(0);
-foreach (['name', 'contents', 'metadata'] as $m) {
-    try { $old->$m(); } catch (Pdfium\PdfiumException $e) { echo $m, ': ', $e->getMessage(), "\n"; }
+$calls = [
+    'name' => [],
+    'contents' => [],
+    'metadata' => [],
+    'setContents' => ['z'],
+    'setDescription' => ['z'],
+    'hasKey' => ['Size'],
+    'valueType' => ['Size'],
+    'stringValue' => ['Size'],
+    'setStringValue' => ['Size', 'z'],
+];
+foreach ($calls as $m => $args) {
+    try { $old->$m(...$args); } catch (Pdfium\PdfiumException $e) { echo $m, ': ', $e->getMessage(), "\n"; }
 }
 try { $old->index(); } catch (Pdfium\PdfiumException $e) { echo 'index: ', $e->getMessage(), "\n"; }
 try { $keep->name(); } catch (Pdfium\PdfiumException $e) { echo "keep: ", $e->getMessage(), "\n"; }
@@ -35,6 +46,12 @@ var_dump($fresh->name());
 name: The document's attachments changed since this Attachment was fetched; fetch it again
 contents: The document's attachments changed since this Attachment was fetched; fetch it again
 metadata: The document's attachments changed since this Attachment was fetched; fetch it again
+setContents: The document's attachments changed since this Attachment was fetched; fetch it again
+setDescription: The document's attachments changed since this Attachment was fetched; fetch it again
+hasKey: The document's attachments changed since this Attachment was fetched; fetch it again
+valueType: The document's attachments changed since this Attachment was fetched; fetch it again
+stringValue: The document's attachments changed since this Attachment was fetched; fetch it again
+setStringValue: The document's attachments changed since this Attachment was fetched; fetch it again
 index: The document's attachments changed since this Attachment was fetched; fetch it again
 keep: The document's attachments changed since this Attachment was fetched; fetch it again
 before add: stale

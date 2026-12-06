@@ -16,7 +16,7 @@ What it does
   and get every character with its position, font and colour.
 - Render pages, or part of a page, to PNG or JPEG at 1 to 2400 DPI, in colour or gray, on white or
   transparent.
-- List, extract, add and delete embedded files (attachments).
+- List, extract, add, change and delete embedded files (attachments).
 - List digital signatures and read their details.
 - Read whether a document is tagged, and read and set its language.
 - List, read, add, change and remove annotations, such as highlights, notes and links. Change and

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: f35e8e83f3f7d061a477f890f2980ec4fb7e915a */
+ * Stub hash: 692bd5696904949e533d57ca6f259fe15f2ba0e5 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -335,6 +335,16 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_linkAt, 0, 2, P
 	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_linkZOrderAt, 0, 2, IS_LONG, 1)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_linkAnnotationAt, 0, 2, Pdfium\\Annotation, 1)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Page_annotationCount arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_Page_annotations arginfo_class_Pdfium_Document_trailerEnds
@@ -489,6 +499,22 @@ ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Attachment_metadata, 0, 0, Pdfium\\AttachmentMetadata, 0)
 ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setContents, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, contents, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setDescription, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, description, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Attachment_hasKey arginfo_class_Pdfium_Annotation_hasKey
+
+#define arginfo_class_Pdfium_Attachment_valueType arginfo_class_Pdfium_Annotation_valueType
+
+#define arginfo_class_Pdfium_Attachment_stringValue arginfo_class_Pdfium_Annotation_stringValue
+
+#define arginfo_class_Pdfium_Attachment_setStringValue arginfo_class_Pdfium_Annotation_setStringValue
 
 #define arginfo_class_Pdfium_FormField___construct arginfo_class_Pdfium_Document___construct
 
@@ -696,6 +722,8 @@ ZEND_METHOD(Pdfium_Page, openAction);
 ZEND_METHOD(Pdfium_Page, closeAction);
 ZEND_METHOD(Pdfium_Page, links);
 ZEND_METHOD(Pdfium_Page, linkAt);
+ZEND_METHOD(Pdfium_Page, linkZOrderAt);
+ZEND_METHOD(Pdfium_Page, linkAnnotationAt);
 ZEND_METHOD(Pdfium_Page, annotationCount);
 ZEND_METHOD(Pdfium_Page, annotations);
 ZEND_METHOD(Pdfium_Page, annotation);
@@ -744,6 +772,12 @@ ZEND_METHOD(Pdfium_Attachment, index);
 ZEND_METHOD(Pdfium_Attachment, name);
 ZEND_METHOD(Pdfium_Attachment, contents);
 ZEND_METHOD(Pdfium_Attachment, metadata);
+ZEND_METHOD(Pdfium_Attachment, setContents);
+ZEND_METHOD(Pdfium_Attachment, setDescription);
+ZEND_METHOD(Pdfium_Attachment, hasKey);
+ZEND_METHOD(Pdfium_Attachment, valueType);
+ZEND_METHOD(Pdfium_Attachment, stringValue);
+ZEND_METHOD(Pdfium_Attachment, setStringValue);
 ZEND_METHOD(Pdfium_FormField, __construct);
 ZEND_METHOD(Pdfium_FormField, name);
 ZEND_METHOD(Pdfium_FormField, alternateName);
@@ -979,6 +1013,8 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, closeAction, arginfo_class_Pdfium_Page_closeAction, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, links, arginfo_class_Pdfium_Page_links, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, linkAt, arginfo_class_Pdfium_Page_linkAt, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, linkZOrderAt, arginfo_class_Pdfium_Page_linkZOrderAt, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, linkAnnotationAt, arginfo_class_Pdfium_Page_linkAnnotationAt, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, annotationCount, arginfo_class_Pdfium_Page_annotationCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, annotations, arginfo_class_Pdfium_Page_annotations, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, annotation, arginfo_class_Pdfium_Page_annotation, ZEND_ACC_PUBLIC)
@@ -1035,6 +1071,12 @@ static const zend_function_entry class_Pdfium_Attachment_methods[] = {
 	ZEND_ME(Pdfium_Attachment, name, arginfo_class_Pdfium_Attachment_name, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, contents, arginfo_class_Pdfium_Attachment_contents, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, metadata, arginfo_class_Pdfium_Attachment_metadata, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, setContents, arginfo_class_Pdfium_Attachment_setContents, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, setDescription, arginfo_class_Pdfium_Attachment_setDescription, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, hasKey, arginfo_class_Pdfium_Attachment_hasKey, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, valueType, arginfo_class_Pdfium_Attachment_valueType, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, stringValue, arginfo_class_Pdfium_Attachment_stringValue, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Attachment, setStringValue, arginfo_class_Pdfium_Attachment_setStringValue, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

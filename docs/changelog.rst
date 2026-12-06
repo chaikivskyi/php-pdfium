@@ -25,12 +25,27 @@ Features:
   combine transformations into a new matrix. ``apply()`` and ``applyToRect()``: transform a
   ``Point`` or ``Rect``.
 - ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
+- ``Page::linkZOrderAt()`` and ``linkAnnotationAt()``: the annotation index and the ``Annotation``
+  of the topmost link at a point.
+- ``Attachment::setContents()`` and ``setDescription()``: replace a file's bytes or description in
+  place, keeping its index and name. ``setContents()`` drops the file's MIME subtype and
+  ``ModDate``; see :ref:`attachments`.
+- ``Attachment::hasKey()``, ``valueType()``, ``stringValue()`` and ``setStringValue()``: read and
+  write the embedded file's ``/Params`` by key, such as ``ModDate``.
 
 Changes:
 
 - ``--with-pdfium=DIR`` needs the ``VERSION`` file of the pdfium-binaries tree, with its ``BUILD=``
   line. ``php --ri pdfium`` now reports the build of the PDFium tree the extension was built with,
   not the pinned release.
+- ``Page::linkAt()`` shares its cached per-page link list with ``linkZOrderAt()`` and
+  ``linkAnnotationAt()``: whichever of the three is called first reads the page's links.
+
+Fixes:
+
+- ``Page::linkAt()`` throws ``ValueError`` for non-finite coordinates before checking whether the
+  page was deleted, matching ``Page::formFieldAt()``. It used to throw ``PdfiumException`` on a
+  deleted page.
 
 v0.4.0 (2026-11-28)
 -------------------

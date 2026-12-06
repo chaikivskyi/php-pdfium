@@ -40,7 +40,8 @@ The extension follows PDFium and adds few rules of its own:
 
 - ``extractPages()``, ``insertPages()``, ``merge()`` and ``nUp()`` refuse an encrypted source
   unless you pass ``removeSecurity: true`` (below).
-- ``setLanguage()`` and ``addAttachment()`` refuse a few values PDFium would read back wrongly; see
+- ``setLanguage()``, ``addAttachment()``, ``Annotation::setAttachment()`` and
+  ``Attachment::setDescription()`` refuse a few values PDFium would read back wrongly; see
   :ref:`accessibility`.
 - For a document from ``fromFile(lazy: true)``, a save never overwrites its file in place.
 - Once such a document's file could not be read in full, it refuses to be saved, split, merged,
@@ -459,8 +460,12 @@ PDFium cannot map.
 Navigation
 ----------
 
-Link rectangles and quads, and the point you pass to ``linkAt()``, are in points, as for
-:ref:`text positions <text-positions>`, without the page's rotation.
+Link rectangles and quads, and the point you pass to ``linkAt()``, ``linkZOrderAt()`` or
+``linkAnnotationAt()``, are in points, as for :ref:`text positions <text-positions>`, without the
+page's rotation.
+
+Those three methods test the point against each link's rectangle only. They ignore its quads and its
+hidden flag, so a link that spans several lines is found anywhere in its bounding rectangle.
 
 A broken outline can loop, with an entry pointing back to an earlier one. ``bookmarks()`` lists
 each entry once: when it reaches an entry it already listed, it skips that entry and the rest of
@@ -578,6 +583,9 @@ To read a file again, call ``attachments()`` or ``attachment()`` for a new ``Att
 the one ``addAttachment()`` returned: it is not stale. To delete several files, see
 ``deleteAttachment()`` in :doc:`php_api`.
 
+``setContents()``, ``setDescription()`` and ``setStringValue()`` also change only the loaded
+document. They edit a file in place without touching the list, so no ``Attachment`` goes stale.
+
 Strictly, PDFium sorts and checks the list by a key it does not show. PDFium sets that key to the
 file name, but other tools may not.
 
@@ -597,19 +605,60 @@ PDFium decodes a file in its own memory, which ``memory_limit`` does not count, 
 A small compressed file that expands to gigabytes can exhaust the process's memory before
 ``MemoryException`` is thrown.
 
-``addAttachment()`` also gives PDFium a copy of ``$contents``, and copies of the name and
-description several times their size, outside ``memory_limit``. If PDFium cannot allocate them, it
-ends the process.
+``addAttachment()``, ``Annotation::setAttachment()`` and the ``Attachment`` setters make PDFium
+copy what they write, outside ``memory_limit``: the bytes once, and text several times its size. If
+PDFium cannot allocate a copy, it ends the process.
 
-Saving an encrypted document encrypts a file you added to it, unless you pass
-``removeSecurity: true``.
+``addAttachment()``, ``Annotation::setAttachment()`` and ``setDescription()`` throw ``ValueError``
+for a name or description that breaks the same rules as ``setLanguage()``; see
+:ref:`accessibility`.
 
-``addAttachment()`` throws ``ValueError`` for:
+For ``$contents`` of 2 GiB or more, ``addAttachment()``, ``Annotation::setAttachment()`` and
+``setContents()`` throw ``ValueError``. The limit is PDFium's: it stores a file's size as a signed
+32-bit integer and refuses anything larger, so raising ``memory_limit`` does not help.
 
-- names and descriptions that break the same rules as ``setLanguage()``; see
-  :ref:`accessibility`;
-- ``$contents`` longer than 2147483647 bytes. The limit is PDFium's: it stores a file's size as a
-  32-bit number and refuses anything longer, so raising ``memory_limit`` does not help.
+``setContents()`` gives the file a new embedded stream. The file entry, with its name, description
+and ``AFRelationship``, stays as it was. If the entry pointed to a file outside the PDF, it now
+embeds the new bytes. An entry can also be only a file name string, with no dictionary to change;
+for such an entry ``setContents()`` and ``setDescription()`` throw ``PdfiumException``.
+
+An embedded file keeps its size, dates and checksum in a ``/Params`` dictionary. The new stream's
+``/Params`` holds only ``Size``, ``CreationDate`` (the current local time, with no time zone) and
+``CheckSum``, so ``ModDate`` and any other key are gone; ``setStringValue()`` can put back those
+that hold strings, such as ``ModDate``. PDFium also drops the MIME subtype and the stream's
+``/Type /EmbeddedFile``: ``metadata()->subtype`` becomes ``null``, and PDFium has no call to set
+either back. A PDF/A-3 or Factur-X validator may then report the file's type as missing.
+
+A PDF attachment can store two names: a plain file name (``/F``) and a Unicode file name
+(``/UF``), with a separate embedded file stream for each (under ``/EF``). PDFium writes the new
+stream for the plain file name only and drops the Unicode one. If an attachment has only a Unicode
+file name (``/UF`` without ``/F``), ``setContents()`` succeeds, but the entry then reads as having
+no embedded file, even after saving: ``contents()`` returns ``null`` and ``hasKey()`` finds no key.
+
+After ``setContents()``, a saved PDF leaves out the attachment's original bytes unless something
+else in the document still uses them, such as another file entry for the same stream. When
+``setContents()`` replaces bytes that ``addAttachment()``, ``Annotation::setAttachment()`` or an
+earlier ``setContents()`` wrote since loading, those stay in the saved PDF, unused, like a file you
+added and then deleted. An incremental save (``incremental: true``) keeps the original bytes too, as
+it appends to the original PDF, so save without ``incremental`` when they must not reach the output.
+
+Saving an encrypted document encrypts any file names, bytes, descriptions and ``/Params`` values
+written since loading, unless you pass ``removeSecurity: true``.
+
+PDFium does not create ``/Params``: on a file that has none, ``setStringValue()`` throws
+``PdfiumException``. ``addAttachment()``, ``Annotation::setAttachment()`` and ``setContents()``
+write one.
+
+``setStringValue()`` writes a string, except for ``CheckSum``. For that key PDFium reads the value
+up to the first ``>``, keeps only its hex digits, pads an odd count with ``0``, and stores the
+result as a hex string. ``stringValue('CheckSum')`` returns those digits in upper case inside angle
+brackets, so ``'ab c'`` reads back as ``'<ABC0>'``, and a value with no hex digits as ``'<>'``.
+``metadata()->checksum`` gives them in lower case when there are exactly 32 digits (an MD5
+checksum), and ``null`` otherwise.
+
+When another tool stored ``CheckSum`` as a plain string or a name, rather than a hex string,
+``stringValue()`` decodes its bytes as text, so raw MD5 bytes come back garbled, and
+``metadata()->checksum`` is ``null``.
 
 PDFium reads a damaged list, one that loops or nests too deeply, as far as it can follow it. It
 does not count entries past that point, and ``addAttachment()`` throws ``PdfiumException`` on a
@@ -676,7 +725,8 @@ An empty string marks the language as unknown, and ``language()`` then returns `
 remove the entry.
 
 ``setLanguage()`` throws ``ValueError`` for a value PDFium would read back wrongly, and
-``addAttachment()`` does the same for names and descriptions. Such a value either:
+``addAttachment()``, ``Annotation::setAttachment()`` and ``Attachment::setDescription()`` do the
+same for names and descriptions. Such a value either:
 
 - contains the escape character (U+001B), or
 - starts with ``þÿ``, ``ÿþ`` or ``ï»¿`` (U+00FE U+00FF, U+00FF U+00FE, U+00EF U+00BB U+00BF) and
@@ -922,14 +972,23 @@ Annotations
    ``/Parent``, or the form field of a removed Widget.
 
 **Links.**
-   ``linkAt()`` remembers a page's links. The first call for a page, through any ``Page`` object,
-   reads the page's link annotations and keeps that list while the document is loaded.
+   ``linkAt()``, ``linkZOrderAt()`` and ``linkAnnotationAt()`` remember a page's links. The first
+   call of any of them for a page, through any ``Page`` object, reads the page's link annotations
+   and keeps that list while the document is loaded.
 
-   After ``addAnnotation()``, ``removeAnnotation()`` or ``remove()`` on that page, it still finds a
-   removed link and does not find an added one.
+   None of them finds a link added afterwards with ``addAnnotation()``. ``linkAt()`` and
+   ``linkZOrderAt()`` still find one removed with ``removeAnnotation()``, ``remove()`` or
+   ``flatten()``.
 
-   It does see a new URI or rectangle of a link it already listed. A document loaded from the saved
+   All three see a new URI or rectangle of a link already listed. A document loaded from the saved
    PDF starts with the current links.
+
+   ``linkZOrderAt()`` gives the index the link had in the page's annotation list when the links
+   were read. After a removal the index can point to another annotation, or past the end.
+
+   ``linkAnnotationAt()`` returns the annotation itself, so its ``index()`` is current. For a link
+   removed since, it returns ``null``, even if another link lies beneath the removed one at that
+   point.
 
    ``links()`` and ``Annotation::link()`` always read the page as it is, so use them after adding
    or removing annotations.
@@ -951,7 +1010,9 @@ Annotations
 
 **File attachments.**
    A FileAttachment annotation holds one file. Read it with ``attachment()`` and replace it with
-   ``setAttachment()``.
+   ``setAttachment()``. To change its bytes, description or ``/Params`` in place, keeping its name,
+   call ``setContents()``, ``setDescription()`` or ``setStringValue()`` on that ``Attachment``; see
+   :ref:`attachments`.
 
    The file need not be in the document's attachment list. The ``Attachment`` from the annotation
    throws from ``index()`` even when it is.
@@ -959,11 +1020,12 @@ Annotations
    That ``Attachment`` keeps the annotation alive and asks the annotation for its file on each call,
    so it always reads the annotation's current file.
 
-   After ``setAttachment()``, or ``setStringValue()`` with the key ``FS``, an ``Attachment`` you
-   fetched before reads the new file. Adding or deleting a document file does not affect it.
+   After ``setAttachment()``, or ``Annotation::setStringValue()`` with the key ``FS``, an
+   ``Attachment`` you fetched before reads the new file. Adding or deleting a document file does not
+   affect it.
 
-   Once you remove its annotation from the page, or the annotation has no file, the ``Attachment``
-   throws ``PdfiumException``.
+   The ``Attachment`` throws ``PdfiumException`` once its annotation is removed from the page, its
+   page is deleted, or the annotation has no file.
 
    ``setAttachment()`` replaces the file in steps. When PDFium cannot store the contents or
    description, it has already dropped the previous file and cannot undo it.
@@ -1135,6 +1197,9 @@ Forms
    ``flatten()`` turns all of the page's annotations into page content, links and form fields
    alike. ``formFields()`` and ``links()`` are empty afterwards and the saved page has no form
    fields. You cannot undo it.
+
+   ``linkAt()`` and ``linkZOrderAt()`` keep finding links they read before the flatten; see
+   :ref:`annotations`.
 
    Without ``forPrint`` it drops annotations flagged hidden or invisible. With ``forPrint`` it
    keeps only those flagged for printing and not hidden.
@@ -1386,8 +1451,10 @@ Rough memory needed:
      - About 2 KB per link, 256 bytes per quad, and the length of its URI or file path.
    * - ``attachments()``
      - About 130 bytes per attachment.
-   * - ``Attachment::name()``, ``metadata()``
+   * - ``Attachment::name()``, ``metadata()``, ``stringValue()``
      - About 5 bytes per character.
+   * - ``Attachment::setDescription()``, ``setStringValue()``
+     - 2 bytes per character.
    * - ``Attachment::contents()``
      - The size of the file. See :ref:`attachments` for PDFium's own copy.
    * - ``addAttachment()``, ``Annotation::setAttachment()``

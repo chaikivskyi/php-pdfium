@@ -445,6 +445,18 @@ void pdfium_leave_or_throw(zval *return_value, const char *oom)
 	}
 }
 
+void pdfium_utf16le_leave_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what)
+{
+	size_t used = 0;
+	bool oom = false;
+	zend_string *s = pdfium_utf16le_fetch_under_limit(get, source, &used, &oom);
+
+	if (s) {
+		RETVAL_STR(s);
+	}
+	pdfium_leave_or_throw(return_value, oom ? what : NULL);
+}
+
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none)
 {
 	if (!count) {
@@ -452,6 +464,37 @@ void pdfium_index_error(uint32_t arg, int count, const char *one, const char *no
 	} else {
 		zend_argument_value_error(arg, "must be between 0 and %d", count - 1);
 	}
+}
+
+bool pdfium_c_string_arg(const zend_string *s, uint32_t arg)
+{
+	if (!ZSTR_LEN(s)) {
+		zend_argument_value_error(arg, "must not be empty");
+		return false;
+	}
+	if (memchr(ZSTR_VAL(s), '\0', ZSTR_LEN(s))) {
+		zend_argument_value_error(arg, "must not contain a null byte");
+		return false;
+	}
+	return true;
+}
+
+bool pdfium_parse_key(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
+{
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_STR(*key)
+	ZEND_PARSE_PARAMETERS_END_EX(return false);
+
+	return pdfium_c_string_arg(*key, 1);
+}
+
+static const char *const value_type_names[] = {
+	"Unknown", "Boolean", "Number", "String", "Name", "Array", "Dictionary", "Stream", "Null", "Reference",
+};
+
+const char *pdfium_value_type_name(FPDF_OBJECT_TYPE type)
+{
+	return PDFIUM_CASE_NAME(value_type_names, type);
 }
 
 static FPDF_TEXTPAGE this_text_page(zval *self)
