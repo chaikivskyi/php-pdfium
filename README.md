@@ -83,3 +83,7 @@ $doc->save('/tmp/edited.pdf');
 
 MIT, see `LICENSE`. PDFium is BSD-3-Clause / Apache-2.0; its licence files come with the prebuilt
 binaries and must accompany any distribution that bundles them.
+
+## Development
+
+Built with Claude and Gemini.
