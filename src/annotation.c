@@ -14,10 +14,6 @@ enum { BORDER_HORIZONTAL_RADIUS, BORDER_VERTICAL_RADIUS, BORDER_WIDTH };
 typedef struct { FPDF_ANNOTATION annot; FPDF_BYTESTRING key; } value_source;
 typedef struct { FPDF_ANNOTATION annot; FPDF_ANNOT_APPEARANCEMODE mode; } appearance_source;
 
-static const char *const value_type_names[] = {
-	"Unknown", "Boolean", "Number", "String", "Name", "Array", "Dictionary", "Stream", "Null", "Reference",
-};
-
 static const char *const type_names[] = {
 	"Unknown", "Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine", "Highlight",
 	"Underline", "Squiggly", "StrikeOut", "Stamp", "Caret", "Ink", "Popup", "FileAttachment", "Sound", "Movie",
@@ -594,29 +590,9 @@ ZEND_METHOD(Pdfium_Annotation, inkStrokes)
 	pdfium_leave_or_throw(return_value, oom);
 }
 
-static bool c_string_valid(const zend_string *s)
-{
-	if (!ZSTR_LEN(s)) {
-		zend_argument_value_error(1, "must not be empty");
-		return false;
-	}
-	if (memchr(ZSTR_VAL(s), '\0', ZSTR_LEN(s))) {
-		zend_argument_value_error(1, "must not contain a null byte");
-		return false;
-	}
-	return true;
-}
-
 static pdfium_annotation *keyed_enter(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
 {
-	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(*key)
-	ZEND_PARSE_PARAMETERS_END_EX(return NULL);
-
-	if (!c_string_valid(*key)) {
-		return NULL;
-	}
-	return annotation_enter(Z_OBJ_P(ZEND_THIS));
+	return pdfium_parse_key(INTERNAL_FUNCTION_PARAM_PASSTHRU, key) ? annotation_enter(Z_OBJ_P(ZEND_THIS)) : NULL;
 }
 
 ZEND_METHOD(Pdfium_Annotation, hasKey)
@@ -644,19 +620,7 @@ ZEND_METHOD(Pdfium_Annotation, valueType)
 	FPDF_OBJECT_TYPE type = FPDFAnnot_GetValueType(a->annot, ZSTR_VAL(key));
 
 	pdfium_leave();
-	RETURN_STRING(PDFIUM_CASE_NAME(value_type_names, type));
-}
-
-static void utf16_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what)
-{
-	size_t used = 0;
-	bool oom = false;
-	zend_string *s = pdfium_utf16le_fetch_under_limit(get, source, &used, &oom);
-
-	if (s) {
-		RETVAL_STR(s);
-	}
-	pdfium_leave_or_throw(return_value, oom ? what : NULL);
+	RETURN_STRING(pdfium_value_type_name(type));
 }
 
 static unsigned long value_get(void *source, unsigned short *buf, unsigned long len)
@@ -676,7 +640,7 @@ ZEND_METHOD(Pdfium_Annotation, stringValue)
 	}
 	value_source v = {a->annot, ZSTR_VAL(key)};
 
-	utf16_return(return_value, value_get, &v, "The annotation value needs");
+	pdfium_utf16le_leave_return(return_value, value_get, &v, "The annotation value needs");
 }
 
 ZEND_METHOD(Pdfium_Annotation, numberValue)
@@ -771,7 +735,7 @@ ZEND_METHOD(Pdfium_Annotation, appearance)
 	}
 	appearance_source ap = {a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode};
 
-	utf16_return(return_value, appearance_get, &ap, "The appearance needs");
+	pdfium_utf16le_leave_return(return_value, appearance_get, &ap, "The appearance needs");
 }
 
 static pdfium_annotation *edit_enter(zval *self, FPDF_ANNOTATION_SUBTYPE *before)
@@ -1039,7 +1003,7 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue)
 		Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!c_string_valid(key)) {
+	if (!pdfium_c_string_arg(key, 1)) {
 		RETURN_THROWS();
 	}
 	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "The annotation value needs");
@@ -1120,7 +1084,7 @@ ZEND_METHOD(Pdfium_Annotation, setUri)
 		Z_PARAM_STR(uri)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!c_string_valid(uri)) {
+	if (!pdfium_c_string_arg(uri, 1)) {
 		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION_SUBTYPE before;

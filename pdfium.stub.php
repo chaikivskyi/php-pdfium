@@ -1973,9 +1973,9 @@ final class Annotation
  *
  * One from Annotation::attachment() or setAttachment() is that annotation's own file, separate from
  * the document's list; it keeps the annotation alive and its index() throws. It reads the
- * annotation's current file on every call, also after setAttachment() or setStringValue("FS", ...),
- * and throws once its annotation is removed or has no file. Adding or deleting a document file does
- * not affect it.
+ * annotation's current file on every call, also after setAttachment() or
+ * Annotation::setStringValue("FS", ...), and throws once its annotation is removed or has no file.
+ * Adding or deleting a document file does not affect it.
  *
  * @strict-properties
  * @not-serializable
@@ -2027,6 +2027,59 @@ final class Attachment
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function metadata(): AttachmentMetadata {}
+
+    /**
+     * Whether the embedded file's /Params dictionary has the key, such as "Size", "CreationDate",
+     * "ModDate" or "CheckSum". The keys are those of the file's parameters, not of the file entry;
+     * an entry with no embedded file has none.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasKey(string $key): bool {}
+
+    /**
+     * The type of the /Params key's value: "Boolean", "Number", "String", "Name", "Array",
+     * "Dictionary", "Stream", "Null", "Reference", or "Unknown" when the key is missing.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function valueType(string $key): string {}
+
+    /**
+     * The /Params key's string or name value as UTF-8; null when the key is missing, empty or of
+     * another type, so the usual numeric "Size" is null. "CheckSum" comes in PDFium's form, upper-case
+     * hex in angle brackets; metadata() gives it as lower-case hex.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or PDFium cannot find the file
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function stringValue(string $key): ?string {}
+
+    /**
+     * Sets the /Params key to a string, replacing its value; a key that held a number, such as
+     * "Size", then holds a string. For "CheckSum", PDFium reads $value as hex digits and stores the
+     * bytes they give, skipping other characters and padding an odd count with 0. Text starting with
+     * þÿ, ÿþ or ï»¿ (read as a byte order mark) or holding U+001B is stored as given but does not
+     * read back as written.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte, or $value is not valid UTF-8
+     *         or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or the
+     *         entry has no embedded file or the file has no /Params dictionary; for an annotation's
+     *         file, also when its annotation was removed or PDFium cannot find the file
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setStringValue(string $key, string $value): void {}
 }
 
 /**

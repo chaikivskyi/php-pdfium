@@ -480,6 +480,86 @@ ZEND_METHOD(Pdfium_Attachment, metadata)
 	}
 }
 
+static FPDF_ATTACHMENT keyed_enter(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
+{
+	return pdfium_parse_key(INTERNAL_FUNCTION_PARAM_PASSTHRU, key) ? attachment_enter(ZEND_THIS) : NULL;
+}
+
+ZEND_METHOD(Pdfium_Attachment, hasKey)
+{
+	zend_string *key;
+	FPDF_ATTACHMENT att = keyed_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &key);
+
+	if (!att) {
+		RETURN_THROWS();
+	}
+	bool has = FPDFAttachment_HasKey(att, ZSTR_VAL(key));
+
+	pdfium_leave();
+	RETURN_BOOL(has);
+}
+
+ZEND_METHOD(Pdfium_Attachment, valueType)
+{
+	zend_string *key;
+	FPDF_ATTACHMENT att = keyed_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &key);
+
+	if (!att) {
+		RETURN_THROWS();
+	}
+	FPDF_OBJECT_TYPE type = FPDFAttachment_GetValueType(att, ZSTR_VAL(key));
+
+	pdfium_leave();
+	RETURN_STRING(pdfium_value_type_name(type));
+}
+
+ZEND_METHOD(Pdfium_Attachment, stringValue)
+{
+	zend_string *key;
+	FPDF_ATTACHMENT att = keyed_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &key);
+
+	if (!att) {
+		RETURN_THROWS();
+	}
+	param_source p = {att, ZSTR_VAL(key)};
+
+	pdfium_utf16le_leave_return(return_value, param_get, &p, "The attachment value needs");
+}
+
+ZEND_METHOD(Pdfium_Attachment, setStringValue)
+{
+	zend_string *key, *value;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_STR(key)
+		Z_PARAM_STR(value)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_c_string_arg(key, 1)) {
+		RETURN_THROWS();
+	}
+	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "The attachment value needs");
+
+	if (!wvalue) {
+		RETURN_THROWS();
+	}
+	FPDF_ATTACHMENT att = attachment_enter(ZEND_THIS);
+	bool done = false;
+
+	if (att) {
+		done = FPDFAttachment_SetStringValue(att, ZSTR_VAL(key), wvalue);
+		pdfium_leave();
+	}
+	efree(wvalue);
+	if (!att) {
+		RETURN_THROWS();
+	}
+	if (!done) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot set the attachment's value: it has no embedded file, or the file has no /Params dictionary", 0);
+		RETURN_THROWS();
+	}
+}
+
 void pdfium_attachment_free_obj(zend_object *obj)
 {
 	pdfium_attachment *a = pdfium_attachment_from_obj(obj);

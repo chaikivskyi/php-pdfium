@@ -25,6 +25,8 @@ Features:
   combine transformations into a new matrix. ``apply()`` and ``applyToRect()``: transform a
   ``Point`` or ``Rect``.
 - ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
+- ``Attachment::hasKey()``, ``valueType()``, ``stringValue()`` and ``setStringValue()``: read and
+  write the embedded file's ``/Params`` by key, such as ``ModDate``.
 
 Changes:
 

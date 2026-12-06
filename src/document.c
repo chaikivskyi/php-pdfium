@@ -285,24 +285,11 @@ static unsigned long language_get(void *source, unsigned short *buf, unsigned lo
 
 ZEND_METHOD(Pdfium_Document, language)
 {
-	size_t used = 0;
-	bool oom = false;
-
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!pdfium_enter()) {
 		RETURN_THROWS();
 	}
-	zend_string *language = pdfium_utf16le_fetch_under_limit(language_get, pdfium_this_document(ZEND_THIS)->doc, &used, &oom);
-	pdfium_leave();
-
-	if (oom) {
-		zend_throw_exception(pdfium_ce_memory_exception, "The document language needs more memory than memory_limit leaves", 0);
-		RETURN_THROWS();
-	}
-	if (!language) {
-		RETURN_NULL();
-	}
-	RETURN_STR(language);
+	pdfium_utf16le_leave_return(return_value, language_get, pdfium_this_document(ZEND_THIS)->doc, "The document language needs");
 }
 
 ZEND_METHOD(Pdfium_Document, setLanguage)

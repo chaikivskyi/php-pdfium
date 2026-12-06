@@ -234,6 +234,9 @@ void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);
+bool pdfium_c_string_arg(const zend_string *s, uint32_t arg);
+bool pdfium_parse_key(INTERNAL_FUNCTION_PARAMETERS, zend_string **key);
+const char *pdfium_value_type_name(FPDF_OBJECT_TYPE type);
 bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count);
 
 static inline const char *pdfium_case_name(const char *const *names, size_t count, int value)
@@ -309,6 +312,7 @@ size_t pdfium_utf16le_read(pdfium_utf16le_getter get, void *source, unsigned sho
 zend_string *pdfium_utf16le_fetch(pdfium_utf16le_getter get, void *source, unsigned long bytes);
 zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *source, size_t *used, bool *oom);
 zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes, size_t *used, bool *oom);
+void pdfium_utf16le_leave_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what);
 size_t pdfium_utf8_encode(uint32_t cp, char *out);
 unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count);
 const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units);

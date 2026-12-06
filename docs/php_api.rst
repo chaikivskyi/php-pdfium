@@ -1442,6 +1442,75 @@ Attachment
       :throws MemoryException: An entry would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: hasKey(string $key) -> bool
+
+      Returns whether the embedded file's ``/Params`` dictionary has the key. This method,
+      :php:meth:`valueType`, :php:meth:`stringValue` and :php:meth:`setStringValue` work on
+      ``/Params``, not on the file entry. An entry with no embedded file has no keys. See
+      :ref:`attachments`.
+
+      .. code-block:: php
+
+         $file = $doc->attachment(0);
+         echo $file->stringValue('ModDate');            // D:20260101000000
+         $file->setStringValue('ModDate', 'D:20261124120000');
+
+      :param string $key: A PDF key without the slash, such as ``"Size"``, ``"CreationDate"``,
+         ``"ModDate"`` or ``"CheckSum"``.
+      :rtype: bool
+      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws PdfiumException: The document's attachments changed since this one was fetched.
+         For an annotation's file: its annotation was removed (see above), or PDFium cannot find
+         the file.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: valueType(string $key) -> string
+
+      Returns the type of the key's value: ``"Boolean"``, ``"Number"``, ``"String"``,
+      ``"Name"``, ``"Array"``, ``"Dictionary"``, ``"Stream"``, ``"Null"``, ``"Reference"``, or
+      ``"Unknown"`` when the key is missing.
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :rtype: string
+      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws PdfiumException: As :php:meth:`hasKey`.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: stringValue(string $key) -> ?string
+
+      Returns the key's string or name value as UTF-8. Returns ``null`` when the key is missing,
+      empty or of another type, so the usual numeric ``Size`` is ``null``.
+
+      ``CheckSum`` comes in PDFium's form, upper-case hex in angle brackets;
+      :php:meth:`metadata` gives it as lower-case hex.
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :rtype: ?string
+      :throws \\ValueError: ``$key`` is empty or contains a null byte.
+      :throws PdfiumException: As :php:meth:`hasKey`.
+      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setStringValue(string $key, string $value) -> void
+
+      Sets the key to a string, replacing its value. A key that held a number, such as ``Size``,
+      then holds a string. For ``CheckSum``, PDFium reads ``$value`` as hex digits and stores the
+      bytes they give, skipping other characters and padding an odd count with ``0``; see
+      :ref:`attachments`.
+
+      Like :php:meth:`Annotation::setStringValue`, it stores the value as given, so text starting
+      with what a PDF reader takes for a byte order mark, or holding the escape character, does not
+      read back as written.
+
+      :param string $key: A PDF key without the slash, as for :php:meth:`hasKey`.
+      :param string $value: The value, as UTF-8.
+      :throws \\ValueError: ``$key`` is empty or contains a null byte, or ``$value`` is not valid
+         UTF-8 or contains a null byte.
+      :throws PdfiumException: As :php:meth:`hasKey`, or the entry has no embedded file, or the file
+         has no ``/Params`` dictionary; see :ref:`attachments`.
+      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
 
 Annotation
 ----------

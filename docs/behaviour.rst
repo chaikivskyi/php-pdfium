@@ -597,9 +597,9 @@ PDFium decodes a file in its own memory, which ``memory_limit`` does not count, 
 A small compressed file that expands to gigabytes can exhaust the process's memory before
 ``MemoryException`` is thrown.
 
-``addAttachment()`` also gives PDFium a copy of ``$contents``, and copies of the name and
-description several times their size, outside ``memory_limit``. If PDFium cannot allocate them, it
-ends the process.
+``addAttachment()`` also gives PDFium a copy of ``$contents``, and ``addAttachment()`` and
+``setStringValue()`` give it copies of the text they write several times its size, outside
+``memory_limit``. If PDFium cannot allocate them, it ends the process.
 
 Saving an encrypted document encrypts a file you added to it, unless you pass
 ``removeSecurity: true``.
@@ -632,6 +632,21 @@ PHP-FPM's ``request_terminate_timeout``.
 
 Ordinary large lists can be slow too: ``attachments()`` takes about two seconds for 20,000 files
 stored as a tree of nested parts of 50 entries each. A flat list stays fast.
+
+``hasKey()``, ``valueType()``, ``stringValue()`` and ``setStringValue()`` work on the embedded
+file's ``/Params``. They do not reach the file entry itself, so keys such as ``Desc`` or
+``AFRelationship`` are not among them; ``metadata()`` reads those.
+
+PDFium does not create ``/Params``: on a file that has none, ``setStringValue()`` throws
+``PdfiumException``. ``addAttachment()`` and ``setAttachment()`` write one.
+
+``stringValue()`` reads only strings and names: the numeric ``Size`` that PDFium and most tools
+write is ``null``. Use ``strlen($file->contents())`` for the size.
+
+``setStringValue()`` writes a string, except for ``CheckSum``: PDFium keeps only its hex digits,
+pads an odd count with ``0`` (``'ab c'`` stores ``<ABC0>``), and stores the bytes they give.
+``stringValue('CheckSum')`` then shows ``<HEX>``, and ``metadata()->checksum`` the same digits in
+lower case, or ``null`` unless there are exactly 32.
 
 An ``Attachment`` from a FileAttachment annotation is separate from this list: ``attachments()``
 lists only the files the document's list names.
@@ -959,8 +974,9 @@ Annotations
    That ``Attachment`` keeps the annotation alive and asks the annotation for its file on each call,
    so it always reads the annotation's current file.
 
-   After ``setAttachment()``, or ``setStringValue()`` with the key ``FS``, an ``Attachment`` you
-   fetched before reads the new file. Adding or deleting a document file does not affect it.
+   After ``setAttachment()``, or ``Annotation::setStringValue()`` with the key ``FS``, an
+   ``Attachment`` you fetched before reads the new file. Adding or deleting a document file does not
+   affect it.
 
    Once you remove its annotation from the page, or the annotation has no file, the ``Attachment``
    throws ``PdfiumException``.
@@ -1386,8 +1402,10 @@ Rough memory needed:
      - About 2 KB per link, 256 bytes per quad, and the length of its URI or file path.
    * - ``attachments()``
      - About 130 bytes per attachment.
-   * - ``Attachment::name()``, ``metadata()``
+   * - ``Attachment::name()``, ``metadata()``, ``stringValue()``
      - About 5 bytes per character.
+   * - ``Attachment::setStringValue()``
+     - 2 bytes per character.
    * - ``Attachment::contents()``
      - The size of the file. See :ref:`attachments` for PDFium's own copy.
    * - ``addAttachment()``, ``Annotation::setAttachment()``
