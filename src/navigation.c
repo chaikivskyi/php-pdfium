@@ -333,33 +333,78 @@ ZEND_METHOD(Pdfium_Page, links)
 	pdfium_leave_or_throw(return_value, oom);
 }
 
-ZEND_METHOD(Pdfium_Page, linkAt)
+static pdfium_page_handle *point_enter(INTERNAL_FUNCTION_PARAMETERS, float *x, float *y)
 {
 	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
-	const char *oom = NULL;
-	double x, y;
+	double dx, dy;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(x)
-		Z_PARAM_DOUBLE(y)
-	ZEND_PARSE_PARAMETERS_END();
+		Z_PARAM_DOUBLE(dx)
+		Z_PARAM_DOUBLE(dy)
+	ZEND_PARSE_PARAMETERS_END_EX(return NULL);
 
 	if (!pdfium_page_live(ph)) {
+		return NULL;
+	}
+	if (!zend_finite(dx) || !zend_finite(dy)) {
+		zend_argument_value_error(zend_finite(dx) ? 2 : 1, "must be finite");
+		return NULL;
+	}
+	*x = pdfium_float_side(dx);
+	*y = pdfium_float_side(dy);
+	return pdfium_page_handle_enter(ph) ? ph : NULL;
+}
+
+ZEND_METHOD(Pdfium_Page, linkAt)
+{
+	const char *oom = NULL;
+	float x, y;
+	pdfium_page_handle *ph = point_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &x, &y);
+
+	if (!ph) {
 		RETURN_THROWS();
 	}
-	if (!zend_finite(x) || !zend_finite(y)) {
-		zend_argument_value_error(zend_finite(x) ? 2 : 1, "must be finite");
-		RETURN_THROWS();
-	}
-	if (!pdfium_page_enter(ZEND_THIS)) {
-		RETURN_THROWS();
-	}
-	FPDF_LINK link = FPDFLink_GetLinkAtPoint(ph->page, pdfium_float_side(x), pdfium_float_side(y));
+	FPDF_LINK link = FPDFLink_GetLinkAtPoint(ph->page, x, y);
 
 	if (link && !pdfium_link_build(return_value, ph->h->doc, link)) {
 		oom = "The link needs";
 	}
 	pdfium_leave_or_throw(return_value, oom);
+}
+
+ZEND_METHOD(Pdfium_Page, linkZOrderAt)
+{
+	float x, y;
+	pdfium_page_handle *ph = point_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &x, &y);
+
+	if (!ph) {
+		RETURN_THROWS();
+	}
+	int z = FPDFLink_GetLinkZOrderAtPoint(ph->page, x, y);
+
+	pdfium_leave();
+	if (z < 0) {
+		RETURN_NULL();
+	}
+	RETURN_LONG(z);
+}
+
+ZEND_METHOD(Pdfium_Page, linkAnnotationAt)
+{
+	float x, y;
+	pdfium_page_handle *ph = point_enter(INTERNAL_FUNCTION_PARAM_PASSTHRU, &x, &y);
+
+	if (!ph) {
+		RETURN_THROWS();
+	}
+	FPDF_LINK link = FPDFLink_GetLinkAtPoint(ph->page, x, y);
+	FPDF_ANNOTATION annot = link ? pdfium_annotation_listed(ph->page, FPDFLink_GetAnnot(ph->page, link)) : NULL;
+
+	pdfium_leave();
+	if (!annot) {
+		RETURN_NULL();
+	}
+	RETURN_OBJ(pdfium_annotation_new(ph, annot));
 }
 
 static zend_long color_channel(float value)

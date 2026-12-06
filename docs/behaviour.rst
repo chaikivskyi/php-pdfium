@@ -460,8 +460,9 @@ PDFium cannot map.
 Navigation
 ----------
 
-Link rectangles and quads, and the point you pass to ``linkAt()``, are in points, as for
-:ref:`text positions <text-positions>`, without the page's rotation.
+Link rectangles and quads, and the point you pass to ``linkAt()``, ``linkZOrderAt()`` or
+``linkAnnotationAt()``, are in points, as for :ref:`text positions <text-positions>`, without the
+page's rotation.
 
 A broken outline can loop, with an entry pointing back to an earlier one. ``bookmarks()`` lists
 each entry once: when it reaches an entry it already listed, it skips that entry and the rest of
@@ -962,17 +963,25 @@ Annotations
    ``/Parent``, or the form field of a removed Widget.
 
 **Links.**
-   ``linkAt()`` remembers a page's links. The first call for a page, through any ``Page`` object,
-   reads the page's link annotations and keeps that list while the document is loaded.
+   ``linkAt()``, ``linkZOrderAt()`` and ``linkAnnotationAt()`` remember a page's links. The first
+   call of any of them for a page, through any ``Page`` object, reads the page's link annotations
+   and keeps that list while the document is loaded.
 
-   After ``addAnnotation()``, ``removeAnnotation()`` or ``remove()`` on that page, it still finds a
-   removed link and does not find an added one.
+   After ``addAnnotation()``, ``removeAnnotation()`` or ``remove()`` on that page, ``linkAt()`` and
+   ``linkZOrderAt()`` still find a removed link, and none of them finds an added one.
 
-   It does see a new URI or rectangle of a link it already listed. A document loaded from the saved
+   They do see a new URI or rectangle of a link already listed. A document loaded from the saved
    PDF starts with the current links.
 
    ``links()`` and ``Annotation::link()`` always read the page as it is, so use them after adding
    or removing annotations.
+
+   ``linkZOrderAt()`` gives the link's index in the page's annotation list as it was when the list
+   was read. After a removal the index can point to another annotation, or past the end.
+
+   ``linkAnnotationAt()`` returns the annotation itself, so its ``index()`` is current. For a link
+   removed since, it returns ``null`` where ``linkAt()`` still returns the ``Link``, even when
+   another link lies under it at that point.
 
 **Linked annotations.**
    ``linkedAnnotation()`` returns only annotations in this page's annotation list, so ``index()``

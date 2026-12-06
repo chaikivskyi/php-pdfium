@@ -312,11 +312,7 @@ ZEND_METHOD(Pdfium_Page, formFieldAt)
 	if (form) {
 		FS_POINTF point = {pdfium_float_side(x), pdfium_float_side(y)};
 
-		a = FPDFAnnot_GetFormFieldAtPoint(form, ph->page, &point);
-		if (a && FPDFPage_GetAnnotIndex(ph->page, a) < 0) {
-			FPDFPage_CloseAnnot(a);
-			a = NULL;
-		}
+		a = pdfium_annotation_listed(ph->page, FPDFAnnot_GetFormFieldAtPoint(form, ph->page, &point));
 	}
 	pdfium_leave();
 	if (a) {

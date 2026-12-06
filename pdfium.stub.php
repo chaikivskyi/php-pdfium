@@ -1435,9 +1435,9 @@ final class Page
 
     /**
      * The topmost link annotation at this point, in points as TextPage gives them; null when there is none.
-     * Once linkAt() has looked at a page of a document, it keeps finding that page's link annotations
-     * as they were then: a link removed since is still found, and one added is not. links() and
-     * Annotation::link() see the change.
+     * Once linkAt(), linkZOrderAt() or linkAnnotationAt() has looked at a page of a document,
+     * linkAt() keeps finding that page's link annotations as they were then: a link removed since is
+     * still found, and one added is not. links() and Annotation::link() see the change.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws MemoryException when the link would not fit under memory_limit
@@ -1445,6 +1445,29 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function linkAt(float $x, float $y): ?Link {}
+
+    /**
+     * The index in the page's annotation list, as annotation() takes it, of the topmost link
+     * annotation at this point, in points as TextPage gives them; null when there is none. It uses
+     * the list linkAt() keeps: a link added since is not found, and after a removal the index can
+     * point to another annotation or past the end.
+     *
+     * @throws \ValueError when $x or $y is not finite
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function linkZOrderAt(float $x, float $y): ?int {}
+
+    /**
+     * The Annotation of the link linkAt() finds at this point; null when there is none, or its
+     * annotation was removed from the page since the page's links were read (see linkAt()). A link
+     * added since is not found.
+     *
+     * @throws \ValueError when $x or $y is not finite
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function linkAnnotationAt(float $x, float $y): ?Annotation {}
 
     /**
      * @throws BusyException on ZTS PHP when another thread is using PDFium

@@ -1210,8 +1210,9 @@ Page
 
       Returns the topmost link annotation at a point, or ``null`` if there is none.
 
-      Once ``linkAt()`` has looked at a page of a document, it keeps finding that page's link
-      annotations as they were then:
+      Once ``linkAt()``, :php:meth:`linkZOrderAt` or :php:meth:`linkAnnotationAt` has looked at a
+      page of a document, ``linkAt()`` keeps finding that page's link annotations as they were
+      then:
 
       - It still finds a link removed since with :php:meth:`removeAnnotation` or
         :php:meth:`Annotation::remove`.
@@ -1225,6 +1226,40 @@ Page
       :rtype: ?Link
       :throws \\ValueError: ``$x`` or ``$y`` is not finite.
       :throws MemoryException: The link would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: linkZOrderAt(float $x, float $y) -> ?int
+
+      Returns the index in the page's annotation list, as :php:meth:`annotation` takes it, of the
+      topmost link annotation at a point, or ``null`` if there is none.
+
+      It uses the links :php:meth:`linkAt` keeps: a link added since is not found, and after a
+      removal the index can point to another annotation or past the end. See :ref:`annotations`.
+
+      :param float $x: Horizontal position in points.
+      :param float $y: Vertical position in points, from the bottom of the page.
+      :rtype: ?int
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite.
+      :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: linkAnnotationAt(float $x, float $y) -> ?Annotation
+
+      Returns the :php:class:`Annotation` of the link :php:meth:`linkAt` finds at a point. Returns
+      ``null`` if there is none, or if its annotation was removed from the page since the page's
+      links were read (see :php:meth:`linkAt`). A link added since is not found. See
+      :ref:`annotations`.
+
+      .. code-block:: php
+
+         $link = $page->linkAnnotationAt(120, 700);
+         $link?->setUri('https://example.com/');
+
+      :param float $x: Horizontal position in points.
+      :param float $y: Vertical position in points, from the bottom of the page.
+      :rtype: ?Annotation
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite.
       :throws PdfiumException: The page was deleted from its document, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1556,8 +1591,8 @@ Annotation
 .. php:class:: Annotation
 
    An annotation on a :php:class:`Page`, from :php:meth:`Page::annotations`,
-   :php:meth:`Page::annotation`, :php:meth:`Page::addAnnotation` or :php:meth:`linkedAnnotation`. It
-   keeps its page and document alive.
+   :php:meth:`Page::annotation`, :php:meth:`Page::addAnnotation`, :php:meth:`Page::linkAnnotationAt`
+   or :php:meth:`linkedAnnotation`. It keeps its page and document alive.
 
    Two objects for the same annotation see each other's changes, but they are not ``==``; compare
    :php:meth:`index` instead.

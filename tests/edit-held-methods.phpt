@@ -33,6 +33,8 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text): array
         'Page::closeAction' => fn () => $page->closeAction(),
         'Page::links' => fn () => $page->links(),
         'Page::linkAt' => fn () => $page->linkAt(100, 100),
+        'Page::linkZOrderAt' => fn () => $page->linkZOrderAt(100, 100),
+        'Page::linkAnnotationAt' => fn () => $page->linkAnnotationAt(100, 100),
         'Page::annotationCount' => fn () => $page->annotationCount(),
         'Page::annotations' => fn () => $page->annotations(),
         'Page::annotation' => fn () => $page->annotation(0),

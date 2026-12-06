@@ -25,6 +25,8 @@ Features:
   combine transformations into a new matrix. ``apply()`` and ``applyToRect()``: transform a
   ``Point`` or ``Rect``.
 - ``Matrix::invert()``: the inverse, or ``null`` when it cannot be computed.
+- ``Page::linkZOrderAt()`` and ``linkAnnotationAt()``: the annotation index and the ``Annotation``
+  of the topmost link at a point.
 - ``Attachment::setContents()`` and ``setDescription()``: replace a file's bytes or description in
   place, keeping its index and name. ``setContents()`` drops the file's MIME subtype and
   ``ModDate``; see :ref:`attachments`.

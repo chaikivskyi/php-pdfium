@@ -102,7 +102,16 @@ static const char *quad_read(const zval *zq, FS_QUADPOINTSF *out)
 	return NULL;
 }
 
-static zend_object *annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot)
+FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot)
+{
+	if (annot && FPDFPage_GetAnnotIndex(page, annot) < 0) {
+		FPDFPage_CloseAnnot(annot);
+		return NULL;
+	}
+	return annot;
+}
+
+zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot)
 {
 	zval zv;
 
@@ -205,7 +214,7 @@ ZEND_METHOD(Pdfium_Page, annotations)
 			if (annot) {
 				zval zv;
 
-				ZVAL_OBJ(&zv, annotation_new(ph, annot));
+				ZVAL_OBJ(&zv, pdfium_annotation_new(ph, annot));
 				add_index_zval(return_value, i, &zv);
 			}
 		}
@@ -238,7 +247,7 @@ ZEND_METHOD(Pdfium_Page, annotation)
 		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read annotation %d", (int) index);
 		RETURN_THROWS();
 	}
-	RETURN_OBJ(annotation_new(ph, annot));
+	RETURN_OBJ(pdfium_annotation_new(ph, annot));
 }
 
 static FPDF_ANNOTATION_SUBTYPE type_of(const zend_string *name)
@@ -337,7 +346,7 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 		zend_throw_exception(pdfium_ce_exception, "Cannot add the annotation", 0);
 		RETURN_THROWS();
 	}
-	RETURN_OBJ(annotation_new(ph, annot));
+	RETURN_OBJ(pdfium_annotation_new(ph, annot));
 }
 
 ZEND_METHOD(Pdfium_Page, removeAnnotation)
@@ -669,17 +678,13 @@ ZEND_METHOD(Pdfium_Annotation, linkedAnnotation)
 	if (!a) {
 		RETURN_THROWS();
 	}
-	FPDF_ANNOTATION linked = FPDFAnnot_GetLinkedAnnot(a->annot, ZSTR_VAL(key));
+	FPDF_ANNOTATION linked = pdfium_annotation_listed(a->ph->page, FPDFAnnot_GetLinkedAnnot(a->annot, ZSTR_VAL(key)));
 
-	if (linked && FPDFPage_GetAnnotIndex(a->ph->page, linked) < 0) {
-		FPDFPage_CloseAnnot(linked);
-		linked = NULL;
-	}
 	pdfium_leave();
 	if (!linked) {
 		RETURN_NULL();
 	}
-	RETURN_OBJ(annotation_new(a->ph, linked));
+	RETURN_OBJ(pdfium_annotation_new(a->ph, linked));
 }
 
 ZEND_METHOD(Pdfium_Annotation, link)

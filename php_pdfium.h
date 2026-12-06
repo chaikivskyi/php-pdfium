@@ -272,6 +272,8 @@ bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string 
 bool pdfium_signature_slots_match(void);
 void pdfium_annotation_free_obj(zend_object *obj);
 FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation);
+zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot);
+FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
 
 void pdfium_form_field_free_obj(zend_object *obj);
