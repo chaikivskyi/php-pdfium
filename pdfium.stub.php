@@ -2545,6 +2545,30 @@ final class Bitmap
     public function fillRect(Color $color, int $x, int $y, int $width, int $height): void {}
 
     /**
+     * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
+     * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
+     * when Page::render() created the bitmap. Returns null on bitmaps from create() or
+     * fromPixels(), or if the page is empty or the render transform is not invertible. Does not
+     * clamp out-of-bounds coordinates.
+     *
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite
+     */
+    public function toPage(float $x, float $y): ?Point {}
+
+    /**
+     * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
+     * (top-left origin), from the transform snapshotted when Page::render() created the bitmap.
+     * Returns null on bitmaps from create() or fromPixels(), or if the page is empty or the render
+     * transform is not invertible. Does not clamp out-of-bounds coordinates.
+     *
+     * @return array{int, int}|null
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite or does not fit in an integer
+     */
+    public function toPixel(float $x, float $y): ?array {}
+
+    /**
      * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
      * @throws MemoryException when the PNG would not fit under memory_limit

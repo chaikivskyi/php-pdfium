@@ -10,6 +10,8 @@ Unreleased
 - Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::create()``,
   ``fromPixels()``, ``format()``, ``stride()``, ``pixels()`` and ``fillRect()`` for creating,
   inspecting and editing bitmaps.
+- ``Bitmap::toPage()`` and ``toPixel()``: convert between bitmap pixel coordinates and unrotated
+  PDF page points from a render-time transform snapshot.
 
 .. rubric:: Changes
 

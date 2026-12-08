@@ -121,6 +121,25 @@ static void desaturate_bgra(unsigned char *pixels, size_t count)
 	}
 }
 
+static bool capture_transform(FPDF_PAGE page, int start_x, int start_y, int size_x, int size_y, int w, int h,
+	double *to_page, double *to_pixel)
+{
+	double p0x, p0y, p1x, p1y, p2x, p2y;
+
+	if (!FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, 0, 0, 0, &p0x, &p0y)
+		|| !FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, 0, w, 0, &p1x, &p1y)
+		|| !FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, 0, 0, h, &p2x, &p2y)) {
+		return false;
+	}
+	to_page[MATRIX_A] = (p1x - p0x) / (double) w;
+	to_page[MATRIX_B] = (p1y - p0y) / (double) w;
+	to_page[MATRIX_C] = (p2x - p0x) / (double) h;
+	to_page[MATRIX_D] = (p2y - p0y) / (double) h;
+	to_page[MATRIX_E] = p0x;
+	to_page[MATRIX_F] = p0y;
+	return pdfium_doubles_finite(to_page, MATRIX_SLOTS) && pdfium_matrix_invert(to_page, to_pixel);
+}
+
 static bool region_place(FPDF_PAGE page, const double *sides, zend_long dpi, int page_w, int page_h, int *w, int *h,
 	int *x0, int *y0)
 {
@@ -183,8 +202,10 @@ ZEND_METHOD(Pdfium_Page, render)
 	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();
 	}
-	int page_w = pixels_for(FPDF_GetPageWidthF(p->page), dpi);
-	int page_h = pixels_for(FPDF_GetPageHeightF(p->page), dpi);
+	float page_wf = FPDF_GetPageWidthF(p->page);
+	float page_hf = FPDF_GetPageHeightF(p->page);
+	int page_w = pixels_for(page_wf, dpi);
+	int page_h = pixels_for(page_hf, dpi);
 	int w = page_w, h = page_h, x0 = 0, y0 = 0;
 	uint32_t size_arg = region ? 2 : 1;
 
@@ -237,6 +258,9 @@ ZEND_METHOD(Pdfium_Page, render)
 	if (form) {
 		FPDF_FFLDraw(form, bitmap, p->page, -x0, -y0, page_w, page_h, 0, flags);
 	}
+	double to_page[MATRIX_SLOTS], to_pixel[MATRIX_SLOTS];
+	bool has_transform = page_wf > 0 && page_hf > 0
+		&& capture_transform(p->page, -x0, -y0, page_w, page_h, w, h, to_page, to_pixel);
 	FPDFBitmap_Destroy(bitmap);
 	pdfium_leave();
 
@@ -245,7 +269,13 @@ ZEND_METHOD(Pdfium_Page, render)
 	} else if (grayscale) {
 		desaturate_bgra(pixels, (size_t) w * h);
 	}
-	bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(format), format);
+	pdfium_bitmap *img = bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(format), format);
+
+	if (has_transform) {
+		img->has_transform = true;
+		memcpy(img->to_page, to_page, sizeof(img->to_page));
+		memcpy(img->to_pixel, to_pixel, sizeof(img->to_pixel));
+	}
 }
 
 ZEND_METHOD(Pdfium_Bitmap, create)
@@ -416,6 +446,53 @@ ZEND_METHOD(Pdfium_Bitmap, fillRect)
 		}
 	}
 }
+
+static bool fits_long(double v)
+{
+	return v >= (double) ZEND_LONG_MIN && v < -(double) ZEND_LONG_MIN;
+}
+
+static void bitmap_map(INTERNAL_FUNCTION_PARAMETERS, bool to_pixel)
+{
+	double v[2], out[POINT_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_DOUBLE(v[0])
+		Z_PARAM_DOUBLE(v[1])
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_args_finite(v, 2)) {
+		RETURN_THROWS();
+	}
+	const pdfium_bitmap *img = this_bitmap(ZEND_THIS);
+
+	if (!img->has_transform) {
+		RETURN_NULL();
+	}
+	pdfium_matrix_map(to_pixel ? img->to_pixel : img->to_page, v[0], v[1], out);
+	if (!pdfium_result_finite(out, POINT_SLOTS)) {
+		RETURN_THROWS();
+	}
+	if (!to_pixel) {
+		object_init_ex(return_value, pdfium_ce_point);
+		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_X), out[POINT_X] + 0.0);
+		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_Y), out[POINT_Y] + 0.0);
+		return;
+	}
+	double rx = round(out[POINT_X]);
+	double ry = round(out[POINT_Y]);
+
+	if (!fits_long(rx) || !fits_long(ry)) {
+		zend_throw_error(zend_ce_arithmetic_error, "Result does not fit in an integer");
+		RETURN_THROWS();
+	}
+	array_init_size(return_value, 2);
+	add_next_index_long(return_value, (zend_long) rx);
+	add_next_index_long(return_value, (zend_long) ry);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, toPage) { bitmap_map(INTERNAL_FUNCTION_PARAM_PASSTHRU, false); }
+ZEND_METHOD(Pdfium_Bitmap, toPixel) { bitmap_map(INTERNAL_FUNCTION_PARAM_PASSTHRU, true); }
 
 static unsigned char on_white(unsigned char c, unsigned char a)
 {

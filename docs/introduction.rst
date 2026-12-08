@@ -14,8 +14,8 @@ What it does
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
   and get every character with its position, font and colour.
-- Render pages, or part of a page, to PNG or JPEG at 1 to 2400 DPI, in colour or grey, on white or
-  transparent.
+- Render pages, or part of a page, to PNG, JPEG or raw pixels at 1 to 2400 DPI, in colour or grey,
+  on white or transparent, and map between pixel and page coordinates.
 - List, extract, add, change and delete embedded files (attachments).
 - List digital signatures and read their details.
 - Check whether a document is tagged, and read or set its language.
@@ -192,7 +192,7 @@ Render pages
    $doc->page(0)->render(dpi: 300, region: $total, transparent: true, grayscale: true)
        ->savePng('/tmp/total.png');
 
-See :ref:`rendering` for the options, sizes and limits.
+See :ref:`rendering` for the options, raw pixels, coordinates and limits.
 
 Create, split, merge and save
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

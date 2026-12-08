@@ -330,6 +330,13 @@ on white.
       $gray = $page->render(dpi: 300, grayscale: true);
       // $gray->pixels() is width() * height() raw 8-bit luminance bytes (stride() === width()).
 
+**Pixel and page coordinates.**
+   :php:meth:`Page::render <Pdfium\\Page::render>` snapshots the page-to-pixel transform on the
+   returned ``Bitmap`` without keeping the ``Page`` or ``Document`` alive.
+   :php:meth:`Bitmap::toPage <Pdfium\\Bitmap::toPage>` and
+   :php:meth:`Bitmap::toPixel <Pdfium\\Bitmap::toPixel>` keep returning that render's coordinates
+   even after you rotate, crop or delete the page or unset the document.
+
 
 .. _large-files:
 
@@ -469,6 +476,10 @@ For a ``region`` image, measure from the region's top left corner instead:
 
    $across = ($char->x - $region->left) * $dpi / 72;
    $down = ($region->top - $char->y) * $dpi / 72;
+
+Or call :php:meth:`Bitmap::toPixel <Pdfium\\Bitmap::toPixel>`
+(``$bitmap->toPixel($char->x, $char->y)``), which handles rotation and ``region`` renders
+automatically.
 
 Character indexes follow PDFium's count:
 

@@ -60,12 +60,20 @@ typedef struct pdfium_page_handle {
 	struct pdfium_page_handle *prev, *next;
 } pdfium_page_handle;
 
+enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
+enum { COLOR_SLOTS = 4 };
+enum { POINT_X, POINT_Y, POINT_SLOTS };
+enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
+
 typedef struct { pdfium_doc_handle *h; zend_object std; } pdfium_document;
 typedef struct { pdfium_page_handle *ph; zend_object std; } pdfium_page;
 typedef struct { pdfium_doc_handle *h; int index; zval current; zend_object std; } pdfium_page_iterator;
 typedef struct {
 	unsigned char *pixels;
 	int width, height, stride, format;
+	bool has_transform;
+	double to_page[MATRIX_SLOTS];
+	double to_pixel[MATRIX_SLOTS];
 	zend_object std;
 } pdfium_bitmap;
 typedef struct { pdfium_page_handle *ph; FPDF_TEXTPAGE tp; zend_object std; } pdfium_text_page;
@@ -88,11 +96,6 @@ typedef struct {
 
 typedef struct { smart_str s; bool oom; } pdfium_buf;
 typedef struct { int index; int order; } pdfium_moved_page;
-
-enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
-enum { COLOR_SLOTS = 4 };
-enum { POINT_X, POINT_Y, POINT_SLOTS };
-enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
 
 extern zend_class_entry *pdfium_ce_document;
 extern zend_class_entry *pdfium_ce_page;
@@ -238,6 +241,10 @@ void pdfium_color_init(zval *zv, const zend_long *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 void pdfium_matrix_init(zval *zv, const double *m);
+bool pdfium_doubles_finite(const double *values, int count);
+bool pdfium_result_finite(const double *values, int count);
+void pdfium_matrix_map(const double *m, double x, double y, double *out);
+bool pdfium_matrix_invert(const double *m, double *out);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);

@@ -3082,8 +3082,9 @@ Rendering
 .. php:class:: Bitmap
 
    A pixel buffer, returned by :php:meth:`Page::render` or created with :php:meth:`Bitmap::create`
-   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, read its raw pixels, or
-   fill rectangles with :php:meth:`fillRect`.
+   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, read its raw pixels, fill
+   rectangles with :php:meth:`fillRect`, and convert between pixel and page coordinates with
+   :php:meth:`toPage` and :php:meth:`toPixel`.
 
    .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
 
@@ -3161,6 +3162,34 @@ Rendering
       :throws \\ValueError: A component of ``$color`` is unset or outside 0..255, as in one made
          without its constructor.
 
+   .. php:method:: toPage(float $x, float $y) -> ?Point
+
+      Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
+      :php:class:`TextPage`, :php:meth:`Page::linkAt` and :php:meth:`Page::formFieldAt` use them.
+      Uses the transform snapshotted when :php:meth:`Page::render` created the bitmap, so later
+      page edits or freeing the document do not affect it. Returns ``null`` on bitmaps from
+      :php:meth:`create` or :php:meth:`fromPixels`, or if the page is empty or the render transform
+      is not invertible. Does not clamp out-of-bounds coordinates.
+
+      :param float $x: Pixel x coordinate.
+      :param float $y: Pixel y coordinate.
+      :rtype: ?Point
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite.
+      :throws \\ArithmeticError: The result is not finite.
+
+   .. php:method:: toPixel(float $x, float $y) -> ?array
+
+      Converts an unrotated PDF page point to rounded integer pixel coordinates ``[int $x, int $y]``
+      (top-left origin), using the transform snapshotted by :php:meth:`Page::render`. Returns
+      ``null`` on bitmaps from :php:meth:`create` or :php:meth:`fromPixels`, or if the page is
+      empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+
+      :param float $x: Page x coordinate in points.
+      :param float $y: Page y coordinate in points.
+      :rtype: ?int[]
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite.
+      :throws \\ArithmeticError: The result is not finite or does not fit in an integer.
+
    .. php:method:: toPng() -> string
 
       Returns the bitmap as 8-bit PNG data: RGB for ``Bgr`` and ``Bgrx``, RGBA for ``Bgra``, grey
@@ -3226,7 +3255,8 @@ Geometry and colour
 
    A point, with ``x`` and ``y`` in points and ``y`` growing upwards: a final, read-only value.
    :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line`,
-   :php:meth:`Annotation::inkStrokes` and :php:meth:`Matrix::apply` return them.
+   :php:meth:`Annotation::inkStrokes`, :php:meth:`Matrix::apply` and :php:meth:`Bitmap::toPage`
+   return them.
 
    Create one to pass to :php:meth:`Annotation::addInkStroke` or :php:meth:`Matrix::apply`.
 
@@ -3512,8 +3542,8 @@ Exceptions
 
 Every error throws an exception. No method returns ``false`` or raises a warning.
 
-Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``. Everything else throws one of
-these:
+Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and coordinate or matrix overflow
+throws ``\ArithmeticError``. Everything else throws one of these:
 
 .. php:exception:: PdfiumException
 

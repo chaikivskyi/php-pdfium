@@ -78,7 +78,7 @@ static void product(const double *first, const double *second, double *out)
 	out[MATRIX_F] = first[MATRIX_E] * second[MATRIX_B] + first[MATRIX_F] * second[MATRIX_D] + second[MATRIX_F];
 }
 
-static bool all_finite(const double *values, int count)
+bool pdfium_doubles_finite(const double *values, int count)
 {
 	for (int i = 0; i < count; i++) {
 		if (!zend_finite(values[i])) {
@@ -88,9 +88,9 @@ static bool all_finite(const double *values, int count)
 	return true;
 }
 
-static bool result_finite(const double *values, int count)
+bool pdfium_result_finite(const double *values, int count)
 {
-	if (all_finite(values, count)) {
+	if (pdfium_doubles_finite(values, count)) {
 		return true;
 	}
 	zend_throw_error(zend_ce_arithmetic_error, "Result is not finite");
@@ -116,7 +116,7 @@ static void followed_by(zval *self, zval *return_value, const double *next)
 		return;
 	}
 	product(m, next, out);
-	if (result_finite(out, MATRIX_SLOTS)) {
+	if (pdfium_result_finite(out, MATRIX_SLOTS)) {
 		return_matrix(return_value, out);
 	}
 }
@@ -235,7 +235,7 @@ ZEND_METHOD(Pdfium_Matrix, skew)
 	followed_by(ZEND_THIS, return_value, (const double[MATRIX_SLOTS]) {1, tan(radians(v[0])), tan(radians(v[1])), 1, 0, 0});
 }
 
-static void map_point(const double *m, double x, double y, double *out)
+void pdfium_matrix_map(const double *m, double x, double y, double *out)
 {
 	out[POINT_X] = m[MATRIX_A] * x + m[MATRIX_C] * y + m[MATRIX_E];
 	out[POINT_Y] = m[MATRIX_B] * x + m[MATRIX_D] * y + m[MATRIX_F];
@@ -259,8 +259,8 @@ ZEND_METHOD(Pdfium_Matrix, apply)
 	if (!this_matrix(ZEND_THIS, m)) {
 		RETURN_THROWS();
 	}
-	map_point(m, p[POINT_X], p[POINT_Y], out);
-	if (!result_finite(out, POINT_SLOTS)) {
+	pdfium_matrix_map(m, p[POINT_X], p[POINT_Y], out);
+	if (!pdfium_result_finite(out, POINT_SLOTS)) {
 		RETURN_THROWS();
 	}
 	doubles_init(return_value, pdfium_ce_point, out, POINT_SLOTS);
@@ -284,12 +284,12 @@ ZEND_METHOD(Pdfium_Matrix, applyToRect)
 	if (!this_matrix(ZEND_THIS, m)) {
 		RETURN_THROWS();
 	}
-	map_point(m, r[RECT_LEFT], r[RECT_TOP], corners[0]);
-	map_point(m, r[RECT_LEFT], r[RECT_BOTTOM], corners[1]);
-	map_point(m, r[RECT_RIGHT], r[RECT_TOP], corners[2]);
-	map_point(m, r[RECT_RIGHT], r[RECT_BOTTOM], corners[3]);
+	pdfium_matrix_map(m, r[RECT_LEFT], r[RECT_TOP], corners[0]);
+	pdfium_matrix_map(m, r[RECT_LEFT], r[RECT_BOTTOM], corners[1]);
+	pdfium_matrix_map(m, r[RECT_RIGHT], r[RECT_TOP], corners[2]);
+	pdfium_matrix_map(m, r[RECT_RIGHT], r[RECT_BOTTOM], corners[3]);
 	for (int k = 0; k < 4; k++) {
-		if (!result_finite(corners[k], POINT_SLOTS)) {
+		if (!pdfium_result_finite(corners[k], POINT_SLOTS)) {
 			RETURN_THROWS();
 		}
 	}
@@ -304,6 +304,24 @@ ZEND_METHOD(Pdfium_Matrix, applyToRect)
 	doubles_init(return_value, pdfium_ce_rect, out, RECT_SLOTS);
 }
 
+bool pdfium_matrix_invert(const double *m, double *out)
+{
+	double bc = m[MATRIX_B] * m[MATRIX_C];
+	double err = fma(-m[MATRIX_B], m[MATRIX_C], bc);
+	double det = fma(m[MATRIX_A], m[MATRIX_D], -bc) + err;
+
+	if (!isnormal(det)) {
+		return false;
+	}
+	out[MATRIX_A] = m[MATRIX_D] / det;
+	out[MATRIX_B] = -m[MATRIX_B] / det;
+	out[MATRIX_C] = -m[MATRIX_C] / det;
+	out[MATRIX_D] = m[MATRIX_A] / det;
+	out[MATRIX_E] = -(m[MATRIX_E] * out[MATRIX_A] + m[MATRIX_F] * out[MATRIX_C]);
+	out[MATRIX_F] = -(m[MATRIX_E] * out[MATRIX_B] + m[MATRIX_F] * out[MATRIX_D]);
+	return pdfium_doubles_finite(out, MATRIX_SLOTS);
+}
+
 ZEND_METHOD(Pdfium_Matrix, invert)
 {
 	double m[MATRIX_SLOTS], out[MATRIX_SLOTS];
@@ -313,20 +331,7 @@ ZEND_METHOD(Pdfium_Matrix, invert)
 	if (!this_matrix(ZEND_THIS, m)) {
 		RETURN_THROWS();
 	}
-	double bc = m[MATRIX_B] * m[MATRIX_C];
-	double err = fma(-m[MATRIX_B], m[MATRIX_C], bc);
-	double det = fma(m[MATRIX_A], m[MATRIX_D], -bc) + err;
-
-	if (!isnormal(det)) {
-		RETURN_NULL();
-	}
-	out[MATRIX_A] = m[MATRIX_D] / det;
-	out[MATRIX_B] = -m[MATRIX_B] / det;
-	out[MATRIX_C] = -m[MATRIX_C] / det;
-	out[MATRIX_D] = m[MATRIX_A] / det;
-	out[MATRIX_E] = -(m[MATRIX_E] * out[MATRIX_A] + m[MATRIX_F] * out[MATRIX_C]);
-	out[MATRIX_F] = -(m[MATRIX_E] * out[MATRIX_B] + m[MATRIX_F] * out[MATRIX_D]);
-	if (!all_finite(out, MATRIX_SLOTS)) {
+	if (!pdfium_matrix_invert(m, out)) {
 		RETURN_NULL();
 	}
 	return_matrix(return_value, out);

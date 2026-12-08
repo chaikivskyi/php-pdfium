@@ -130,8 +130,16 @@ while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, t
     $page = with_retry(fn () => $it->current());
     try {
         $bitmap->width();
+        $bitmap->format();
+        $bitmap->stride();
+        $bitmap->pixels();
+        $bitmap->toPage(0, 0);
+        $bitmap->toPixel(0.0, 0.0);
         $bitmap->toPng();
         $bitmap->toJpeg();
+        $scratch = Pdfium\Bitmap::create(2, 2, Pdfium\BitmapFormat::Bgra);
+        $scratch->fillRect(new Pdfium\Color(1, 2, 3, 255), 0, 0, 2, 2);
+        Pdfium\Bitmap::fromPixels($scratch->pixels(), 2, 2, Pdfium\BitmapFormat::Bgra);
     } catch (Pdfium\BusyException $e) {
         $bitmapNeverBusy = false;
     }
