@@ -49,9 +49,39 @@ static int out_channels(int format, bool keep_alpha)
 
 static const char *const format_cases[] = {"Gray", "Bgr", "Bgrx", "Bgra"};
 
+static int format_from_enum(zend_object *case_obj)
+{
+	zend_string *name = Z_STR_P(zend_enum_fetch_case_name(case_obj));
+
+	for (size_t i = 0; i < sizeof(format_cases) / sizeof(format_cases[0]); i++) {
+		if (zend_string_equals_cstr(name, format_cases[i], strlen(format_cases[i]))) {
+			return FPDFBitmap_Gray + (int) i;
+		}
+	}
+	return FPDFBitmap_BGRA;
+}
+
 static zend_object *format_to_enum(int format)
 {
 	return zend_enum_get_case_cstr(pdfium_ce_bitmap_format, PDFIUM_CASE_NAME(format_cases, format - FPDFBitmap_Gray));
+}
+
+static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_arg, uint32_t h_arg)
+{
+	if (width < 1 || width > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(w_arg, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (height < 1 || height > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(h_arg, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if ((double) width * (double) height > PDFIUM_MAX_PIXELS) {
+		zend_argument_value_error(w_arg, "and height exceed the %d-pixel ceiling (%dx%d)",
+			PDFIUM_MAX_PIXELS, (int) width, (int) height);
+		return false;
+	}
+	return true;
 }
 
 static pdfium_bitmap *bitmap_init_obj(zval *return_value, unsigned char *pixels, int width, int height, int stride,
@@ -216,6 +246,83 @@ ZEND_METHOD(Pdfium_Page, render)
 		desaturate_bgra(pixels, (size_t) w * h);
 	}
 	bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(format), format);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, create)
+{
+	zend_long width, height;
+	zend_object *format_obj = NULL;
+
+	ZEND_PARSE_PARAMETERS_START(2, 3)
+		Z_PARAM_LONG(width)
+		Z_PARAM_LONG(height)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_OBJ_OF_CLASS(format_obj, pdfium_ce_bitmap_format)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!bitmap_dimensions_ok(width, height, 1, 2)) {
+		RETURN_THROWS();
+	}
+	int format = format_obj ? format_from_enum(format_obj) : FPDFBitmap_BGRA;
+	int stride = (int) width * format_bpp(format);
+	size_t bytes = (size_t) stride * (size_t) height;
+
+	if (!pdfium_fits_or_throw(bytes, "The bitmap needs")) {
+		RETURN_THROWS();
+	}
+	unsigned char *pixels = ecalloc(bytes, 1);
+
+	bitmap_init_obj(return_value, pixels, (int) width, (int) height, stride, format);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, fromPixels)
+{
+	zend_string *src;
+	zend_long width, height, stride_arg = 0;
+	zend_object *format_obj;
+	bool stride_is_null = true;
+
+	ZEND_PARSE_PARAMETERS_START(4, 5)
+		Z_PARAM_STR(src)
+		Z_PARAM_LONG(width)
+		Z_PARAM_LONG(height)
+		Z_PARAM_OBJ_OF_CLASS(format_obj, pdfium_ce_bitmap_format)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_LONG_OR_NULL(stride_arg, stride_is_null)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!bitmap_dimensions_ok(width, height, 2, 3)) {
+		RETURN_THROWS();
+	}
+	int format = format_from_enum(format_obj);
+	int min_stride = (int) width * format_bpp(format);
+	int stride = min_stride;
+
+	if (!stride_is_null) {
+		if (stride_arg < min_stride || stride_arg > INT_MAX) {
+			zend_argument_value_error(5, "must be between %d and %d", min_stride, INT_MAX);
+			RETURN_THROWS();
+		}
+		stride = (int) stride_arg;
+	}
+	if ((size_t) stride > SIZE_MAX / (size_t) height) {
+		zend_argument_value_error(1, "length does not match %d-byte rows for height %d", stride, (int) height);
+		RETURN_THROWS();
+	}
+	size_t expected = (size_t) stride * (size_t) height;
+
+	if (ZSTR_LEN(src) != expected) {
+		zend_argument_value_error(1, "must be %zu bytes (%d * %d), got %zu", expected, stride, (int) height,
+			ZSTR_LEN(src));
+		RETURN_THROWS();
+	}
+	if (!pdfium_fits_or_throw(expected, "The bitmap needs")) {
+		RETURN_THROWS();
+	}
+	unsigned char *pixels = emalloc(expected);
+
+	memcpy(pixels, ZSTR_VAL(src), expected);
+	bitmap_init_obj(return_value, pixels, (int) width, (int) height, stride, format);
 }
 
 ZEND_METHOD(Pdfium_Bitmap, width)

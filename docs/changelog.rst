@@ -7,8 +7,9 @@ Unreleased
 .. rubric:: Features
 
 - Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
-- Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::format()``,
-  ``stride()`` and ``pixels()`` for inspecting bitmaps and reading raw pixel bytes.
+- Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::create()``,
+  ``fromPixels()``, ``format()``, ``stride()`` and ``pixels()`` for creating and inspecting
+  bitmaps.
 
 .. rubric:: Changes
 

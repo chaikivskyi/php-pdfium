@@ -1360,7 +1360,7 @@ Rough memory needed:
        ``Annotation::setStringValue()``, ``setAppearance()``, ``setLanguage()``,
        ``FormField::setValue()``
      - 2 bytes per character of the text, name or description.
-   * - ``Bitmap::pixels()``
+   * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``
      - ``stride() * height()`` bytes.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.

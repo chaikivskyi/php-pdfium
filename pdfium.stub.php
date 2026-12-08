@@ -2497,6 +2497,25 @@ final class Bitmap
 {
     private function __construct() {}
 
+    /**
+     * Creates a zero-initialised, tightly packed bitmap.
+     *
+     * @throws \ValueError when $width or $height is outside 1..65500, or $width * $height exceeds 100,000,000
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     */
+    public static function create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra): Bitmap {}
+
+    /**
+     * Creates a bitmap from raw pixel bytes, keeping any custom row stride padding.
+     *
+     * @param int|null $stride bytes per row; null uses tight packing ($width * bytes per pixel)
+     * @throws \ValueError when $width or $height is outside 1..65500, $width * $height exceeds
+     *         100,000,000, $stride is below $width * bytes per pixel or is 2 GiB or more, or
+     *         strlen($pixels) is not $stride * $height
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     */
+    public static function fromPixels(string $pixels, int $width, int $height, BitmapFormat $format, ?int $stride = null): Bitmap {}
+
     public function width(): int {}
 
     public function height(): int {}

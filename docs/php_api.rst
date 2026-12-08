@@ -31,6 +31,9 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Point`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
        :php:meth:`Matrix::apply`.
+   * - :php:class:`Bitmap`
+     - Returned by :php:meth:`Page::render`, or created with :php:meth:`Bitmap::create` or
+       :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
      - Create it with ``new``, or read it from text, bookmarks and annotations.
    * - :php:class:`Matrix`
@@ -3077,8 +3080,36 @@ Rendering
 
 .. php:class:: Bitmap
 
-   The pixels of a rendered page, returned by :php:meth:`Page::render`. Save or encode it as PNG
-   or JPEG, or read its raw pixels.
+   A pixel buffer, returned by :php:meth:`Page::render` or created with :php:meth:`Bitmap::create`
+   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, or read its raw pixels.
+
+   .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
+
+      Creates a zero-initialised, tightly packed bitmap (transparent black for ``Bgra``, black for
+      opaque formats).
+
+      :param int $width: Width in pixels, from 1 to 65,500.
+      :param int $height: Height in pixels, from 1 to 65,500.
+      :param BitmapFormat $format: Pixel layout (default ``BitmapFormat::Bgra``).
+      :rtype: Bitmap
+      :throws \\ValueError: A side is outside 1..65,500 or ``$width * $height`` exceeds 100,000,000.
+      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
+
+   .. php:staticmethod:: fromPixels(string $pixels, int $width, int $height, BitmapFormat $format, ?int $stride = null) -> Bitmap
+
+      Creates a bitmap from raw pixel bytes, copying the buffer and preserving any row stride
+      padding.
+
+      :param string $pixels: Raw pixel bytes, ``$stride * $height`` bytes long.
+      :param int $width: Width in pixels, from 1 to 65,500.
+      :param int $height: Height in pixels, from 1 to 65,500.
+      :param BitmapFormat $format: Pixel layout.
+      :param ?int $stride: Bytes per row; ``null`` uses tight packing.
+      :rtype: Bitmap
+      :throws \\ValueError: A side is outside 1..65,500, ``$width * $height`` exceeds 100,000,000,
+         ``$stride`` is smaller than a row (``$width`` × bytes per pixel) or is 2 GiB or more, or
+         ``strlen($pixels)`` does not equal ``$stride * $height``.
+      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
 
    .. php:method:: width() -> int
 
