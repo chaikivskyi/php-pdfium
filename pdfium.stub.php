@@ -2535,6 +2535,16 @@ final class Bitmap
     public function pixels(): string {}
 
     /**
+     * Fills a rectangle in pixels (top-left origin), replacing pixels directly without alpha
+     * blending. Clipped to the bitmap; non-positive $width or $height does nothing. Alpha is
+     * ignored on opaque formats (Gray converts RGB to grey; Bgrx writes 255 to the unused byte).
+     *
+     * @throws \ValueError when a component of $color is unset or outside 0..255, as in one made
+     *         without its constructor
+     */
+    public function fillRect(Color $color, int $x, int $y, int $width, int $height): void {}
+
+    /**
      * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
      * @throws MemoryException when the PNG would not fit under memory_limit

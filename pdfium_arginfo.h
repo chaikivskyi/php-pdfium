@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 2f9165fc465bbd3b87aa875df7db279c6d264b7c */
+ * Stub hash: 43d8f35066abfda9d2efab2332e6de52b7b06c02 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -635,6 +635,14 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Bitmap_pixels arginfo_class_Pdfium_Page_text
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_fillRect, 0, 5, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, color, Pdfium\\Color, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, width, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, height, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Bitmap_toPng arginfo_class_Pdfium_Page_text
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_toJpeg, 0, 0, IS_STRING, 0)
@@ -842,6 +850,7 @@ ZEND_METHOD(Pdfium_Bitmap, height);
 ZEND_METHOD(Pdfium_Bitmap, format);
 ZEND_METHOD(Pdfium_Bitmap, stride);
 ZEND_METHOD(Pdfium_Bitmap, pixels);
+ZEND_METHOD(Pdfium_Bitmap, fillRect);
 ZEND_METHOD(Pdfium_Bitmap, toPng);
 ZEND_METHOD(Pdfium_Bitmap, toJpeg);
 ZEND_METHOD(Pdfium_Bitmap, savePng);
@@ -1162,6 +1171,7 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_ME(Pdfium_Bitmap, format, arginfo_class_Pdfium_Bitmap_format, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, stride, arginfo_class_Pdfium_Bitmap_stride, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, pixels, arginfo_class_Pdfium_Bitmap_pixels, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, fillRect, arginfo_class_Pdfium_Bitmap_fillRect, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, toPng, arginfo_class_Pdfium_Bitmap_toPng, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, toJpeg, arginfo_class_Pdfium_Bitmap_toJpeg, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, savePng, arginfo_class_Pdfium_Bitmap_savePng, ZEND_ACC_PUBLIC)

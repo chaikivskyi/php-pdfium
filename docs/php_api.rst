@@ -35,7 +35,8 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
      - Returned by :php:meth:`Page::render`, or created with :php:meth:`Bitmap::create` or
        :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
-     - Create it with ``new``, or read it from text, bookmarks and annotations.
+     - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, or read it from text,
+       bookmarks and annotations.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity`, or read
        :php:attr:`Char::matrix <Char::$matrix>`.
@@ -3081,7 +3082,8 @@ Rendering
 .. php:class:: Bitmap
 
    A pixel buffer, returned by :php:meth:`Page::render` or created with :php:meth:`Bitmap::create`
-   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, or read its raw pixels.
+   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, read its raw pixels, or
+   fill rectangles with :php:meth:`fillRect`.
 
    .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
 
@@ -3143,6 +3145,21 @@ Rendering
 
       :rtype: string
       :throws MemoryException: The copy would not fit under ``memory_limit``.
+
+   .. php:method:: fillRect(Color $color, int $x, int $y, int $width, int $height) -> void
+
+      Fills a rectangle in pixels (top-left origin), replacing pixels directly without alpha
+      blending. Coordinates outside the bitmap are clipped and non-positive sizes do nothing. Alpha
+      is ignored on opaque formats (``Gray`` converts RGB to grey; ``Bgrx`` writes ``255`` to the
+      unused byte). Stride padding bytes stay unchanged.
+
+      :param Color $color: Fill colour.
+      :param int $x: Left pixel coordinate.
+      :param int $y: Top pixel coordinate.
+      :param int $width: Rectangle width in pixels.
+      :param int $height: Rectangle height in pixels.
+      :throws \\ValueError: A component of ``$color`` is unset or outside 0..255, as in one made
+         without its constructor.
 
    .. php:method:: toPng() -> string
 
@@ -3442,7 +3459,8 @@ Geometry and colour
    :php:attr:`Char::fillColor <Char::$fillColor>`,
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
-   :php:meth:`Annotation::interiorColor` return it; or create one with ``new``.
+   :php:meth:`Annotation::interiorColor` return it; create one with ``new`` to pass to
+   :php:meth:`Bitmap::fillRect`.
 
    PDFium converts other colour spaces, such as CMYK, to RGB.
 

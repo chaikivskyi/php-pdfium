@@ -362,6 +362,61 @@ ZEND_METHOD(Pdfium_Bitmap, pixels)
 	RETURN_STRINGL((const char *) img->pixels, len);
 }
 
+ZEND_METHOD(Pdfium_Bitmap, fillRect)
+{
+	zval *zc;
+	zend_long x, y, w, h;
+	unsigned char rgba[COLOR_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(5, 5)
+		Z_PARAM_OBJECT_OF_CLASS(zc, pdfium_ce_color)
+		Z_PARAM_LONG(x)
+		Z_PARAM_LONG(y)
+		Z_PARAM_LONG(w)
+		Z_PARAM_LONG(h)
+	ZEND_PARSE_PARAMETERS_END();
+
+	const char *fault = pdfium_color_fault(zc, rgba);
+
+	if (fault) {
+		zend_argument_value_error(1, "must have %s", fault);
+		RETURN_THROWS();
+	}
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	pdfium_bitmap *img = this_bitmap(ZEND_THIS);
+	zend_long x0 = x < 0 ? 0 : x;
+	zend_long y0 = y < 0 ? 0 : y;
+	zend_long x_end = x > 0 && w > ZEND_LONG_MAX - x ? ZEND_LONG_MAX : x + w;
+	zend_long y_end = y > 0 && h > ZEND_LONG_MAX - y ? ZEND_LONG_MAX : y + h;
+	zend_long x1 = x_end > img->width ? img->width : x_end;
+	zend_long y1 = y_end > img->height ? img->height : y_end;
+
+	if (x0 >= x1 || y0 >= y1) {
+		return;
+	}
+	unsigned char px[4] = {rgba[2], rgba[1], rgba[0], img->format == FPDFBitmap_BGRA ? rgba[3] : 255};
+	int bpp = format_bpp(img->format);
+	size_t cols = (size_t) (x1 - x0);
+
+	if (img->format == FPDFBitmap_Gray) {
+		unsigned char g = luma(px);
+
+		for (zend_long row = y0; row < y1; row++) {
+			memset(img->pixels + (size_t) row * (size_t) img->stride + (size_t) x0, g, cols);
+		}
+		return;
+	}
+	for (zend_long row = y0; row < y1; row++) {
+		unsigned char *dst = img->pixels + (size_t) row * (size_t) img->stride + (size_t) x0 * (size_t) bpp;
+
+		for (size_t col = 0; col < cols; col++, dst += bpp) {
+			memcpy(dst, px, (size_t) bpp);
+		}
+	}
+}
+
 static unsigned char on_white(unsigned char c, unsigned char a)
 {
 	return (unsigned char) ((c * a + 255 * (255 - a) + 127) / 255);

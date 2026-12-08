@@ -8,8 +8,8 @@ Unreleased
 
 - Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
 - Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::create()``,
-  ``fromPixels()``, ``format()``, ``stride()`` and ``pixels()`` for creating and inspecting
-  bitmaps.
+  ``fromPixels()``, ``format()``, ``stride()``, ``pixels()`` and ``fillRect()`` for creating,
+  inspecting and editing bitmaps.
 
 .. rubric:: Changes
 
