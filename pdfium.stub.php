@@ -739,7 +739,10 @@ final readonly class Color
     public int $blue;
     public int $alpha;
 
-    private function __construct() {}
+    /**
+     * @throws \ValueError when a component is outside 0..255
+     */
+    public function __construct(int $red, int $green, int $blue, int $alpha = 255) {}
 }
 
 /**

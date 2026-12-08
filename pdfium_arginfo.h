@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 692bd5696904949e533d57ca6f259fe15f2ba0e5 */
+ * Stub hash: 87b30ef811ada88a3f36e337b1b93a9aee9f1e97 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -181,7 +181,12 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Rect___construct, 0, 0, 4)
 	ZEND_ARG_TYPE_INFO(0, top, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Color___construct arginfo_class_Pdfium_Document___construct
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Color___construct, 0, 0, 3)
+	ZEND_ARG_TYPE_INFO(0, red, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, green, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, blue, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, alpha, IS_LONG, 0, "255")
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Matrix___construct, 0, 0, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, a, IS_DOUBLE, 0, "1.0")
@@ -913,7 +918,7 @@ static const zend_function_entry class_Pdfium_Rect_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_Color_methods[] = {
-	ZEND_ME(Pdfium_Color, __construct, arginfo_class_Pdfium_Color___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_Color, __construct, arginfo_class_Pdfium_Color___construct, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

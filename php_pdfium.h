@@ -230,6 +230,8 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
+bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
+const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);

@@ -8,7 +8,7 @@ signatures; use the :ref:`alphabetical index <genindex>` to look up any class, m
 by name.
 
 You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad`,
-:php:class:`Point` and :php:class:`Matrix`. Get the others as follows:
+:php:class:`Point`, :php:class:`Color` and :php:class:`Matrix`. Get the others as follows:
 
 .. list-table::
    :header-rows: 1
@@ -31,6 +31,8 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Point`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
        :php:meth:`Matrix::apply`.
+   * - :php:class:`Color`
+     - Create it with ``new``, or read it from text, bookmarks and annotations.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity`, or read
        :php:attr:`Char::matrix <Char::$matrix>`.
@@ -3351,13 +3353,21 @@ Geometry and colour
 
 .. php:class:: Color
 
-   An RGB colour with values from 0 to 255: a final, read-only value.
+   An RGB colour with alpha, each component from 0 to 255: a final, read-only value.
    :php:attr:`Char::fillColor <Char::$fillColor>`,
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
-   :php:meth:`Annotation::interiorColor` return it.
+   :php:meth:`Annotation::interiorColor` return it; or create one with ``new``.
 
    PDFium converts other colour spaces, such as CMYK, to RGB.
+
+   .. php:method:: __construct(int $red, int $green, int $blue, int $alpha = 255)
+
+      :param int $red: Red component, from 0 to 255.
+      :param int $green: Green component, from 0 to 255.
+      :param int $blue: Blue component, from 0 to 255.
+      :param int $alpha: Alpha component, from 0 to 255 (255 is opaque).
+      :throws \\ValueError: A component is outside 0..255.
 
    .. php:attr:: red
 

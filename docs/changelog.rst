@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+.. rubric:: Features
+
+- Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
+
+
 v0.5.0 (2026-12-06)
 -------------------
 
