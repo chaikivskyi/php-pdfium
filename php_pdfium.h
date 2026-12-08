@@ -63,7 +63,11 @@ typedef struct pdfium_page_handle {
 typedef struct { pdfium_doc_handle *h; zend_object std; } pdfium_document;
 typedef struct { pdfium_page_handle *ph; zend_object std; } pdfium_page;
 typedef struct { pdfium_doc_handle *h; int index; zval current; zend_object std; } pdfium_page_iterator;
-typedef struct { unsigned char *pixels; int width, height; bool alpha, gray; zend_object std; } pdfium_bitmap;
+typedef struct {
+	unsigned char *pixels;
+	int width, height, stride, format;
+	zend_object std;
+} pdfium_bitmap;
 typedef struct { pdfium_page_handle *ph; FPDF_TEXTPAGE tp; zend_object std; } pdfium_text_page;
 typedef struct {
 	pdfium_doc_handle *h;
@@ -95,6 +99,7 @@ extern zend_class_entry *pdfium_ce_page;
 extern zend_class_entry *pdfium_ce_page_iterator;
 extern zend_class_entry *pdfium_ce_text_page;
 extern zend_class_entry *pdfium_ce_bitmap;
+extern zend_class_entry *pdfium_ce_bitmap_format;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;

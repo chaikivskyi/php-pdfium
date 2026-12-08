@@ -1378,16 +1378,16 @@ final class Page
      *        types, that have no appearance stream get one, and on a /NeedAppearances form the fields'
      *        streams can be replaced; save() and toString() then include them. false leaves the
      *        document unchanged
-     * @param bool $grayscale render in gray: PNG and JPEG output have one gray channel, two in a
-     *        transparent PNG
+     * @param bool $grayscale render in grey: Gray format (one channel in PNG and JPEG) when opaque,
+     *        or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white) when $transparent is true
      *
      * @throws \ValueError when $dpi is outside 1..2400, the image would exceed 65,500 pixels a side or
      *         100,000,000 pixels, the whole page would exceed 4,194,304 pixels a side with $region, or
      *         $region has no width or height, does not overlap the page, or has a side unset or one its
      *         constructor refuses
      * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
-     *         bitmap (4 bytes a pixel, 1 in grayscale, 2 in transparent grayscale) counts against
-     *         memory_limit for as long as the Bitmap lives
+     *         bitmap (4 bytes a pixel, 1 in opaque grayscale) counts against memory_limit for as long
+     *         as the Bitmap lives
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -2478,6 +2478,18 @@ final class PageIterator implements \Iterator
 }
 
 /**
+ * The pixel layout of a Bitmap, matching PDFium's FPDFBitmap_* formats (bytes per pixel, top row
+ * first, left to right).
+ */
+enum BitmapFormat
+{
+    case Gray;
+    case Bgr;
+    case Bgrx;
+    case Bgra;
+}
+
+/**
  * @strict-properties
  * @not-serializable
  */
@@ -2489,8 +2501,22 @@ final class Bitmap
 
     public function height(): int {}
 
+    public function format(): BitmapFormat {}
+
     /**
-     * 8-bit PNG: RGB, RGBA, gray, or gray and alpha, following render()'s $transparent and $grayscale.
+     * Bytes per row in pixels(), at least width() times the format's bytes per pixel.
+     */
+    public function stride(): int {}
+
+    /**
+     * A copy of the raw pixel buffer, top row first, with any row stride padding kept.
+     *
+     * @throws MemoryException when the copy would not fit under memory_limit
+     */
+    public function pixels(): string {}
+
+    /**
+     * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
      * @throws MemoryException when the PNG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
@@ -2498,7 +2524,7 @@ final class Bitmap
     public function toPng(): string {}
 
     /**
-     * 8-bit JPEG: RGB, or gray with render()'s $grayscale; a transparent render is drawn on white.
+     * 8-bit JPEG: grey for Gray, RGB otherwise; Bgra is drawn on white.
      *
      * @throws \ValueError when $quality is outside 1..100
      * @throws MemoryException when the JPEG would not fit under memory_limit

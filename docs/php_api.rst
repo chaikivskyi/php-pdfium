@@ -1074,8 +1074,9 @@ Pages
          streams stored in the document (and replace existing ones on forms with
          ``/NeedAppearances true``); pass ``false`` to leave the document unchanged. See
          :ref:`pdfium-defaults` and :ref:`annotations`.
-      :param bool $grayscale: Render in grey: PNG and JPEG output have one grey channel, two in a
-         transparent PNG.
+      :param bool $grayscale: Render in grey: ``Gray`` format (one channel in PNG and JPEG) when
+         opaque, or ``Bgra`` with equal grey channels (RGBA PNG, RGB JPEG on white) when
+         ``$transparent`` is ``true``.
       :rtype: Bitmap
       :throws \\ValueError: The DPI is out of range, a limit in :ref:`rendering` is exceeded, or the
          region has no width or height, does not overlap the page, or has a side unset or one its
@@ -3043,10 +3044,41 @@ Attachments
 Rendering
 ---------
 
+.. php:class:: BitmapFormat
+
+   An enum of pixel layouts for :php:class:`Bitmap`, matching PDFium's ``FPDFBitmap_*`` formats.
+   Rows run top to bottom and pixels left to right.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 15 18 27 40
+
+      * - Case
+        - Bytes/pixel
+        - Byte order
+        - PNG / JPEG output
+      * - ``Gray``
+        - 1
+        - grey
+        - 8-bit grey / 8-bit grey
+      * - ``Bgr``
+        - 3
+        - B, G, R
+        - 8-bit RGB / 8-bit RGB
+      * - ``Bgrx``
+        - 4
+        - B, G, R, unused
+        - 8-bit RGB / 8-bit RGB
+      * - ``Bgra``
+        - 4
+        - B, G, R, straight A
+        - 8-bit RGBA / 8-bit RGB on white
+
+
 .. php:class:: Bitmap
 
-   The pixels of a rendered page, returned by :php:meth:`Page::render`. Save it or encode it as PNG
-   or JPEG.
+   The pixels of a rendered page, returned by :php:meth:`Page::render`. Save or encode it as PNG
+   or JPEG, or read its raw pixels.
 
    .. php:method:: width() -> int
 
@@ -3060,10 +3092,31 @@ Rendering
 
       :rtype: int
 
+   .. php:method:: format() -> BitmapFormat
+
+      Returns the pixel layout. See :php:class:`BitmapFormat`.
+
+      :rtype: BitmapFormat
+
+   .. php:method:: stride() -> int
+
+      Returns the number of bytes per row in :php:meth:`pixels`, at least ``width()`` times the
+      format's bytes per pixel.
+
+      :rtype: int
+
+   .. php:method:: pixels() -> string
+
+      Returns a copy of the raw pixel buffer (``stride() * height()`` bytes), top row first, with
+      any row padding kept.
+
+      :rtype: string
+      :throws MemoryException: The copy would not fit under ``memory_limit``.
+
    .. php:method:: toPng() -> string
 
-      Returns the bitmap as PNG data: RGB, RGBA, grey, or grey and alpha, following the render's
-      options (see :ref:`rendering`).
+      Returns the bitmap as 8-bit PNG data: RGB for ``Bgr`` and ``Bgrx``, RGBA for ``Bgra``, grey
+      for ``Gray`` (see :ref:`rendering`).
 
       :rtype: string
       :throws MemoryException: The PNG would not fit under ``memory_limit``.
@@ -3071,7 +3124,8 @@ Rendering
 
    .. php:method:: toJpeg(int $quality = 85) -> string
 
-      Returns the bitmap as JPEG data, RGB or grey. It draws a transparent render on white.
+      Returns the bitmap as 8-bit JPEG data: grey for ``Gray``, RGB otherwise. Draws ``Bgra``
+      bitmaps on white.
 
       :param int $quality: Quality, from 1 to 100.
       :rtype: string

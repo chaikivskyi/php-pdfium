@@ -7,6 +7,14 @@ Unreleased
 .. rubric:: Features
 
 - Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
+- Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::format()``,
+  ``stride()`` and ``pixels()`` for inspecting bitmaps and reading raw pixel bytes.
+
+.. rubric:: Changes
+
+- ``Page::render(transparent: true, grayscale: true)`` now returns a ``BitmapFormat::Bgra`` bitmap
+  (grey RGB channels with straight alpha, 4 bytes per pixel) instead of a 2-channel grey-and-alpha
+  buffer, so ``toPng()`` writes RGBA and ``toJpeg()`` writes RGB on white.
 
 
 v0.5.0 (2026-12-06)

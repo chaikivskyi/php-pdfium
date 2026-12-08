@@ -271,30 +271,64 @@ Going over a limit throws ``\ValueError``. You cannot change the limits. With ``
 size limits apply to the region's image, so you can render a small area at a DPI the whole page
 would not allow.
 
-Output channels:
+Output formats and channels:
 
 .. list-table::
    :header-rows: 1
-   :widths: 45 30 25
+   :widths: 35 20 22 23
 
    * - Options
+     - ``BitmapFormat``
      - PNG
      - JPEG
    * - none
+     - ``Bgrx``
      - RGB
      - RGB
    * - ``transparent``
+     - ``Bgra``
      - RGBA
      - RGB
    * - ``grayscale``
+     - ``Gray``
      - grey
      - grey
    * - ``transparent`` and ``grayscale``
-     - grey and alpha
-     - grey
+     - ``Bgra`` (grey channels)
+     - RGBA
+     - RGB
 
-Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws a transparent render
+Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws ``Bgra`` bitmaps
 on white.
+
+**Raw pixels.**
+   Passing :php:meth:`Bitmap::pixels <Pdfium\\Bitmap::pixels>` directly to Imagick, GD or an OCR
+   tool avoids a PNG round trip:
+
+   .. code-block:: php
+
+      $bm = $page->render(dpi: 150, transparent: true);
+
+      // Imagick (tightly packed Bgra):
+      $im = new Imagick();
+      $im->newImage($bm->width(), $bm->height(), 'none');
+      $im->importImagePixels(0, 0, $bm->width(), $bm->height(), 'BGRA', Imagick::PIXEL_CHAR, array_values(unpack('C*', $bm->pixels())));
+
+      // GD (reading each opaque Bgrx pixel by stride):
+      $opaque = $page->render(dpi: 150);
+      $gd = imagecreatetruecolor($opaque->width(), $opaque->height());
+      $raw = $opaque->pixels();
+      $stride = $opaque->stride();
+      for ($y = 0; $y < $opaque->height(); $y++) {
+          for ($x = 0; $x < $opaque->width(); $x++) {
+              $off = $y * $stride + $x * 4;
+              imagesetpixel($gd, $x, $y, (ord($raw[$off + 2]) << 16) | (ord($raw[$off + 1]) << 8) | ord($raw[$off]));
+          }
+      }
+
+      // OCR (1-byte grey pixels with grayscale: true):
+      $gray = $page->render(dpi: 300, grayscale: true);
+      // $gray->pixels() is width() * height() raw 8-bit luminance bytes (stride() === width()).
 
 
 .. _large-files:
@@ -1264,7 +1298,8 @@ Rough memory needed:
    * - ``fromFile()``
      - The size of the file; nothing with ``lazy: true``.
    * - ``render()``
-     - About 7 bytes per pixel; 8 with ``transparent``, 5 with ``grayscale`` and 6 with both.
+     - About 7 bytes per pixel; 8 with ``transparent`` (with or without ``grayscale``) and 5 with
+       opaque ``grayscale``.
    * - ``text()``
      - About 8 bytes per character.
    * - ``textIn()``, ``textInEach()``
@@ -1325,6 +1360,8 @@ Rough memory needed:
        ``Annotation::setStringValue()``, ``setAppearance()``, ``setLanguage()``,
        ``FormField::setValue()``
      - 2 bytes per character of the text, name or description.
+   * - ``Bitmap::pixels()``
+     - ``stride() * height()`` bytes.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
 
@@ -1337,10 +1374,10 @@ and ``select()``, PDFium also loads every page holding a widget of that field.
 .. note::
 
    A :php:class:`Bitmap <Pdfium\\Bitmap>` holds its pixels in PHP memory for as long as it lives:
-   4 bytes each, 1 in ``grayscale``, 2 in transparent ``grayscale``. They count towards
-   ``memory_limit`` and show in ``memory_get_usage()``, so keeping many large bitmaps can make the
-   next ``render()`` throw ``MemoryException``. Save or encode a bitmap and ``unset()`` it when you
-   are done.
+   ``stride() * height()`` bytes (4 bytes per pixel for ``Bgrx`` and ``Bgra``, 3 for ``Bgr``, 1 for
+   ``Gray``). They count towards ``memory_limit`` and show in ``memory_get_usage()``, so keeping
+   many large bitmaps can make the next ``render()`` throw ``MemoryException``. Save or encode a
+   bitmap and ``unset()`` it when you are done.
 
 
 .. _timeouts:
