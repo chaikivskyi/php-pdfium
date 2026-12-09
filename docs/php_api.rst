@@ -1070,7 +1070,7 @@ Pages
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null) -> Bitmap
+   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, ?ColorScheme $colorScheme = null, bool $fillToStroke = false) -> Bitmap
 
       Renders the page to a bitmap. See :ref:`rendering`.
 
@@ -1091,14 +1091,20 @@ Pages
          ``270``), added to the page's own rotation.
       :param ?Color $background: Background colour; alpha below ``255`` gives a ``Bgra`` bitmap
          with straight alpha.
+      :param ?ColorScheme $colorScheme: Replace path and text colours via PDFium's progressive
+         renderer.
+      :param bool $fillToStroke: Stroke filled paths instead of filling them. Applies only when
+         ``$colorScheme`` is given.
       :rtype: Bitmap
       :throws \\ValueError: The DPI is not finite or outside ``> 0..2400``, ``$rotation`` is not
          ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component unset or outside
+         ``0..255``, ``$colorScheme`` has an unset colour or a component unset or outside
          ``0..255``, a limit in :ref:`rendering` is exceeded, or ``$region`` has no width or
          height, does not overlap the page, or has a side unset or one its constructor refuses,
          as in one made without its constructor.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         or progressive rendering fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textPage() -> TextPage

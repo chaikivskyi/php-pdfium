@@ -3,11 +3,40 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_progressive.h>
 #include "zend_exceptions.h"
 
 bool pdfium_color_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_color, "red green blue alpha");
+}
+
+const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out)
+{
+	FPDF_DWORD *dst[COLOR_SCHEME_SLOTS] = {
+		&out->path_fill_color,
+		&out->path_stroke_color,
+		&out->text_fill_color,
+		&out->text_stroke_color,
+	};
+	unsigned char rgba[COLOR_SLOTS];
+
+	for (int i = 0; i < COLOR_SCHEME_SLOTS; i++) {
+		zval *slot = OBJ_PROP_NUM(Z_OBJ_P(zv), i);
+
+		ZVAL_DEREF(slot);
+		if (Z_TYPE_P(slot) != IS_OBJECT || Z_OBJCE_P(slot) != pdfium_ce_color) {
+			return "every colour set";
+		}
+		const char *fault = pdfium_color_fault(slot, rgba);
+
+		if (fault) {
+			return fault;
+		}
+		*dst[i] = ((uint32_t) rgba[3] << 24) | ((uint32_t) rgba[0] << 16) | ((uint32_t) rgba[1] << 8)
+			| (uint32_t) rgba[2];
+	}
+	return NULL;
 }
 
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba)

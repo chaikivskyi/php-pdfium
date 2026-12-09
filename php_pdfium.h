@@ -6,6 +6,7 @@
 
 #include <fpdfview.h>
 #include <fpdf_formfill.h>
+#include <fpdf_progressive.h>
 
 #define PHP_PDFIUM_VERSION "0.5.0"
 #define PDFIUM_QUAD_BYTES 256
@@ -243,6 +244,7 @@ void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
+const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
 bool pdfium_color_slots_match(void);
 const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);

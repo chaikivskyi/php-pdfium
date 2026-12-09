@@ -235,6 +235,12 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
    * - ``background``
      - ``null`` (white, or transparent with ``transparent: true``)
      - Custom background :php:class:`Color <Pdfium\\Color>`, overriding ``transparent``
+   * - ``colorScheme``
+     - ``null`` (original colours)
+     - Recolours paths and text using a :php:class:`ColorScheme <Pdfium\\ColorScheme>`
+   * - ``fillToStroke: true``
+     - Filled paths filled normally
+     - Strokes filled paths instead of filling them (ignored when ``colorScheme`` is ``null``)
 
 The image size is ``points × dpi / 72``, rounded, and at least 1 pixel; width and height swap
 when ``rotation`` is ``90`` or ``270``. An A4 page (595.28 × 841.89 points) at 150 DPI gives

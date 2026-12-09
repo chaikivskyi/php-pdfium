@@ -1411,16 +1411,21 @@ final class Page
      *        page's own rotation
      * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
      *        straight alpha
+     * @param ColorScheme|null $colorScheme replace path and text colours using progressive rendering
+     * @param bool $fillToStroke stroke filled paths instead of filling them; applies only when
+     *        $colorScheme is given
      *
      * @throws \ValueError when $dpi is not finite or outside > 0..2400, $rotation is not 0, 90, 180
-     *         or 270, $background has a component unset or outside 0..255, the image would exceed
-     *         65,500 pixels a side or 100,000,000 pixels, the whole page would exceed 4,194,304
-     *         pixels a side with $region, or $region has no width or height, does not overlap the
-     *         page, or has a side unset or one its constructor refuses
+     *         or 270, $background has a component unset or outside 0..255, $colorScheme has an unset
+     *         colour or a component unset or outside 0..255, the image would exceed 65,500 pixels a
+     *         side or 100,000,000 pixels, the whole page would exceed 4,194,304 pixels a side with
+     *         $region, or $region has no width or height, does not overlap the page, or has a side
+     *         unset or one its constructor refuses
      * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
      *         bitmap (4 bytes a pixel, 1 in opaque grayscale) counts against memory_limit for as long
      *         as the Bitmap lives
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, or progressive rendering fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function render(
@@ -1431,6 +1436,8 @@ final class Page
         bool $grayscale = false,
         int $rotation = 0,
         ?Color $background = null,
+        ?ColorScheme $colorScheme = null,
+        bool $fillToStroke = false,
     ): Bitmap {}
 
     /**

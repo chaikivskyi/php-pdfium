@@ -15,8 +15,9 @@ Unreleased
 - Enum ``RenderTarget`` (``Screen``, ``Print``) and ``ColorScheme`` value class for path and text
   recolouring.
 - ``Page::render()`` now accepts fractional ``float $dpi`` (``> 0`` to ``2400``), extra clockwise
-  ``int $rotation`` (``0``, ``90``, ``180`` or ``270``), and custom ``?Color $background`` (alpha
-  below ``255`` returns ``BitmapFormat::Bgra``).
+  ``int $rotation`` (``0``, ``90``, ``180`` or ``270``), custom ``?Color $background`` (alpha
+  below ``255`` returns ``BitmapFormat::Bgra``), ``?ColorScheme $colorScheme``, and
+  ``bool $fillToStroke`` for recolouring paths and text via progressive rendering.
 
 .. rubric:: Changes
 

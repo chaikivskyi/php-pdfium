@@ -4,6 +4,7 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
+#include <fpdf_progressive.h>
 #include "zend_enum.h"
 #include "zend_exceptions.h"
 #include <math.h>
@@ -237,6 +238,12 @@ static bool render_resolve_bg(const render_opts *o, uint32_t bg_arg, unsigned ch
 	return true;
 }
 
+static FPDF_BOOL never_pause(IFSDK_PAUSE *p)
+{
+	(void) p;
+	return 0;
+}
+
 static int render_out_format(const render_opts *o, const unsigned char *bg)
 {
 	if (o->format_obj) {
@@ -349,6 +356,9 @@ ZEND_METHOD(Pdfium_Page, render)
 	double sides[RECT_SLOTS];
 	zend_long rotation = 0;
 	unsigned char bg[COLOR_SLOTS];
+	zval *color_scheme = NULL;
+	bool fill_to_stroke = false;
+	FPDF_COLORSCHEME scheme;
 	render_opts opts = {
 		.annotations = true,
 		.smooth_text = true,
@@ -356,7 +366,7 @@ ZEND_METHOD(Pdfium_Page, render)
 		.smooth_paths = true,
 	};
 
-	ZEND_PARSE_PARAMETERS_START(0, 7)
+	ZEND_PARSE_PARAMETERS_START(0, 9)
 		Z_PARAM_OPTIONAL
 		Z_PARAM_DOUBLE(dpi)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(region, pdfium_ce_rect)
@@ -365,6 +375,8 @@ ZEND_METHOD(Pdfium_Page, render)
 		Z_PARAM_BOOL(opts.grayscale)
 		Z_PARAM_LONG(rotation)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(opts.background, pdfium_ce_color)
+		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(color_scheme, pdfium_ce_color_scheme)
+		Z_PARAM_BOOL(fill_to_stroke)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_live(p)) {
@@ -389,6 +401,14 @@ ZEND_METHOD(Pdfium_Page, render)
 	}
 	if (!render_resolve_bg(&opts, 7, bg)) {
 		RETURN_THROWS();
+	}
+	if (color_scheme) {
+		const char *scheme_fault = pdfium_color_scheme_fault(color_scheme, &scheme);
+
+		if (scheme_fault) {
+			zend_argument_value_error(8, "must have %s", scheme_fault);
+			RETURN_THROWS();
+		}
 	}
 	int rot = (int) (rotation / 90);
 	int out_format = render_out_format(&opts, bg);
@@ -434,9 +454,27 @@ ZEND_METHOD(Pdfium_Page, render)
 		RETURN_THROWS();
 	}
 	FPDF_FORMHANDLE form = opts.annotations ? pdfium_page_form(p) : NULL;
-	int flags = render_flags(&opts, false);
+	int flags = render_flags(&opts, fill_to_stroke && color_scheme != NULL);
 
-	FPDF_RenderPageBitmap(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
+	if (color_scheme) {
+		IFSDK_PAUSE pause = {.version = 1, .NeedToPauseNow = never_pause};
+		int status = FPDF_RenderPageBitmapWithColorScheme_Start(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot,
+			flags, &scheme, &pause);
+
+		while (status == FPDF_RENDER_TOBECONTINUED) {
+			status = FPDF_RenderPage_Continue(p->page, &pause);
+		}
+		FPDF_RenderPage_Close(p->page);
+		if (status == FPDF_RENDER_FAILED) {
+			FPDFBitmap_Destroy(s.bitmap);
+			pdfium_leave();
+			efree(s.pixels);
+			zend_throw_exception(pdfium_ce_exception, "Cannot render the page with color scheme", 0);
+			RETURN_THROWS();
+		}
+	} else {
+		FPDF_RenderPageBitmap(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
+	}
 	if (form) {
 		FPDF_FFLDraw(form, s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
 	}
