@@ -62,6 +62,7 @@ typedef struct pdfium_page_handle {
 
 enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
 enum { COLOR_SLOTS = 4 };
+enum { COLOR_SCHEME_PATH_FILL, COLOR_SCHEME_PATH_STROKE, COLOR_SCHEME_TEXT_FILL, COLOR_SCHEME_TEXT_STROKE, COLOR_SCHEME_SLOTS };
 enum { POINT_X, POINT_Y, POINT_SLOTS };
 enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
 
@@ -103,6 +104,7 @@ extern zend_class_entry *pdfium_ce_page_iterator;
 extern zend_class_entry *pdfium_ce_text_page;
 extern zend_class_entry *pdfium_ce_bitmap;
 extern zend_class_entry *pdfium_ce_bitmap_format;
+extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;
@@ -119,6 +121,7 @@ extern zend_class_entry *pdfium_ce_size;
 extern zend_class_entry *pdfium_ce_page_mode;
 extern zend_class_entry *pdfium_ce_rect;
 extern zend_class_entry *pdfium_ce_color;
+extern zend_class_entry *pdfium_ce_color_scheme;
 extern zend_class_entry *pdfium_ce_matrix;
 extern zend_class_entry *pdfium_ce_char;
 extern zend_class_entry *pdfium_ce_text_match;
@@ -240,9 +243,12 @@ void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
+bool pdfium_color_slots_match(void);
+const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_doubles_finite(const double *values, int count);
 bool pdfium_result_finite(const double *values, int count);
+void pdfium_matrix_product(const double *first, const double *second, double *out);
 void pdfium_matrix_map(const double *m, double x, double y, double *out);
 bool pdfium_matrix_invert(const double *m, double *out);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
@@ -274,6 +280,7 @@ void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
+bool pdfium_bitmap_slots_match(void);
 
 void pdfium_attachment_free_obj(zend_object *obj);
 bool pdfium_attachment_slots_match(void);

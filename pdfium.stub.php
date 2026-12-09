@@ -746,6 +746,31 @@ final readonly class Color
 }
 
 /**
+ * Whether a page is rendered for on-screen display or for printing.
+ */
+enum RenderTarget
+{
+    case Screen;
+    case Print;
+}
+
+/**
+ * Four colours used to recolour paths and text when rendering a page.
+ */
+final readonly class ColorScheme
+{
+    public Color $pathFill;
+    public Color $pathStroke;
+    public Color $textFill;
+    public Color $textStroke;
+
+    /**
+     * @throws \ValueError when a colour has unset or out-of-range components
+     */
+    public function __construct(Color $pathFill, Color $pathStroke, Color $textFill, Color $textStroke) {}
+}
+
+/**
  * A PDF transformation matrix [a b c d e f]: x' = a*x + c*y + e, y' = b*x + d*y + f. The matrices
  * its methods return have no negative zeros.
  */

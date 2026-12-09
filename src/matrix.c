@@ -26,7 +26,7 @@ void pdfium_matrix_init(zval *zv, const double *m)
 	doubles_init(zv, pdfium_ce_matrix, m, MATRIX_SLOTS);
 }
 
-static const char *matrix_fault(const zval *zv, double *m)
+const char *pdfium_matrix_fault(const zval *zv, double *m)
 {
 	return pdfium_coords_read(zv, m, MATRIX_SLOTS, "every value set", "finite values");
 }
@@ -68,7 +68,7 @@ static void return_matrix(zval *return_value, double *m)
 	pdfium_matrix_init(return_value, m);
 }
 
-static void product(const double *first, const double *second, double *out)
+void pdfium_matrix_product(const double *first, const double *second, double *out)
 {
 	out[MATRIX_A] = first[MATRIX_A] * second[MATRIX_A] + first[MATRIX_B] * second[MATRIX_C];
 	out[MATRIX_B] = first[MATRIX_A] * second[MATRIX_B] + first[MATRIX_B] * second[MATRIX_D];
@@ -99,7 +99,7 @@ bool pdfium_result_finite(const double *values, int count)
 
 static bool this_matrix(zval *self, double *m)
 {
-	const char *fault = matrix_fault(self, m);
+	const char *fault = pdfium_matrix_fault(self, m);
 
 	if (fault) {
 		zend_throw_error(NULL, "%s must have %s", ZSTR_VAL(pdfium_ce_matrix->name), fault);
@@ -115,7 +115,7 @@ static void followed_by(zval *self, zval *return_value, const double *next)
 	if (!this_matrix(self, m)) {
 		return;
 	}
-	product(m, next, out);
+	pdfium_matrix_product(m, next, out);
 	if (pdfium_result_finite(out, MATRIX_SLOTS)) {
 		return_matrix(return_value, out);
 	}
@@ -135,7 +135,7 @@ ZEND_METHOD(Pdfium_Matrix, multiply)
 		Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
-	const char *fault = matrix_fault(zo, next);
+	const char *fault = pdfium_matrix_fault(zo, next);
 
 	if (fault) {
 		zend_argument_value_error(1, "must have %s", fault);

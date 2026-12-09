@@ -69,70 +69,10 @@ bool pdfium_slots_named(zend_class_entry *ce, const char *names)
 bool pdfium_text_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_rect, "left bottom right top")
-		&& pdfium_slots_named(pdfium_ce_color, "red green blue alpha")
 		&& pdfium_slots_named(pdfium_ce_char, "text box looseBox x y fontSize fontName fontWeight fontFlags fillColor strokeColor"
 			" angle matrix generated hyphen unicodeMapError")
 		&& pdfium_slots_named(pdfium_ce_text_match, "index length text rects")
 		&& pdfium_slots_named(pdfium_ce_web_link, "url index length rects");
-}
-
-bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba)
-{
-	rgba[3] = 255;
-
-	ZEND_PARSE_PARAMETERS_START(3, 4)
-		Z_PARAM_LONG(rgba[0])
-		Z_PARAM_LONG(rgba[1])
-		Z_PARAM_LONG(rgba[2])
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(rgba[3])
-	ZEND_PARSE_PARAMETERS_END_EX(return false);
-
-	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {
-		if (rgba[i] < 0 || rgba[i] > 255) {
-			zend_argument_value_error(i + 1, "must be between 0 and 255");
-			return false;
-		}
-	}
-	return true;
-}
-
-ZEND_METHOD(Pdfium_Color, __construct)
-{
-	static const char *const names[] = {"red", "green", "blue", "alpha"};
-	zend_long c[COLOR_SLOTS];
-
-	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, c)) {
-		RETURN_THROWS();
-	}
-	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {
-		zend_update_property_long(pdfium_ce_color, Z_OBJ_P(ZEND_THIS), names[i], strlen(names[i]), c[i]);
-		if (EG(exception)) {
-			RETURN_THROWS();
-		}
-	}
-}
-
-const char *pdfium_color_fault(const zval *zv, unsigned char *rgba)
-{
-	bool in_range = true;
-
-	for (int i = 0; i < COLOR_SLOTS; i++) {
-		zval *slot = OBJ_PROP_NUM(Z_OBJ_P(zv), i);
-
-		ZVAL_DEREF(slot);
-		if (Z_TYPE_P(slot) != IS_LONG) {
-			return "every component set";
-		}
-		zend_long v = Z_LVAL_P(slot);
-
-		if (v < 0 || v > 255) {
-			in_range = false;
-		} else {
-			rgba[i] = (unsigned char) v;
-		}
-	}
-	return in_range ? NULL : "components between 0 and 255";
 }
 
 ZEND_METHOD(Pdfium_Char, __construct)
@@ -328,14 +268,6 @@ static void color_set(zval *zv, object_run *run, FPDF_BOOL got, const unsigned i
 
 	pdfium_color_init(zv, channels);
 	run_keep(zv, run, rgba, 4 * sizeof(*rgba));
-}
-
-void pdfium_color_init(zval *zv, const zend_long *rgba)
-{
-	object_init_ex(zv, pdfium_ce_color);
-	for (int i = 0; i < COLOR_SLOTS; i++) {
-		ZVAL_LONG(pdfium_slot(Z_OBJ_P(zv), i), rgba[i]);
-	}
 }
 
 static void matrix_set(zval *zv, object_run *run, FPDF_BOOL got, const FS_MATRIX *m)

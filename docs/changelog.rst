@@ -12,6 +12,8 @@ Unreleased
   inspecting and editing bitmaps.
 - ``Bitmap::toPage()`` and ``toPixel()``: convert between bitmap pixel coordinates and unrotated
   PDF page points from a render-time transform snapshot.
+- Enum ``RenderTarget`` (``Screen``, ``Print``) and ``ColorScheme`` value class for path and text
+  recolouring.
 
 .. rubric:: Changes
 

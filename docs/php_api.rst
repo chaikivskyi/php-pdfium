@@ -8,7 +8,8 @@ signatures; use the :ref:`alphabetical index <genindex>` to look up any class, m
 by name.
 
 You cannot create these classes with ``new``, except :php:class:`Rect`, :php:class:`Quad`,
-:php:class:`Point`, :php:class:`Color` and :php:class:`Matrix`. Get the others as follows:
+:php:class:`Point`, :php:class:`Color`, :php:class:`ColorScheme` and :php:class:`Matrix`. Get the
+others as follows:
 
 .. list-table::
    :header-rows: 1
@@ -37,6 +38,8 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, or read it from text,
        bookmarks and annotations.
+   * - :php:class:`ColorScheme`
+     - Create it with ``new`` from four :php:class:`Color` values.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity`, or read
        :php:attr:`Char::matrix <Char::$matrix>`.
@@ -56,11 +59,12 @@ Cloning and serialising:
        :php:class:`FormField`
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
-       :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`Matrix`,
-       :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`,
-       :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
-       :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
-       :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
+       :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
+       :php:class:`Matrix`, :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`,
+       :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
+       :php:class:`JavaScript`, :php:class:`AttachmentMetadata`, :php:class:`Border`,
+       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption` and
+       :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
 
 
@@ -3079,6 +3083,12 @@ Rendering
         - 8-bit RGBA / 8-bit RGB on white
 
 
+.. php:class:: RenderTarget
+
+   An enum choosing whether a page is rendered for on-screen display (``Screen``) or for
+   printing (``Print``).
+
+
 .. php:class:: Bitmap
 
    A pixel buffer, returned by :php:meth:`Page::render` or created with :php:meth:`Bitmap::create`
@@ -3517,6 +3527,36 @@ Geometry and colour
    .. php:attr:: alpha
 
       ``int``: 255 is opaque, 0 is invisible.
+
+
+.. php:class:: ColorScheme
+
+   Four :php:class:`Color` values used to recolour paths and text when rendering a page: a final,
+   read-only value.
+
+   .. php:method:: __construct(Color $pathFill, Color $pathStroke, Color $textFill, Color $textStroke)
+
+      :param Color $pathFill: Fill colour for paths.
+      :param Color $pathStroke: Stroke colour for paths.
+      :param Color $textFill: Fill colour for text.
+      :param Color $textStroke: Stroke colour for text.
+      :throws \\ValueError: A colour has unset or out-of-range components.
+
+   .. php:attr:: pathFill
+
+      :php:class:`Color`
+
+   .. php:attr:: pathStroke
+
+      :php:class:`Color`
+
+   .. php:attr:: textFill
+
+      :php:class:`Color`
+
+   .. php:attr:: textStroke
+
+      :php:class:`Color`
 
 
 Ini settings

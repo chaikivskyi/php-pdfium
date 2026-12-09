@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 51f0974567d2f4e86328ca2c1d5c2ca197fffcbe */
+ * Stub hash: 14419a1e369811c72aa956ee8bb79f2c9bedc6ac */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -186,6 +186,13 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Color___construct, 0, 0, 3)
 	ZEND_ARG_TYPE_INFO(0, green, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, blue, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, alpha, IS_LONG, 0, "255")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_ColorScheme___construct, 0, 0, 4)
+	ZEND_ARG_OBJ_INFO(0, pathFill, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, pathStroke, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, textFill, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, textStroke, Pdfium\\Color, 0)
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Matrix___construct, 0, 0, 0)
@@ -719,6 +726,7 @@ ZEND_METHOD(Pdfium_FormFieldOption, __construct);
 ZEND_METHOD(Pdfium_FormFieldFlags, __construct);
 ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
+ZEND_METHOD(Pdfium_ColorScheme, __construct);
 ZEND_METHOD(Pdfium_Matrix, __construct);
 ZEND_METHOD(Pdfium_Matrix, identity);
 ZEND_METHOD(Pdfium_Matrix, multiply);
@@ -966,6 +974,11 @@ static const zend_function_entry class_Pdfium_Rect_methods[] = {
 
 static const zend_function_entry class_Pdfium_Color_methods[] = {
 	ZEND_ME(Pdfium_Color, __construct, arginfo_class_Pdfium_Color___construct, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_ColorScheme_methods[] = {
+	ZEND_ME(Pdfium_ColorScheme, __construct, arginfo_class_Pdfium_ColorScheme___construct, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -1726,6 +1739,60 @@ static zend_class_entry *register_class_Pdfium_Color(void)
 	zend_string *property_alpha_name = zend_string_init("alpha", sizeof("alpha") - 1, 1);
 	zend_declare_typed_property(class_entry, property_alpha_name, &property_alpha_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
 	zend_string_release(property_alpha_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_RenderTarget(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\RenderTarget", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Screen", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Print", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_ColorScheme(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ColorScheme", class_Pdfium_ColorScheme_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_pathFill_default_value;
+	ZVAL_UNDEF(&property_pathFill_default_value);
+	zend_string *property_pathFill_name = zend_string_init("pathFill", sizeof("pathFill") - 1, 1);
+	zend_string *property_pathFill_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_pathFill_name, &property_pathFill_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_pathFill_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_pathFill_name);
+
+	zval property_pathStroke_default_value;
+	ZVAL_UNDEF(&property_pathStroke_default_value);
+	zend_string *property_pathStroke_name = zend_string_init("pathStroke", sizeof("pathStroke") - 1, 1);
+	zend_string *property_pathStroke_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_pathStroke_name, &property_pathStroke_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_pathStroke_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_pathStroke_name);
+
+	zval property_textFill_default_value;
+	ZVAL_UNDEF(&property_textFill_default_value);
+	zend_string *property_textFill_name = zend_string_init("textFill", sizeof("textFill") - 1, 1);
+	zend_string *property_textFill_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_textFill_name, &property_textFill_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_textFill_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_textFill_name);
+
+	zval property_textStroke_default_value;
+	ZVAL_UNDEF(&property_textStroke_default_value);
+	zend_string *property_textStroke_name = zend_string_init("textStroke", sizeof("textStroke") - 1, 1);
+	zend_string *property_textStroke_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_textStroke_name, &property_textStroke_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_textStroke_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_textStroke_name);
 
 	return class_entry;
 }
