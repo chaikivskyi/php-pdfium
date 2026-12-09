@@ -33,16 +33,18 @@ others as follows:
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
        :php:meth:`Matrix::apply`.
    * - :php:class:`Bitmap`
-     - Returned by :php:meth:`Page::render`, or created with :php:meth:`Bitmap::create` or
-       :php:meth:`Bitmap::fromPixels`.
+     - Returned by :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or created with
+       :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
-     - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, or read it from text,
+     - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
+       :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or read it from text,
        bookmarks and annotations.
    * - :php:class:`ColorScheme`
-     - Create it with ``new`` from four :php:class:`Color` values.
+     - Create it with ``new`` from four :php:class:`Color` values and pass it to
+       :php:meth:`Page::render`.
    * - :php:class:`Matrix`
-     - Create it with ``new`` or :php:meth:`Matrix::identity`, or read
-       :php:attr:`Char::matrix <Char::$matrix>`.
+     - Create it with ``new`` or :php:meth:`Matrix::identity` to pass to
+       :php:meth:`Page::renderWithMatrix`, or read :php:attr:`Char::matrix <Char::$matrix>`.
    * - Everything else
      - Get it from the document.
 
@@ -1070,30 +1072,33 @@ Pages
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, ?ColorScheme $colorScheme = null, bool $fillToStroke = false, RenderTarget $target = RenderTarget::Screen, bool $smoothText = true, bool $smoothImages = true, bool $smoothPaths = true, bool $forceHalftone = false, bool $limitImageCache = false, ?bool $forms = null, ?BitmapFormat $format = null) -> Bitmap
+   .. php:method:: render(float $dpi = 150.0, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, ?ColorScheme $colorScheme = null, bool $fillToStroke = false, RenderTarget $target = RenderTarget::Screen, bool $smoothText = true, bool $smoothImages = true, bool $smoothPaths = true, bool $forceHalftone = false, bool $limitImageCache = false, ?bool $forms = null, ?BitmapFormat $format = null) -> Bitmap
 
-      Renders the page to a bitmap. See :ref:`rendering`.
+      Renders the page to a bitmap. See :ref:`rendering`. The positions of the existing parameters
+      are unchanged; pass the new ones as named arguments.
 
       :param float $dpi: Resolution, finite, greater than ``0`` and at most ``2400``.
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
-      :param bool $transparent: Render on a transparent background instead of white. Ignored when
-         ``$background`` is given or ``$format`` picks an opaque layout.
-      :param bool $annotations: Draw non-widget annotations. Generates appearance streams stored in
-         the document for annotations of most types that have none; pass ``false`` to skip them
-         and leave them unchanged. See :ref:`pdfium-defaults` and :ref:`annotations`.
-      :param bool $grayscale: Render in grey using PDFium's ``FPDF_GRAYSCALE`` mode: ``Gray``
-         format (one channel in PNG and JPEG) when opaque, or ``Bgra`` with equal grey channels
-         (RGBA PNG, RGB JPEG on white) when transparent or ``$background`` has alpha below
-         ``255``, unless ``$format`` overrides it.
+      :param bool $transparent: Render on transparent black instead of white. Ignored when
+         ``$background`` is given; with an opaque ``$format`` it is a ``ValueError`` (see
+         :ref:`rendering`).
+      :param bool $annotations: Draw non-widget annotations. When ``true`` (or when ``$forms`` is
+         ``true``), PDFium can generate missing appearance streams stored in the document (and
+         under ``/NeedAppearances true``, update Widget streams too); pass ``false`` without
+         ``$forms: true`` to skip them and leave the document unchanged. See :ref:`pdfium-defaults`
+         and :ref:`annotations`.
+      :param bool $grayscale: Render in grey using PDFium's ``FPDF_GRAYSCALE`` mode. See
+         ``$format`` and :ref:`rendering` for the bitmap layout and output channels this produces.
       :param int $rotation: Extra clockwise rotation in degrees (``0``, ``90``, ``180`` or
          ``270``), added to the page's own rotation.
       :param ?Color $background: Background colour; alpha below ``255`` gives a ``Bgra`` bitmap
-         with straight alpha unless ``$format`` picks an opaque layout.
+         with straight alpha unless ``$format`` picks an opaque layout (which keeps its RGB
+         channels and ignores alpha).
       :param ?ColorScheme $colorScheme: Replace path and text colours via PDFium's progressive
-         renderer.
-      :param bool $fillToStroke: Stroke filled paths instead of filling them. Applies only when
-         ``$colorScheme`` is given.
+         renderer; does not recolour form widgets.
+      :param bool $fillToStroke: Stroke filled paths instead of filling them. Requires
+         ``$colorScheme``; without it, this is a ``ValueError``.
       :param RenderTarget $target: Target output: ``RenderTarget::Screen`` or
          ``RenderTarget::Print`` (passes ``FPDF_PRINTING`` to PDFium).
       :param bool $smoothText: Anti-alias text.
@@ -1102,21 +1107,69 @@ Pages
       :param bool $forceHalftone: Always use halftone dithering when stretching images.
       :param bool $limitImageCache: Limit PDFium's image cache during rendering.
       :param ?bool $forms: Draw form widgets; ``null`` follows ``$annotations``. Passing ``true``
-         sets up form support and can generate or replace form appearance streams stored in the
-         document.
+         sets up form support and can generate or replace appearance streams stored in the document
+         (including missing non-widget streams even when ``$annotations`` is ``false``).
       :param ?BitmapFormat $format: Explicit pixel layout (``Gray``, ``Bgr``, ``Bgrx`` or
          ``Bgra``). ``null`` chooses ``Gray`` when opaque ``$grayscale``, ``Bgra`` when transparent
-         or ``$background`` has alpha below ``255``, or ``Bgrx`` otherwise.
+         or ``$background`` has alpha below ``255``, or ``Bgrx`` otherwise. With ``$transparent``,
+         only ``Bgra`` is allowed.
       :rtype: Bitmap
-      :throws \\ValueError: The DPI is not finite or outside ``> 0..2400``, ``$rotation`` is not
-         ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component unset or outside
-         ``0..255``, ``$colorScheme`` has an unset colour or a component unset or outside
-         ``0..255``, a limit in :ref:`rendering` is exceeded, or ``$region`` has no width or
-         height, does not overlap the page, or has a side unset or one its constructor refuses,
-         as in one made without its constructor.
-      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
+      :throws \\ValueError: The DPI is at or below ``0``, above ``2400``, or not finite,
+         ``$rotation`` is not ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component
+         unset or outside ``0..255``, ``$colorScheme`` has an unset colour or a component unset or
+         outside ``0..255``, a limit in :ref:`rendering` is exceeded, or ``$region`` has no width
+         or height, does not overlap the page, or has a side unset or one its constructor refuses,
+         as in one made without its constructor, ``$format`` is opaque with ``$transparent``, or
+         ``$fillToStroke`` is true without ``$colorScheme``.
+      :throws MemoryException: The render would not fit under ``memory_limit``: the check counts
+         about 7 bytes per pixel in ``Bgrx``, 8 in ``Bgra``, 6 in ``Bgr`` and 5 in ``Gray``, so it
+         may refuse bitmaps that :php:meth:`Bitmap::create` would accept.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
          or progressive rendering fails.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: renderWithMatrix(Matrix $matrix, int $width, int $height, bool $transparent = false, bool $annotations = true, bool $grayscale = false, ?Color $background = null, RenderTarget $target = RenderTarget::Screen, bool $smoothText = true, bool $smoothImages = true, bool $smoothPaths = true, bool $forceHalftone = false, bool $limitImageCache = false, ?BitmapFormat $format = null) -> Bitmap
+
+      Renders the page through an affine transform into a ``$width`` × ``$height`` bitmap and
+      clips to those bounds. ``$matrix`` maps PDFium's 72-DPI top-left display coordinates (in
+      points, y downwards, after the page's rotation and crop box) to bitmap pixels. Does not draw
+      form widgets; use :php:meth:`render` for forms or colour schemes. See :ref:`rendering`.
+
+      :param Matrix $matrix: Invertible affine transform whose entries fit in 32-bit floats.
+      :param int $width: Width in pixels, from 1 to 65,500.
+      :param int $height: Height in pixels, from 1 to 65,500.
+      :param bool $transparent: Render on transparent black instead of white. Ignored when
+         ``$background`` is given; with an opaque ``$format`` it is a ``ValueError`` (see
+         :ref:`rendering`).
+      :param bool $annotations: Draw non-widget annotations. When ``true``, PDFium can generate
+         missing appearance streams stored in the document (and under ``/NeedAppearances true``,
+         missing Widget streams too); pass ``false`` to skip them and leave the document unchanged.
+         See :ref:`pdfium-defaults` and :ref:`annotations`.
+      :param bool $grayscale: Render in grey using PDFium's ``FPDF_GRAYSCALE`` mode, matching
+         :php:meth:`render`.
+      :param ?Color $background: Background colour; alpha below ``255`` gives a ``Bgra`` bitmap
+         with straight alpha unless ``$format`` picks an opaque layout (which keeps its RGB
+         channels and ignores alpha).
+      :param RenderTarget $target: Target output: ``RenderTarget::Screen`` or
+         ``RenderTarget::Print`` (passes ``FPDF_PRINTING`` to PDFium).
+      :param bool $smoothText: Anti-alias text.
+      :param bool $smoothImages: Smooth scaled images.
+      :param bool $smoothPaths: Anti-alias vector paths.
+      :param bool $forceHalftone: Always use halftone dithering when stretching images.
+      :param bool $limitImageCache: Limit PDFium's image cache during rendering.
+      :param ?BitmapFormat $format: Explicit pixel layout; ``null`` chooses as for
+         :php:meth:`render`, and with ``$transparent`` only ``Bgra`` is allowed.
+         See :ref:`rendering`.
+      :rtype: Bitmap
+      :throws \\ValueError: ``$matrix`` has a value unset, non-finite, outside 32-bit float range,
+         has a determinant outside 32-bit float range, or is not invertible in double or 32-bit
+         float precision; ``$width`` or ``$height`` is outside 1..65,500 or ``$width * $height``
+         exceeds 100,000,000; or ``$background`` has a component unset or outside ``0..255``; or
+         ``$format`` is opaque with ``$transparent``.
+      :throws MemoryException: The render would not fit under ``memory_limit``: the check counts
+         about 7 bytes per pixel in ``Bgrx``, 8 in ``Bgra``, 6 in ``Bgr`` and 5 in ``Gray``, so it
+         may refuse bitmaps that :php:meth:`Bitmap::create` would accept.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textPage() -> TextPage
@@ -2476,7 +2529,7 @@ Annotations
 
       Keep the stream to ASCII (use octal escapes or hex strings for other bytes); characters
       outside PDFDocEncoding store as UTF-16 and draw nothing. On forms with
-      ``/NeedAppearances true``, the next render replaces a Widget's stream; see
+      ``/NeedAppearances true``, the next render with form support replaces a Widget's stream; see
       :ref:`annotations`.
 
       :param string $stream: The content stream, as UTF-8.
@@ -3111,16 +3164,28 @@ Rendering
 
 .. php:class:: RenderTarget
 
-   An enum choosing whether a page is rendered for on-screen display (``Screen``) or for
-   printing (``Print``).
+   An enum choosing whether a page is rendered for on-screen display or for printing, passed to
+   :php:meth:`Page::render` and :php:meth:`Page::renderWithMatrix`.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 20 80
+
+      * - Case
+        - Meaning
+      * - ``Screen``
+        - Default: render the way a viewer displays the page.
+      * - ``Print``
+        - Pass ``FPDF_PRINTING`` to PDFium, which draws print-only annotations and skips
+          screen-only ones.
 
 
 .. php:class:: Bitmap
 
-   A pixel buffer, returned by :php:meth:`Page::render` or created with :php:meth:`Bitmap::create`
-   or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG, read its raw pixels, fill
-   rectangles with :php:meth:`fillRect`, and convert between pixel and page coordinates with
-   :php:meth:`toPage` and :php:meth:`toPixel`.
+   A pixel buffer, returned by :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`,
+   or created with :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`. Save or encode it
+   as PNG or JPEG, read its raw pixels, fill rectangles with :php:meth:`fillRect`, and convert
+   between pixel and page coordinates with :php:meth:`toPage` and :php:meth:`toPixel`.
 
    .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
 
@@ -3202,10 +3267,11 @@ Rendering
 
       Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
       :php:class:`TextPage`, :php:meth:`Page::linkAt` and :php:meth:`Page::formFieldAt` use them.
-      Uses the transform snapshotted when :php:meth:`Page::render` created the bitmap, so later
-      page edits or freeing the document do not affect it. Returns ``null`` on bitmaps from
-      :php:meth:`create` or :php:meth:`fromPixels`, or if the page is empty or the render transform
-      is not invertible. Does not clamp out-of-bounds coordinates.
+      Uses the transform snapshotted when :php:meth:`Page::render` or
+      :php:meth:`Page::renderWithMatrix` created the bitmap, so later page edits or freeing the
+      document do not affect it. Returns ``null`` on bitmaps from :php:meth:`create` or
+      :php:meth:`fromPixels`, or if the page is empty or the render transform is not invertible.
+      Does not clamp out-of-bounds coordinates.
 
       :param float $x: Pixel x coordinate.
       :param float $y: Pixel y coordinate.
@@ -3216,9 +3282,13 @@ Rendering
    .. php:method:: toPixel(float $x, float $y) -> ?array
 
       Converts an unrotated PDF page point to rounded integer pixel coordinates ``[int $x, int $y]``
-      (top-left origin), using the transform snapshotted by :php:meth:`Page::render`. Returns
-      ``null`` on bitmaps from :php:meth:`create` or :php:meth:`fromPixels`, or if the page is
-      empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+      (top-left origin), using the transform snapshotted by :php:meth:`Page::render` or
+      :php:meth:`Page::renderWithMatrix`. Returns ``null`` on bitmaps from :php:meth:`create` or
+      :php:meth:`fromPixels`, or if the page is empty or the render transform is not invertible.
+      Does not clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
+      ``FPDF_PageToDevice()`` does, so a point in the right or bottom half of a pixel gives the
+      next pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
+      one past the last pixel: clamp the result before indexing :php:meth:`pixels`.
 
       :param float $x: Page x coordinate in points.
       :param float $y: Page y coordinate in points.
@@ -3394,10 +3464,10 @@ Geometry and colour
 .. php:class:: Matrix
 
    A PDF transformation matrix ``[a b c d e f]``: a final, read-only value. Create one with
-   ``new`` or :php:meth:`Matrix::identity`, or read one from
-   :php:attr:`Char::matrix <Char::$matrix>`. A point ``x, y`` maps to
-   ``a·x + c·y + e, b·x + d·y + f``: ``e`` and ``f`` hold the translation, and ``a b c d`` hold
-   the scale, rotation and skew.
+   ``new`` or :php:meth:`Matrix::identity` (for example to pass to
+   :php:meth:`Page::renderWithMatrix`), or read one from :php:attr:`Char::matrix <Char::$matrix>`.
+   A point ``x, y`` maps to ``a·x + c·y + e, b·x + d·y + f``: ``e`` and ``f`` hold the translation,
+   and ``a b c d`` hold the scale, rotation and skew.
 
    .. php:method:: __construct(float $a = 1.0, float $b = 0.0, float $c = 0.0, float $d = 1.0, float $e = 0.0, float $f = 0.0)
 
@@ -3526,7 +3596,8 @@ Geometry and colour
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
    :php:meth:`Annotation::interiorColor` return it; create one with ``new`` to pass to
-   :php:meth:`Bitmap::fillRect`.
+   :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`, :php:meth:`Page::render` or
+   :php:meth:`Page::renderWithMatrix`.
 
    PDFium converts other colour spaces, such as CMYK, to RGB.
 

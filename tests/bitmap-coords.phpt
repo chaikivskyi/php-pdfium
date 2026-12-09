@@ -110,6 +110,14 @@ foreach ([
         echo get_class($e), ': ', $e->getMessage(), "\n";
     }
 }
+
+try {
+    $disjoint->render(dpi: 72, region: new Rect(50, 50, 250, 250));
+    $straddle = 'rendered';
+} catch (ValueError $e) {
+    $straddle = $e->getMessage();
+}
+var_dump($disjointBm->width() === 1, $disjointBm->height() === 1, $straddle === 'Pdfium\Page::render(): Argument #2 ($region) must overlap the page');
 ?>
 --EXPECT--
 bool(true)
@@ -169,3 +177,6 @@ ArithmeticError: Result is not finite
 ArithmeticError: Result does not fit in an integer
 ArithmeticError: Result does not fit in an integer
 ArithmeticError: Result is not finite
+bool(true)
+bool(true)
+bool(true)

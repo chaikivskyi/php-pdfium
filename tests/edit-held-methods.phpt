@@ -28,6 +28,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text): array
         'Page::hasTransparency' => fn () => $page->hasTransparency(),
         'Page::text' => fn () => $page->text(),
         'Page::render' => fn () => $page->render(),
+        'Page::renderWithMatrix' => fn () => $page->renderWithMatrix(Pdfium\Matrix::identity(), 100, 100),
         'Page::textPage' => fn () => $page->textPage(),
         'Page::openAction' => fn () => $page->openAction(),
         'Page::closeAction' => fn () => $page->closeAction(),

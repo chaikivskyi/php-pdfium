@@ -212,6 +212,7 @@ bool pdfium_page_size_args(const double *size, float *sides);
 
 void pdfium_page_handle_addref(pdfium_page_handle *ph);
 FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph);
+int pdfium_page_rotation(FPDF_PAGE page);
 void pdfium_page_handle_release(pdfium_page_handle *ph);
 void pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh);
 bool pdfium_page_usable(pdfium_page_handle *ph);
@@ -268,6 +269,18 @@ static inline const char *pdfium_case_name(const char *const *names, size_t coun
 
 #define PDFIUM_CASE_NAME(cases, value) pdfium_case_name(cases, sizeof(cases) / sizeof(cases[0]), value)
 
+static inline int pdfium_case_index(const char *const *names, size_t count, const zend_string *name)
+{
+	for (size_t i = 0; i < count; i++) {
+		if (zend_string_equals_cstr(name, names[i], strlen(names[i]))) {
+			return (int) i;
+		}
+	}
+	return -1;
+}
+
+#define PDFIUM_CASE_INDEX(cases, name) pdfium_case_index(cases, sizeof(cases) / sizeof(cases[0]), name)
+
 typedef enum { PDFIUM_INDEXES_OK, PDFIUM_INDEXES_NO_PAGES, PDFIUM_INDEXES_OUT_OF_RANGE } pdfium_indexes_status;
 pdfium_indexes_status pdfium_indexes_from(HashTable *ht, int page_count, int *out);
 void pdfium_throw_indexes_error(pdfium_indexes_status status, int page_count, uint32_t arg);
@@ -282,7 +295,7 @@ void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
-bool pdfium_bitmap_slots_match(void);
+bool pdfium_color_scheme_slots_match(void);
 
 void pdfium_attachment_free_obj(zend_object *obj);
 bool pdfium_attachment_slots_match(void);

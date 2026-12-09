@@ -1,5 +1,5 @@
 --TEST--
-While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits, the document and page queries, the link lookups and the attachment keys and edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
+While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits, the document and page queries, render(), renderWithMatrix(), the link lookups and the attachment keys and edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
 --EXTENSIONS--
 pdfium
 --SKIPIF--
@@ -80,6 +80,8 @@ $infoOps = [
     'hasTransparency' => fn () => $infoPage->hasTransparency(),
     'linkZOrderAt' => fn () => $linkPage->linkZOrderAt(20, 20),
     'linkAnnotationAt' => fn () => $linkPage->linkAnnotationAt(20, 20),
+    'render' => fn () => $infoPage->render(dpi: 72),
+    'renderWithMatrix' => fn () => $infoPage->renderWithMatrix(Pdfium\Matrix::identity(), 10, 10),
 ];
 $infoBusy = [];
 $fileDoc = Pdfium\Document::fromFile(__DIR__ . '/fixtures/tiny.pdf');

@@ -41,9 +41,7 @@ var_dump(
     $fgPx === [28, 28, 28, 255]
 );
 
-$unset = (new ReflectionClass(Pdfium\Color::class))->newInstanceWithoutConstructor();
-$oob = unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
-foreach ([$unset, $oob] as $badBg) {
+foreach ([unset_color(), out_of_range_color()] as $badBg) {
     try {
         $page->render(dpi: 72, background: $badBg);
         echo "unexpected\n";

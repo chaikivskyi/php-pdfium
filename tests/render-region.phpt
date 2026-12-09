@@ -68,7 +68,7 @@ ValueError: Pdfium\Page::render(): Argument #2 ($region) must have a width and a
 ValueError: Pdfium\Page::render(): Argument #2 ($region) must have a width and a height
 ValueError: Pdfium\Page::render(): Argument #2 ($region) needs the whole page at %dx%d pixels, above the 4194304-pixel limit per side for a region
 ValueError: Pdfium\Page::render(): Argument #2 ($region) needs the whole page at %dx%d pixels, above the 4194304-pixel limit per side for a region
-ValueError: Pdfium\Page::render(): Argument #2 ($region) would render %dx%d pixels, above the 100000000-pixel ceiling
-ValueError: Pdfium\Page::render(): Argument #2 ($region) would render %dx%d pixels, above the 65500-pixel limit per side
-ValueError: Pdfium\Page::render(): Argument #2 ($region) would render %dx%d pixels, above the 65500-pixel limit per side
+ValueError: Pdfium\Page::render(): Argument #2 ($region) renders the region at %dx%d pixels, above the 100000000-pixel ceiling
+ValueError: Pdfium\Page::render(): Argument #2 ($region) renders the region at %dx%d pixels, above the 65500-pixel limit per side
+ValueError: Pdfium\Page::render(): Argument #2 ($region) renders the region at %dx%d pixels, above the 65500-pixel limit per side
 ValueError: Pdfium\Page::render(): Argument #2 ($region) must have every side set

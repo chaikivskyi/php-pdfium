@@ -77,6 +77,34 @@ for ($y = 0; $y < 70; $y++) {
 }
 var_dump($rcFull['width'] === 200, $rcFull['height'] === 100, $rcPart['rows'] === $rcSlice);
 
+$oddPage = Pdfium\Document::fromString(page_pdf(200, 100, '1 0 0 rg 30 20 50 40 re f 0 1 0 rg 100 30 30 40 re f'))->page(0);
+$oddFull = png_decode($oddPage->render(dpi: 72, rotation: 90)->toPng());
+$oddPart = png_decode($oddPage->render(dpi: 72, region: new Pdfium\Rect(20, 10, 140, 80), rotation: 90)->toPng());
+$oddSlice = [];
+for ($y = 0; $y < 120; $y++) {
+    $oddSlice[] = substr($oddFull['rows'][20 + $y], 10 * 3, 70 * 3);
+}
+var_dump($oddFull['width'] === 100, $oddFull['height'] === 200, $oddPart['width'] === 70, $oddPart['height'] === 120, $oddPart['rows'] === $oddSlice);
+
+$r180Full = png_decode($oddPage->render(dpi: 72, rotation: 180)->toPng());
+$r180Part = png_decode($oddPage->render(dpi: 72, region: new Pdfium\Rect(20, 10, 140, 80), rotation: 180)->toPng());
+$r180Slice = [];
+for ($y = 0; $y < 70; $y++) {
+    $r180Slice[] = substr($r180Full['rows'][10 + $y], 60 * 3, 120 * 3);
+}
+var_dump($r180Part['width'] === 120, $r180Part['height'] === 70, $r180Part['rows'] === $r180Slice);
+
+$r270Full = png_decode($oddPage->render(dpi: 72, rotation: 270)->toPng());
+$r270Part = png_decode($oddPage->render(dpi: 72, region: new Pdfium\Rect(20, 10, 140, 80), rotation: 270)->toPng());
+$r270Slice = [];
+for ($y = 0; $y < 120; $y++) {
+    $r270Slice[] = substr($r270Full['rows'][60 + $y], 20 * 3, 70 * 3);
+}
+var_dump($r270Part['width'] === 70, $r270Part['height'] === 120, $r270Part['rows'] === $r270Slice);
+
+$tinyHuge = $oddPage->render(dpi: 1e-15, region: new Pdfium\Rect(-1e18, 0, 20, 20));
+var_dump($tinyHuge->width() === 14, $tinyHuge->height() === 1);
+
 $regRot = $corner->render(dpi: 72, region: new Pdfium\Rect(10, 10, 40, 20), rotation: 90);
 var_dump($regRot->width(), $regRot->height());
 
@@ -137,7 +165,7 @@ var_dump(
     $linkPage->linkAt($frpt->x, $frpt->y)?->action?->uri === 'https://example.test/rot'
 );
 ?>
---EXPECTF--
+--EXPECT--
 int(101)
 int(101)
 int(7)
@@ -176,9 +204,24 @@ bool(true)
 bool(true)
 bool(true)
 bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
 int(10)
 int(30)
-ValueError: Pdfium\Page::render(): Argument #2 ($region) needs the whole page at %dx%d pixels, above the 4194304-pixel limit per side for a region
+ValueError: Pdfium\Page::render(): Argument #2 ($region) needs the whole page at 5000000x3333 pixels, above the 4194304-pixel limit per side for a region
+bool(true)
+bool(true)
 bool(true)
 bool(true)
 bool(true)

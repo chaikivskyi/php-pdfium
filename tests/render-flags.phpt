@@ -46,7 +46,6 @@ $textPage = Pdfium\Document::fromString(page_pdf(50, 50, 'BT /F1 13 Tf 5 20 Td (
 $textSmooth = unpack('C*', $textPage->render(dpi: 72)->pixels());
 $textSharp = unpack('C*', $textPage->render(dpi: 72, smoothText: false)->pixels());
 $textSmoothShades = count(array_unique($textSmooth));
-$textSharpShades = count(array_unique($textSharp));
 $textBinary = array_diff(array_unique($textSharp), [0, 255]) === [];
 var_dump($textSmoothShades > 2, $textBinary);
 
@@ -65,10 +64,14 @@ $imgCrisp = $imgPage->render(dpi: 72, smoothImages: false);
 $imgHalftone = $imgPage->render(dpi: 72, forceHalftone: true);
 $crispTriplets = count(array_unique(str_split($imgCrisp->pixels(), 4)));
 $smoothTriplets = count(array_unique(str_split($imgSmooth->pixels(), 4)));
+// Neither flag changes exact RGB output: forceHalftone only dithers 8-bpp surfaces and
+// limitImageCache only trades memory for re-decoding. These smoke checks only catch crashes.
 var_dump($imgCrisp->pixels() !== $imgSmooth->pixels(), $crispTriplets === 2, $smoothTriplets > 2, $imgHalftone->width() === 40);
 
 $noisePage = Pdfium\Document::fromString(noise_pdf(50))->page(0);
 var_dump($noisePage->render(dpi: 72, limitImageCache: true)->pixels() === $noisePage->render(dpi: 72)->pixels());
+
+var_dump(array_map(fn ($c) => $c->name, Pdfium\RenderTarget::cases()));
 ?>
 --EXPECT--
 bool(true)
@@ -84,3 +87,9 @@ bool(true)
 bool(true)
 bool(true)
 bool(true)
+array(2) {
+  [0]=>
+  string(6) "Screen"
+  [1]=>
+  string(5) "Print"
+}

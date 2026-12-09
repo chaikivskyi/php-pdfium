@@ -4,6 +4,8 @@ Color can be constructed with 0..255 components, defaults alpha to 255, and reje
 pdfium
 --FILE--
 <?php
+require __DIR__ . '/pdf.inc';
+
 $c = new Pdfium\Color(10, 20, 30);
 var_dump($c->red, $c->green, $c->blue, $c->alpha);
 
@@ -12,7 +14,7 @@ var_dump($t->red, $t->green, $t->blue, $t->alpha);
 var_dump(new Pdfium\Color(0, 0, 0, 0) == new Pdfium\Color(red: 0, green: 0, blue: 0, alpha: 0));
 var_dump((clone $t) == $t, unserialize(serialize($t)) == $t);
 
-$fresh = (new ReflectionClass(Pdfium\Color::class))->newInstanceWithoutConstructor();
+$fresh = unset_color();
 $fresh->__construct(1, 2, 3, 4);
 var_dump($fresh == new Pdfium\Color(1, 2, 3, 4));
 

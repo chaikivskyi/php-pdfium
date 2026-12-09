@@ -14,19 +14,14 @@ $off = png_decode($page->render(dpi: 72, annotations: false)->toPng());
 var_dump(png_pixel($on, 25, 25) === [0, 0, 0]);
 var_dump(png_pixel($off, 25, 25) === [255, 255, 255]);
 
-$saved = function ($d) {
-    $s = $d->toString();
-    $i = strrpos($s, '/ID');
-    return substr($s, 0, $i) . substr($s, strpos($s, ']', $i) + 1);
-};
 $doc = Pdfium\Document::fromFile($f . 'form.pdf');
-$before = $saved($doc);
+$before = pdf_saved($doc);
 $plain = $doc->page(0)->render(dpi: 72, annotations: false)->toPng();
-var_dump($saved($doc) === $before);
+var_dump(pdf_saved($doc) === $before);
 $empty = Pdfium\Document::fromFile($f . 'form-empty.pdf')->page(0)->render(dpi: 72, annotations: false)->toPng();
 var_dump($plain === $empty);
 var_dump($doc->page(0)->render(dpi: 72)->toPng() !== $plain);
-var_dump($saved($doc) !== $before);
+var_dump(pdf_saved($doc) !== $before);
 ?>
 --EXPECT--
 bool(true)

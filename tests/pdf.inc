@@ -312,3 +312,23 @@ function form_pdf(array $fields, array $extra = [], array $page2Annots = []): st
     }
     return build_pdf($list);
 }
+
+/** The document's bytes with the trailing /ID array stripped, so saves that differ only in it compare equal. */
+function pdf_saved(Pdfium\Document $doc): string
+{
+    $s = $doc->toString();
+    $i = strrpos($s, '/ID');
+    return substr($s, 0, $i) . substr($s, strpos($s, ']', $i) + 1);
+}
+
+/** A Color whose components were never set, as if made without its constructor. */
+function unset_color(): Pdfium\Color
+{
+    return (new ReflectionClass(Pdfium\Color::class))->newInstanceWithoutConstructor();
+}
+
+/** A Color with an out-of-range component, as if unserialised from hostile data. */
+function out_of_range_color(): Pdfium\Color
+{
+    return unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
+}

@@ -286,7 +286,7 @@ PHP_MINIT_FUNCTION(pdfium)
 		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/info.c do not match pdfium.stub.php");
 		return FAILURE;
 	}
-	if (!pdfium_bitmap_slots_match()) {
+	if (!pdfium_color_scheme_slots_match()) {
 		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/bitmap.c do not match pdfium.stub.php");
 		return FAILURE;
 	}
