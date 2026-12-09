@@ -222,16 +222,23 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Only that rectangle of the page; see below
    * - ``transparent: true``
      - White background, no transparency
-     - Transparent background
+     - Transparent background (ignored when ``background`` is set)
    * - ``annotations: false``
      - Annotations and form fields drawn
      - Only the page's content
    * - ``grayscale: true``
      - Colour
-     - Grey
+     - Grey (via ``FPDF_GRAYSCALE``)
+   * - ``rotation``
+     - ``0`` (page's own rotation only)
+     - Extra clockwise degrees (``0``, ``90``, ``180``, ``270``) added to the page's rotation
+   * - ``background``
+     - ``null`` (white, or transparent with ``transparent: true``)
+     - Custom background :php:class:`Color <Pdfium\\Color>`, overriding ``transparent``
 
-The image size is ``points × dpi / 72``, rounded, and at least 1 pixel. An A4 page
-(595.28 × 841.89 points) at 150 DPI gives 1240 × 1754 pixels.
+The image size is ``points × dpi / 72``, rounded, and at least 1 pixel; width and height swap
+when ``rotation`` is ``90`` or ``270``. An A4 page (595.28 × 841.89 points) at 150 DPI gives
+1240 × 1754 pixels.
 
 The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
 :ref:`text positions <text-positions>`, so you can crop a search match directly:
@@ -242,13 +249,15 @@ The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
    $page->render(dpi: 300, region: $match->rects[0])->savePng('/tmp/total.png');
 
 The image matches that part of a whole-page render at the same DPI (to within a pixel at the edges)
-and rotates with the page, so width and height swap at 90° and 270°. The same size formula applies
-to the region; parts outside the page come out as background.
+and rotates with both the page's own rotation and ``rotation``, so width and height swap when the
+combined rotation is 90° or 270°. The same size formula applies to the region; parts outside the
+page come out as background. ``Bitmap::toPage()`` and ``toPixel()`` account for both
+``rotation`` and ``region``.
 
 A rectangle with no width or height throws ``\ValueError``, as does one that does not overlap the
 page (touching its edge is not enough).
 
-Limits:
+Limits (checked after rotation):
 
 .. list-table::
    :header-rows: 1
@@ -257,7 +266,7 @@ Limits:
    * - Limit
      - Value
    * - DPI
-     - 1 to 2400
+     - Greater than 0 up to 2400 (fractional values allowed)
    * - Pixels per side
      - 65,500 at most, the largest JPEG allows
    * - Pixels per image
@@ -275,31 +284,32 @@ Output formats and channels:
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 20 22 23
+   :widths: 41 19 20 20
 
    * - Options
      - ``BitmapFormat``
      - PNG
      - JPEG
-   * - none
+   * - none, or opaque ``background``
      - ``Bgrx``
      - RGB
      - RGB
-   * - ``transparent``
+   * - ``transparent``, or ``background`` alpha < 255
      - ``Bgra``
      - RGBA
      - RGB
-   * - ``grayscale``
+   * - ``grayscale`` (opaque)
      - ``Gray``
      - grey
      - grey
-   * - ``transparent`` and ``grayscale``
+   * - ``grayscale`` with ``transparent`` or alpha < 255
      - ``Bgra`` (grey channels)
      - RGBA
      - RGB
 
 Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws ``Bgra`` bitmaps
-on white.
+on white. ``grayscale: true`` passes ``FPDF_GRAYSCALE`` to PDFium for PDF content and converts any
+coloured background or form widget to grey.
 
 **Raw pixels.**
    Passing :php:meth:`Bitmap::pixels <Pdfium\\Bitmap::pixels>` directly to Imagick, GD or an OCR

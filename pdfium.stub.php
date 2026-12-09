@@ -1391,25 +1391,32 @@ final class Page
     public function text(): string {}
 
     /**
-     * Renders the page, on white unless $transparent is true. Each side is
-     * max(1, round(points * $dpi / 72)) pixels.
+     * Renders the page, on $background if given, transparent if $transparent is true, or white.
+     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
      *
+     * @param float $dpi resolution, finite, greater than 0 and at most 2400
      * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
      *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
      *        with background outside the page, and the image size limits apply to it, not the whole page
      * @param bool $transparent render on a transparent background instead: PNG keeps the alpha channel;
-     *        JPEG has none, so it is drawn on white
+     *        JPEG has none, so it is drawn on white. Ignored when $background is given
      * @param bool $annotations draw annotations and form fields. Form fields, and annotations of most
      *        types, that have no appearance stream get one, and on a /NeedAppearances form the fields'
      *        streams can be replaced; save() and toString() then include them. false leaves the
      *        document unchanged
-     * @param bool $grayscale render in grey: Gray format (one channel in PNG and JPEG) when opaque,
-     *        or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white) when $transparent is true
+     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
+     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
+     *        when transparent or $background has alpha below 255
+     * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
+     *        page's own rotation
+     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
+     *        straight alpha
      *
-     * @throws \ValueError when $dpi is outside 1..2400, the image would exceed 65,500 pixels a side or
-     *         100,000,000 pixels, the whole page would exceed 4,194,304 pixels a side with $region, or
-     *         $region has no width or height, does not overlap the page, or has a side unset or one its
-     *         constructor refuses
+     * @throws \ValueError when $dpi is not finite or outside > 0..2400, $rotation is not 0, 90, 180
+     *         or 270, $background has a component unset or outside 0..255, the image would exceed
+     *         65,500 pixels a side or 100,000,000 pixels, the whole page would exceed 4,194,304
+     *         pixels a side with $region, or $region has no width or height, does not overlap the
+     *         page, or has a side unset or one its constructor refuses
      * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
      *         bitmap (4 bytes a pixel, 1 in opaque grayscale) counts against memory_limit for as long
      *         as the Bitmap lives
@@ -1417,11 +1424,13 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function render(
-        int $dpi = 150,
+        float $dpi = 150,
         ?Rect $region = null,
         bool $transparent = false,
         bool $annotations = true,
         bool $grayscale = false,
+        int $rotation = 0,
+        ?Color $background = null,
     ): Bitmap {}
 
     /**

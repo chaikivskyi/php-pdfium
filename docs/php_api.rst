@@ -1070,25 +1070,33 @@ Pages
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: render(int $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false) -> Bitmap
+   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null) -> Bitmap
 
       Renders the page to a bitmap. See :ref:`rendering`.
 
-      :param int $dpi: Resolution, from 1 to 2400.
+      :param float $dpi: Resolution, finite, greater than ``0`` and at most ``2400``.
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
-      :param bool $transparent: Render on a transparent background instead of white.
+      :param bool $transparent: Render on a transparent background instead of white. Ignored when
+         ``$background`` is given.
       :param bool $annotations: Draw annotations and form fields. This can generate appearance
          streams stored in the document (and replace existing ones on forms with
          ``/NeedAppearances true``); pass ``false`` to leave the document unchanged. See
          :ref:`pdfium-defaults` and :ref:`annotations`.
-      :param bool $grayscale: Render in grey: ``Gray`` format (one channel in PNG and JPEG) when
-         opaque, or ``Bgra`` with equal grey channels (RGBA PNG, RGB JPEG on white) when
-         ``$transparent`` is ``true``.
+      :param bool $grayscale: Render in grey using PDFium's ``FPDF_GRAYSCALE`` mode: ``Gray``
+         format (one channel in PNG and JPEG) when opaque, or ``Bgra`` with equal grey channels
+         (RGBA PNG, RGB JPEG on white) when transparent or ``$background`` has alpha below
+         ``255``.
+      :param int $rotation: Extra clockwise rotation in degrees (``0``, ``90``, ``180`` or
+         ``270``), added to the page's own rotation.
+      :param ?Color $background: Background colour; alpha below ``255`` gives a ``Bgra`` bitmap
+         with straight alpha.
       :rtype: Bitmap
-      :throws \\ValueError: The DPI is out of range, a limit in :ref:`rendering` is exceeded, or the
-         region has no width or height, does not overlap the page, or has a side unset or one its
-         constructor refuses, as in one made without its constructor.
+      :throws \\ValueError: The DPI is not finite or outside ``> 0..2400``, ``$rotation`` is not
+         ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component unset or outside
+         ``0..255``, a limit in :ref:`rendering` is exceeded, or ``$region`` has no width or
+         height, does not overlap the page, or has a side unset or one its constructor refuses,
+         as in one made without its constructor.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.

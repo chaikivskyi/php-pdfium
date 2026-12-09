@@ -14,12 +14,17 @@ Unreleased
   PDF page points from a render-time transform snapshot.
 - Enum ``RenderTarget`` (``Screen``, ``Print``) and ``ColorScheme`` value class for path and text
   recolouring.
+- ``Page::render()`` now accepts fractional ``float $dpi`` (``> 0`` to ``2400``), extra clockwise
+  ``int $rotation`` (``0``, ``90``, ``180`` or ``270``), and custom ``?Color $background`` (alpha
+  below ``255`` returns ``BitmapFormat::Bgra``).
 
 .. rubric:: Changes
 
 - ``Page::render(transparent: true, grayscale: true)`` now returns a ``BitmapFormat::Bgra`` bitmap
   (grey RGB channels with straight alpha, 4 bytes per pixel) instead of a 2-channel grey-and-alpha
   buffer, so ``toPng()`` writes RGBA and ``toJpeg()`` writes RGB on white.
+- ``Page::render(grayscale: true)`` now passes ``FPDF_GRAYSCALE`` to PDFium for PDF content, so
+  grey pixel values can shift by ±1 compared to v0.5.0.
 
 
 v0.5.0 (2026-12-06)
