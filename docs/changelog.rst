@@ -16,8 +16,10 @@ Unreleased
   recolouring.
 - ``Page::render()`` now accepts fractional ``float $dpi`` (``> 0`` to ``2400``), extra clockwise
   ``int $rotation`` (``0``, ``90``, ``180`` or ``270``), custom ``?Color $background`` (alpha
-  below ``255`` returns ``BitmapFormat::Bgra``), ``?ColorScheme $colorScheme``, and
-  ``bool $fillToStroke`` for recolouring paths and text via progressive rendering.
+  below ``255`` returns ``BitmapFormat::Bgra``), ``?ColorScheme $colorScheme``,
+  ``bool $fillToStroke``, ``RenderTarget $target``, ``bool $smoothText``, ``bool $smoothImages``,
+  ``bool $smoothPaths``, ``bool $forceHalftone``, ``bool $limitImageCache``, ``?bool $forms``
+  (separating form widgets from non-widget annotations) and explicit ``?BitmapFormat $format``.
 
 .. rubric:: Changes
 

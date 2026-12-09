@@ -1070,7 +1070,7 @@ Pages
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, ?ColorScheme $colorScheme = null, bool $fillToStroke = false) -> Bitmap
+   .. php:method:: render(float $dpi = 150, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, ?ColorScheme $colorScheme = null, bool $fillToStroke = false, RenderTarget $target = RenderTarget::Screen, bool $smoothText = true, bool $smoothImages = true, bool $smoothPaths = true, bool $forceHalftone = false, bool $limitImageCache = false, ?bool $forms = null, ?BitmapFormat $format = null) -> Bitmap
 
       Renders the page to a bitmap. See :ref:`rendering`.
 
@@ -1078,23 +1078,35 @@ Pages
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
       :param bool $transparent: Render on a transparent background instead of white. Ignored when
-         ``$background`` is given.
-      :param bool $annotations: Draw annotations and form fields. This can generate appearance
-         streams stored in the document (and replace existing ones on forms with
-         ``/NeedAppearances true``); pass ``false`` to leave the document unchanged. See
-         :ref:`pdfium-defaults` and :ref:`annotations`.
+         ``$background`` is given or ``$format`` picks an opaque layout.
+      :param bool $annotations: Draw non-widget annotations. Generates appearance streams stored in
+         the document for annotations of most types that have none; pass ``false`` to skip them
+         and leave them unchanged. See :ref:`pdfium-defaults` and :ref:`annotations`.
       :param bool $grayscale: Render in grey using PDFium's ``FPDF_GRAYSCALE`` mode: ``Gray``
          format (one channel in PNG and JPEG) when opaque, or ``Bgra`` with equal grey channels
          (RGBA PNG, RGB JPEG on white) when transparent or ``$background`` has alpha below
-         ``255``.
+         ``255``, unless ``$format`` overrides it.
       :param int $rotation: Extra clockwise rotation in degrees (``0``, ``90``, ``180`` or
          ``270``), added to the page's own rotation.
       :param ?Color $background: Background colour; alpha below ``255`` gives a ``Bgra`` bitmap
-         with straight alpha.
+         with straight alpha unless ``$format`` picks an opaque layout.
       :param ?ColorScheme $colorScheme: Replace path and text colours via PDFium's progressive
          renderer.
       :param bool $fillToStroke: Stroke filled paths instead of filling them. Applies only when
          ``$colorScheme`` is given.
+      :param RenderTarget $target: Target output: ``RenderTarget::Screen`` or
+         ``RenderTarget::Print`` (passes ``FPDF_PRINTING`` to PDFium).
+      :param bool $smoothText: Anti-alias text.
+      :param bool $smoothImages: Smooth scaled images.
+      :param bool $smoothPaths: Anti-alias vector paths.
+      :param bool $forceHalftone: Always use halftone dithering when stretching images.
+      :param bool $limitImageCache: Limit PDFium's image cache during rendering.
+      :param ?bool $forms: Draw form widgets; ``null`` follows ``$annotations``. Passing ``true``
+         sets up form support and can generate or replace form appearance streams stored in the
+         document.
+      :param ?BitmapFormat $format: Explicit pixel layout (``Gray``, ``Bgr``, ``Bgrx`` or
+         ``Bgra``). ``null`` chooses ``Gray`` when opaque ``$grayscale``, ``Bgra`` when transparent
+         or ``$background`` has alpha below ``255``, or ``Bgrx`` otherwise.
       :rtype: Bitmap
       :throws \\ValueError: The DPI is not finite or outside ``> 0..2400``, ``$rotation`` is not
          ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component unset or outside

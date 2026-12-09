@@ -224,8 +224,12 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - White background, no transparency
      - Transparent background (ignored when ``background`` is set)
    * - ``annotations: false``
-     - Annotations and form fields drawn
-     - Only the page's content
+     - Non-widget annotations and form fields drawn
+     - Omits non-widget annotations (and form fields when ``forms`` is ``null``)
+   * - ``forms``
+     - ``null`` (follows ``annotations``)
+     - ``false`` omits form widgets and leaves the document unchanged; ``true`` draws form
+       widgets even when ``annotations: false``
    * - ``grayscale: true``
      - Colour
      - Grey (via ``FPDF_GRAYSCALE``)
@@ -241,6 +245,29 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
    * - ``fillToStroke: true``
      - Filled paths filled normally
      - Strokes filled paths instead of filling them (ignored when ``colorScheme`` is ``null``)
+   * - ``target``
+     - ``RenderTarget::Screen``
+     - ``RenderTarget::Print`` sets ``FPDF_PRINTING`` (draws print-only and skips screen-only
+       annotations)
+   * - ``smoothText: false``
+     - Anti-aliased text
+     - Disables text anti-aliasing
+   * - ``smoothImages: false``
+     - Smoothed scaled images
+     - Disables image smoothing
+   * - ``smoothPaths: false``
+     - Anti-aliased paths
+     - Disables vector path anti-aliasing
+   * - ``forceHalftone: true``
+     - Default image stretching
+     - Forces halftone dithering for image stretching
+   * - ``limitImageCache: true``
+     - Uncapped image cache
+     - Limits PDFium's image cache during the render
+   * - ``format``
+     - ``null`` (auto-selected)
+     - Explicit :php:class:`BitmapFormat <Pdfium\\BitmapFormat>`; opaque formats ignore
+       ``transparent`` and background alpha
 
 The image size is ``points × dpi / 72``, rounded, and at least 1 pixel; width and height swap
 when ``rotation`` is ``90`` or ``270``. An A4 page (595.28 × 841.89 points) at 150 DPI gives
@@ -316,6 +343,12 @@ Output formats and channels:
 Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws ``Bgra`` bitmaps
 on white. ``grayscale: true`` passes ``FPDF_GRAYSCALE`` to PDFium for PDF content and converts any
 coloured background or form widget to grey.
+
+An explicit ``format`` overrides the automatic layout: ``Bgr``, ``Bgrx`` and ``Gray`` ignore
+``transparent`` and background alpha below ``255``, while ``Bgra`` keeps an alpha channel even on
+an opaque background (with alpha ``255``). Passing ``format: BitmapFormat::Gray`` with
+``grayscale: false`` converts the colour render to luminance, which can differ by ±1 from
+``grayscale: true``.
 
 **Raw pixels.**
    Passing :php:meth:`Bitmap::pixels <Pdfium\\Bitmap::pixels>` directly to Imagick, GD or an OCR

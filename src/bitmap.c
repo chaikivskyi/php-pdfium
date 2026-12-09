@@ -101,6 +101,18 @@ static zend_object *format_to_enum(int format)
 	return zend_enum_get_case_cstr(pdfium_ce_bitmap_format, PDFIUM_CASE_NAME(format_cases, format - FPDFBitmap_Gray));
 }
 
+static int target_from_enum(zend_object *case_obj)
+{
+	zend_string *name = Z_STR_P(zend_enum_fetch_case_name(case_obj));
+
+	return zend_string_equals_cstr(name, "Print", strlen("Print")) ? 1 : 0;
+}
+
+static int render_target_of(zend_object *target_obj)
+{
+	return target_obj ? target_from_enum(target_obj) : 0;
+}
+
 static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_arg, uint32_t h_arg)
 {
 	if (width < 1 || width > JPEG_MAX_DIMENSION) {
@@ -146,10 +158,10 @@ static void *compact_gray(unsigned char *pixels, size_t count)
 	return erealloc(pixels, count);
 }
 
-static void desaturate_bgra(unsigned char *pixels, size_t count)
+static void desaturate(unsigned char *pixels, size_t count, int step)
 {
 	for (size_t i = 0; i < count; i++) {
-		unsigned char *p = pixels + i * 4;
+		unsigned char *p = pixels + i * (size_t) step;
 		unsigned char g = luma(p);
 
 		p[0] = p[1] = p[2] = g;
@@ -291,7 +303,8 @@ static int render_flags(const render_opts *o, bool fill_to_stroke)
 
 static bool render_surface_open(render_surface *s, int w, int h, int out_format, const unsigned char *bg, bool grayscale)
 {
-	int render_format = out_format == FPDFBitmap_BGRA ? FPDFBitmap_BGRA : FPDFBitmap_BGRx;
+	int render_format = (out_format == FPDFBitmap_BGRA || out_format == FPDFBitmap_BGR)
+		? out_format : FPDFBitmap_BGRx;
 	int render_bpp = format_bpp(render_format);
 	size_t count = (size_t) w * (size_t) h;
 
@@ -337,7 +350,7 @@ static void render_surface_finish(zval *return_value, render_surface *s, int w, 
 	if (s->out_format == FPDFBitmap_Gray) {
 		pixels = compact_gray(pixels, count);
 	} else if (s->grayscale) {
-		desaturate_bgra(pixels, count);
+		desaturate(pixels, count, format_bpp(s->out_format));
 	}
 	pdfium_bitmap *img = bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(s->out_format), s->out_format);
 
@@ -358,6 +371,9 @@ ZEND_METHOD(Pdfium_Page, render)
 	unsigned char bg[COLOR_SLOTS];
 	zval *color_scheme = NULL;
 	bool fill_to_stroke = false;
+	zend_object *target_obj = NULL;
+	bool forms = false;
+	bool forms_is_null = true;
 	FPDF_COLORSCHEME scheme;
 	render_opts opts = {
 		.annotations = true,
@@ -366,7 +382,7 @@ ZEND_METHOD(Pdfium_Page, render)
 		.smooth_paths = true,
 	};
 
-	ZEND_PARSE_PARAMETERS_START(0, 9)
+	ZEND_PARSE_PARAMETERS_START(0, 17)
 		Z_PARAM_OPTIONAL
 		Z_PARAM_DOUBLE(dpi)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(region, pdfium_ce_rect)
@@ -377,7 +393,17 @@ ZEND_METHOD(Pdfium_Page, render)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(opts.background, pdfium_ce_color)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(color_scheme, pdfium_ce_color_scheme)
 		Z_PARAM_BOOL(fill_to_stroke)
+		Z_PARAM_OBJ_OF_CLASS(target_obj, pdfium_ce_render_target)
+		Z_PARAM_BOOL(opts.smooth_text)
+		Z_PARAM_BOOL(opts.smooth_images)
+		Z_PARAM_BOOL(opts.smooth_paths)
+		Z_PARAM_BOOL(opts.force_halftone)
+		Z_PARAM_BOOL(opts.limit_image_cache)
+		Z_PARAM_BOOL_OR_NULL(forms, forms_is_null)
+		Z_PARAM_OBJ_OF_CLASS_OR_NULL(opts.format_obj, pdfium_ce_bitmap_format)
 	ZEND_PARSE_PARAMETERS_END();
+
+	opts.target = render_target_of(target_obj);
 
 	if (!pdfium_page_live(p)) {
 		RETURN_THROWS();
@@ -453,7 +479,8 @@ ZEND_METHOD(Pdfium_Page, render)
 	if (!render_surface_open(&s, w, h, out_format, bg, opts.grayscale)) {
 		RETURN_THROWS();
 	}
-	FPDF_FORMHANDLE form = opts.annotations ? pdfium_page_form(p) : NULL;
+	bool draw_forms = forms_is_null ? opts.annotations : forms;
+	FPDF_FORMHANDLE form = draw_forms ? pdfium_page_form(p) : NULL;
 	int flags = render_flags(&opts, fill_to_stroke && color_scheme != NULL);
 
 	if (color_scheme) {

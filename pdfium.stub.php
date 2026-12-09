@@ -1399,21 +1399,31 @@ final class Page
      *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
      *        with background outside the page, and the image size limits apply to it, not the whole page
      * @param bool $transparent render on a transparent background instead: PNG keeps the alpha channel;
-     *        JPEG has none, so it is drawn on white. Ignored when $background is given
-     * @param bool $annotations draw annotations and form fields. Form fields, and annotations of most
-     *        types, that have no appearance stream get one, and on a /NeedAppearances form the fields'
-     *        streams can be replaced; save() and toString() then include them. false leaves the
-     *        document unchanged
+     *        JPEG has none, so it is drawn on white. Ignored when $background is given or $format is
+     *        an opaque format
+     * @param bool $annotations draw non-widget annotations. Annotations of most types that have no
+     *        appearance stream get one; save() and toString() then include them. false leaves them
+     *        undrawn and unchanged
      * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
      *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
-     *        when transparent or $background has alpha below 255
+     *        when transparent or $background has alpha below 255, unless $format overrides it
      * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
      *        page's own rotation
      * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
-     *        straight alpha
+     *        straight alpha unless $format picks an opaque format
      * @param ColorScheme|null $colorScheme replace path and text colours using progressive rendering
      * @param bool $fillToStroke stroke filled paths instead of filling them; applies only when
      *        $colorScheme is given
+     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
+     * @param bool $smoothText anti-alias text
+     * @param bool $smoothImages smooth/interpolate scaled images
+     * @param bool $smoothPaths anti-alias vector paths
+     * @param bool $forceHalftone force halftone dithering for image stretching
+     * @param bool $limitImageCache limit the image cache size during rendering
+     * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
+     *        and can generate or replace form appearance streams stored in the document
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
+     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise
      *
      * @throws \ValueError when $dpi is not finite or outside > 0..2400, $rotation is not 0, 90, 180
      *         or 270, $background has a component unset or outside 0..255, $colorScheme has an unset
@@ -1422,7 +1432,7 @@ final class Page
      *         $region, or $region has no width or height, does not overlap the page, or has a side
      *         unset or one its constructor refuses
      * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
-     *         bitmap (4 bytes a pixel, 1 in opaque grayscale) counts against memory_limit for as long
+     *         bitmap (4 bytes a pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long
      *         as the Bitmap lives
      * @throws PdfiumException when the page was deleted from its document, its position is unknown
      *         after a failed edit, or progressive rendering fails
@@ -1438,6 +1448,14 @@ final class Page
         ?Color $background = null,
         ?ColorScheme $colorScheme = null,
         bool $fillToStroke = false,
+        RenderTarget $target = RenderTarget::Screen,
+        bool $smoothText = true,
+        bool $smoothImages = true,
+        bool $smoothPaths = true,
+        bool $forceHalftone = false,
+        bool $limitImageCache = false,
+        ?bool $forms = null,
+        ?BitmapFormat $format = null,
     ): Bitmap {}
 
     /**
