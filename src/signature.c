@@ -114,10 +114,10 @@ static bool signature_fill(FPDF_SIGNATURE sig, zend_object *obj)
 	}
 	ZVAL_EMPTY_ARRAY(pdfium_slot(obj, SIG_BYTE_RANGE));
 
-	if (!contents_fill(sig, pdfium_slot(obj, SIG_CONTENTS))
-		|| !byte_range_fill(sig, pdfium_slot(obj, SIG_BYTE_RANGE))
-		|| !ascii_fill(FPDFSignatureObj_GetSubFilter, sig, pdfium_slot(obj, SIG_SUB_FILTER))
-		|| !ascii_fill(FPDFSignatureObj_GetTime, sig, pdfium_slot(obj, SIG_TIME))) {
+	if (!contents_fill(sig, pdfium_slot(obj, SIG_CONTENTS)) ||
+		!byte_range_fill(sig, pdfium_slot(obj, SIG_BYTE_RANGE)) ||
+		!ascii_fill(FPDFSignatureObj_GetSubFilter, sig, pdfium_slot(obj, SIG_SUB_FILTER)) ||
+		!ascii_fill(FPDFSignatureObj_GetTime, sig, pdfium_slot(obj, SIG_TIME))) {
 		return false;
 	}
 	zend_string *reason = pdfium_utf16le_fetch_under_limit(reason_get, (void *) sig, &used, &oom);

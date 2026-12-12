@@ -27,7 +27,10 @@ static unsigned long relationship_get(void *att, unsigned short *buf, unsigned l
 	return FPDFAttachment_GetAFRelationship(att, buf, len);
 }
 
-typedef struct { FPDF_ATTACHMENT att; FPDF_BYTESTRING key; } param_source;
+typedef struct {
+	FPDF_ATTACHMENT att;
+	FPDF_BYTESTRING key;
+} param_source;
 
 static unsigned long param_get(void *source, unsigned short *buf, unsigned long len)
 {
@@ -36,9 +39,21 @@ static unsigned long param_get(void *source, unsigned short *buf, unsigned long 
 	return FPDFAttachment_GetStringValue(p->att, p->key, buf, len);
 }
 
-enum { META_DESCRIPTION, META_SUBTYPE, META_AF_RELATIONSHIP, META_CREATION_DATE, META_MOD_DATE, META_CHECKSUM, META_SLOTS };
+enum {
+	META_DESCRIPTION,
+	META_SUBTYPE,
+	META_AF_RELATIONSHIP,
+	META_CREATION_DATE,
+	META_MOD_DATE,
+	META_CHECKSUM,
+	META_SLOTS
+};
 
-static const struct { pdfium_utf16le_getter get; FPDF_BYTESTRING key; const char *what; } meta_fields[META_SLOTS] = {
+static const struct {
+	pdfium_utf16le_getter get;
+	FPDF_BYTESTRING key;
+	const char *what;
+} meta_fields[META_SLOTS] = {
 	[META_DESCRIPTION] = {description_get, NULL, "description"},
 	[META_SUBTYPE] = {subtype_get, NULL, "subtype"},
 	[META_AF_RELATIONSHIP] = {relationship_get, NULL, "afRelationship"},
@@ -59,7 +74,8 @@ ZEND_METHOD(Pdfium_AttachmentMetadata, __construct)
 
 bool pdfium_attachment_slots_match(void)
 {
-	return pdfium_slots_named(pdfium_ce_attachment_metadata, "description subtype afRelationship creationDate modDate checksum");
+	return pdfium_slots_named(pdfium_ce_attachment_metadata,
+		"description subtype afRelationship creationDate modDate checksum");
 }
 
 static zend_object *attachment_new(pdfium_doc_handle *h, int index, FPDF_ATTACHMENT att)
@@ -102,7 +118,9 @@ static pdfium_attachment *attachment_current(zval *self)
 
 	if (a->changes != a->h->attachment_changes) {
 		zend_throw_exception(pdfium_ce_exception,
-			"The document's attachments changed since this Attachment was fetched; fetch it again", 0);
+			"The document's attachments changed since this "
+			"Attachment was fetched; fetch it again",
+			0);
 		return NULL;
 	}
 	return a;
@@ -166,7 +184,7 @@ ZEND_METHOD(Pdfium_Document, attachment)
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_enter()) {
@@ -247,10 +265,11 @@ void pdfium_attachment_args_free(unsigned short *wname, unsigned short *wdesc)
 	}
 }
 
-bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string *contents, const unsigned short *description)
+bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string *contents,
+	const unsigned short *description)
 {
-	return FPDFAttachment_SetFile(att, doc, ZSTR_VAL(contents), (unsigned long) ZSTR_LEN(contents))
-		&& (!description || FPDFAttachment_SetDescription(att, description));
+	return FPDFAttachment_SetFile(att, doc, ZSTR_VAL(contents), (unsigned long) ZSTR_LEN(contents)) &&
+		(!description || FPDFAttachment_SetDescription(att, description));
 }
 
 ZEND_METHOD(Pdfium_Document, addAttachment)
@@ -260,10 +279,10 @@ ZEND_METHOD(Pdfium_Document, addAttachment)
 	unsigned short *wname, *wdesc;
 
 	ZEND_PARSE_PARAMETERS_START(2, 3)
-		Z_PARAM_STR(name)
-		Z_PARAM_STR(contents)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_STR_OR_NULL(description)
+	Z_PARAM_STR(name)
+	Z_PARAM_STR(contents)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_STR_OR_NULL(description)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_attachment_args(name, contents, description, &wname, &wdesc)) {
@@ -276,14 +295,17 @@ ZEND_METHOD(Pdfium_Document, addAttachment)
 	if (entered) {
 		att = FPDFDoc_AddAttachment(h->doc, wname);
 		if (!att) {
-			fail = "Cannot add the attachment: the name may already be used, or the document's attachment list cannot take it";
+			fail = "Cannot add the attachment: the name may already be used, or the "
+				   "document's attachment list cannot take it";
 		} else {
 			h->attachment_changes++;
 			if (!pdfium_attachment_fill(att, h->doc, contents, wdesc)) {
 				int index = attachment_index_of(h->doc, att);
 
-				fail = index >= 0 && FPDFDoc_DeleteAttachment(h->doc, index) ? "Cannot store the attachment's contents or description"
-					: "Cannot store the attachment's contents or description, and the entry PDFium added stays in the document";
+				fail = index >= 0 && FPDFDoc_DeleteAttachment(h->doc, index)
+					? "Cannot store the attachment's contents or description"
+					: "Cannot store the attachment's contents or description, "
+					  "and the entry PDFium added stays in the document";
 			}
 		}
 		pdfium_leave();
@@ -305,7 +327,7 @@ ZEND_METHOD(Pdfium_Document, deleteAttachment)
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_enter()) {
@@ -495,7 +517,7 @@ ZEND_METHOD(Pdfium_Attachment, setContents)
 	zend_string *contents;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(contents)
+	Z_PARAM_STR(contents)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!contents_fit(contents, 1)) {
@@ -520,7 +542,7 @@ ZEND_METHOD(Pdfium_Attachment, setDescription)
 	zend_string *description;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(description)
+	Z_PARAM_STR(description)
 	ZEND_PARSE_PARAMETERS_END();
 
 	unsigned short *wdesc = pdfium_pdf_text_arg(description, 1, "The attachment description needs");
@@ -596,8 +618,8 @@ ZEND_METHOD(Pdfium_Attachment, setStringValue)
 	zend_string *key, *value;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_STR(key)
-		Z_PARAM_STR(value)
+	Z_PARAM_STR(key)
+	Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_c_string_arg(key, 1)) {
@@ -620,7 +642,10 @@ ZEND_METHOD(Pdfium_Attachment, setStringValue)
 		RETURN_THROWS();
 	}
 	if (!done) {
-		zend_throw_exception(pdfium_ce_exception, "Cannot set the attachment's value: it has no embedded file, or the file has no /Params dictionary", 0);
+		zend_throw_exception(pdfium_ce_exception,
+			"Cannot set the attachment's value: it has no "
+			"embedded file, or the file has no /Params dictionary",
+			0);
 		RETURN_THROWS();
 	}
 }

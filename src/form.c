@@ -18,7 +18,14 @@ typedef struct {
 static const char *const form_type_cases[] = {"None", "AcroForm", "XfaFull", "XfaForeground"};
 
 static const char *const field_type_cases[] = {
-	"Unknown", "PushButton", "Checkbox", "RadioButton", "ComboBox", "ListBox", "Text", "Signature",
+	"Unknown",
+	"PushButton",
+	"Checkbox",
+	"RadioButton",
+	"ComboBox",
+	"ListBox",
+	"Text",
+	"Signature",
 };
 
 static unsigned long name_get(void *source, unsigned short *buf, unsigned long len)
@@ -73,8 +80,10 @@ ZEND_METHOD(Pdfium_FormFieldFlags, __construct)
 
 bool pdfium_form_slots_match(void)
 {
-	return pdfium_slots_named(pdfium_ce_form_field_option, "label selected")
-		&& pdfium_slots_named(pdfium_ce_form_field_flags, "readOnly required noExport multiline password editable multiSelect");
+	return pdfium_slots_named(pdfium_ce_form_field_option, "label selected") &&
+		pdfium_slots_named(pdfium_ce_form_field_flags,
+			"readOnly required noExport multiline password "
+			"editable multiSelect");
 }
 
 static zend_object *field_new(pdfium_page *p, FPDF_ANNOTATION annot)
@@ -145,7 +154,8 @@ static bool field_enter(zval *self, field_span *s)
 	s->annot = f->annot;
 	if (f->gone || FPDFAnnot_GetSubtype(s->annot) != FPDF_ANNOT_WIDGET) {
 		pdfium_leave();
-		zend_throw_exception(pdfium_ce_exception, "The form field is gone: its widget was removed or its page flattened", 0);
+		zend_throw_exception(pdfium_ce_exception,
+			"The form field is gone: its widget was removed or its page flattened", 0);
 		return false;
 	}
 	f->ph->h->fill = (pdfium_fill) {f->ph->page, f->ph->index, NULL, 0, false};
@@ -211,7 +221,8 @@ static void string_method(INTERNAL_FUNCTION_PARAMETERS, pdfium_utf16le_getter ge
 
 	field_leave(&s);
 	if (oom) {
-		zend_throw_exception(pdfium_ce_memory_exception, "The form field needs more memory than memory_limit leaves", 0);
+		zend_throw_exception(pdfium_ce_memory_exception, "The form field needs more memory than memory_limit leaves",
+			0);
 		RETURN_THROWS();
 	}
 	zend_string *str = units_finish(units, count);
@@ -258,8 +269,8 @@ ZEND_METHOD(Pdfium_Page, formFields)
 	if (count < 0) {
 		count = 0;
 	}
-	if (!pdfium_memory_fits((size_t) count * (sizeof(FPDF_ANNOTATION) + sizeof(pdfium_form_field) + sizeof(zval)))
-		|| (count && !(widgets = malloc((size_t) count * sizeof(FPDF_ANNOTATION))))) {
+	if (!pdfium_memory_fits((size_t) count * (sizeof(FPDF_ANNOTATION) + sizeof(pdfium_form_field) + sizeof(zval))) ||
+		(count && !(widgets = malloc((size_t) count * sizeof(FPDF_ANNOTATION))))) {
 		oom = "The form fields need";
 	} else {
 		for (int i = 0; i < count; i++) {
@@ -295,8 +306,8 @@ ZEND_METHOD(Pdfium_Page, formFieldAt)
 	double x, y;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(x)
-		Z_PARAM_DOUBLE(y)
+	Z_PARAM_DOUBLE(x)
+	Z_PARAM_DOUBLE(y)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!zend_finite(x) || !zend_finite(y)) {
@@ -328,8 +339,8 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	FPDF_PAGE fresh = NULL;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_BOOL(for_print)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(for_print)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_enter(ZEND_THIS)) {
@@ -394,7 +405,11 @@ ZEND_METHOD(Pdfium_FormField, flags)
 	}
 }
 
-typedef struct { unsigned short *units; size_t count; bool selected; } option_label;
+typedef struct {
+	unsigned short *units;
+	size_t count;
+	bool selected;
+} option_label;
 
 ZEND_METHOD(Pdfium_FormField, options)
 {
@@ -407,7 +422,9 @@ ZEND_METHOD(Pdfium_FormField, options)
 		RETURN_THROWS();
 	}
 	int type = FPDFAnnot_GetFormFieldType(s.form, s.annot);
-	int count = type == FPDF_FORMFIELD_COMBOBOX || type == FPDF_FORMFIELD_LISTBOX ? FPDFAnnot_GetOptionCount(s.form, s.annot) : 0;
+	int count = type == FPDF_FORMFIELD_COMBOBOX || type == FPDF_FORMFIELD_LISTBOX
+		? FPDFAnnot_GetOptionCount(s.form, s.annot)
+		: 0;
 
 	if (count < 0) {
 		count = 0;
@@ -430,7 +447,8 @@ ZEND_METHOD(Pdfium_FormField, options)
 			free(labels[i].units);
 		}
 		free(labels);
-		zend_throw_exception(pdfium_ce_memory_exception, "The form field options need more memory than memory_limit leaves", 0);
+		zend_throw_exception(pdfium_ce_memory_exception,
+			"The form field options need more memory than memory_limit leaves", 0);
 		RETURN_THROWS();
 	}
 	array_init_size(return_value, (uint32_t) count);
@@ -450,8 +468,8 @@ static void wrong_type(const char *action, int type, const char *tail)
 {
 	const char *name = PDFIUM_CASE_NAME(field_type_cases, type);
 
-	zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot %s %s %s field%s", action, strchr("AEIOU", name[0]) ? "an" : "a",
-		name, tail);
+	zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot %s %s %s field%s", action,
+		strchr("AEIOU", name[0]) ? "an" : "a", name, tail);
 }
 
 ZEND_METHOD(Pdfium_FormField, setValue)
@@ -460,7 +478,7 @@ ZEND_METHOD(Pdfium_FormField, setValue)
 	field_span s;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(value)
+	Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
 	unsigned short *units = pdfium_utf16_arg(value, 1, "The form field needs");
@@ -474,13 +492,14 @@ ZEND_METHOD(Pdfium_FormField, setValue)
 	}
 	int type = FPDFAnnot_GetFormFieldType(s.form, s.annot);
 	bool combo = type == FPDF_FORMFIELD_COMBOBOX;
-	bool takes_text = type == FPDF_FORMFIELD_TEXTFIELD || (combo && (FPDFAnnot_GetFormFieldFlags(s.form, s.annot) & FPDF_FORMFLAG_CHOICE_EDIT));
+	bool takes_text = type == FPDF_FORMFIELD_TEXTFIELD ||
+		(combo && (FPDFAnnot_GetFormFieldFlags(s.form, s.annot) & FPDF_FORMFLAG_CHOICE_EDIT));
 	const char *fail = NULL;
 
 	if (takes_text) {
 		s.ph->h->fill.editing = true;
-		if (FORM_SetFocusedAnnot(s.form, s.annot) && FORM_SelectAllText(s.form, s.ph->page)
-			&& FORM_OnChar(s.form, s.ph->page, '\b', 0)) {
+		if (FORM_SetFocusedAnnot(s.form, s.annot) && FORM_SelectAllText(s.form, s.ph->page) &&
+			FORM_OnChar(s.form, s.ph->page, '\b', 0)) {
 			FORM_ReplaceSelection(s.form, s.ph->page, units);
 		} else {
 			fail = "PDFium refused to edit the field";
@@ -504,8 +523,8 @@ ZEND_METHOD(Pdfium_FormField, setChecked)
 	field_span s;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_BOOL(checked)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(checked)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!field_enter(ZEND_THIS, &s)) {
@@ -524,7 +543,8 @@ ZEND_METHOD(Pdfium_FormField, setChecked)
 		s.ph->h->fill.editing = false;
 		if (!fail && (bool) FPDFAnnot_IsChecked(s.form, s.annot) != checked) {
 			fail = FPDFAnnot_GetFormFieldFlags(s.form, s.annot) & FPDF_FORMFLAG_READONLY
-				? "PDFium did not change the field; it is read-only" : "PDFium did not change the field";
+				? "PDFium did not change the field; it is read-only"
+				: "PDFium did not change the field";
 		}
 	}
 	field_leave(&s);
@@ -544,9 +564,9 @@ ZEND_METHOD(Pdfium_FormField, select)
 	field_span s;
 
 	ZEND_PARSE_PARAMETERS_START(1, 2)
-		Z_PARAM_LONG(option)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_BOOL(selected)
+	Z_PARAM_LONG(option)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(selected)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!field_enter(ZEND_THIS, &s)) {

@@ -59,7 +59,8 @@ zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *s
 	return pdfium_utf16le_fetch_under_limit_sized(get, source, get(source, NULL, 0), used, oom);
 }
 
-zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes, size_t *used, bool *oom)
+zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes,
+	size_t *used, bool *oom)
 {
 	if (bytes <= 2) {
 		return NULL;
@@ -138,9 +139,46 @@ unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count)
 static bool pdf_doc_encodes(unsigned int cp)
 {
 	static const unsigned short high[] = {
-		0x0131, 0x0141, 0x0142, 0x0152, 0x0153, 0x0160, 0x0161, 0x0178, 0x017D, 0x017E, 0x0192, 0x02C6, 0x02C7, 0x02D8,
-		0x02D9, 0x02DA, 0x02DB, 0x02DC, 0x02DD, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2020,
-		0x2021, 0x2022, 0x2026, 0x2030, 0x2039, 0x203A, 0x2044, 0x20AC, 0x2122, 0x2212, 0xFB01, 0xFB02,
+		0x0131,
+		0x0141,
+		0x0142,
+		0x0152,
+		0x0153,
+		0x0160,
+		0x0161,
+		0x0178,
+		0x017D,
+		0x017E,
+		0x0192,
+		0x02C6,
+		0x02C7,
+		0x02D8,
+		0x02D9,
+		0x02DA,
+		0x02DB,
+		0x02DC,
+		0x02DD,
+		0x2013,
+		0x2014,
+		0x2018,
+		0x2019,
+		0x201A,
+		0x201C,
+		0x201D,
+		0x201E,
+		0x2020,
+		0x2021,
+		0x2022,
+		0x2026,
+		0x2030,
+		0x2039,
+		0x203A,
+		0x2044,
+		0x20AC,
+		0x2122,
+		0x2212,
+		0xFB01,
+		0xFB02,
 	};
 	size_t i;
 
@@ -157,8 +195,13 @@ static bool pdf_doc_encodes(unsigned int cp)
 
 const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units)
 {
-	static const struct { const char *bytes; size_t len; } marks[] = {
-		{"\xC3\xBE\xC3\xBF", 4}, {"\xC3\xBF\xC3\xBE", 4}, {"\xC3\xAF\xC2\xBB\xC2\xBF", 6},
+	static const struct {
+		const char *bytes;
+		size_t len;
+	} marks[] = {
+		{"\xC3\xBE\xC3\xBF", 4},
+		{"\xC3\xBF\xC3\xBE", 4},
+		{"\xC3\xAF\xC2\xBB\xC2\xBF", 6},
 	};
 	const unsigned char *bytes = (const unsigned char *) ZSTR_VAL(s);
 	const char *bad = pdfium_utf8_to_utf16le(s, NULL, units);
@@ -185,8 +228,10 @@ const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units)
 			return NULL;
 		}
 	}
-	return "must not start with U+00FE U+00FF, U+00FF U+00FE or U+00EF U+00BB U+00BF while all its characters are in"
-		" PDFDocEncoding, as a PDF reader would read that start as a byte order mark";
+	return "must not start with U+00FE U+00FF, U+00FF U+00FE or U+00EF U+00BB "
+		   "U+00BF while all its characters are in"
+		   " PDFDocEncoding, as a PDF reader would read that start as a byte "
+		   "order mark";
 }
 
 bool pdfium_utf16_arg_units(const zend_string *s, uint32_t arg, size_t *units)

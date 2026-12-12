@@ -39,13 +39,13 @@ ZEND_METHOD(Pdfium_Matrix, __construct)
 	memcpy(m, identity, sizeof(m));
 
 	ZEND_PARSE_PARAMETERS_START(0, MATRIX_SLOTS)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_DOUBLE(m[MATRIX_A])
-		Z_PARAM_DOUBLE(m[MATRIX_B])
-		Z_PARAM_DOUBLE(m[MATRIX_C])
-		Z_PARAM_DOUBLE(m[MATRIX_D])
-		Z_PARAM_DOUBLE(m[MATRIX_E])
-		Z_PARAM_DOUBLE(m[MATRIX_F])
+	Z_PARAM_OPTIONAL
+	Z_PARAM_DOUBLE(m[MATRIX_A])
+	Z_PARAM_DOUBLE(m[MATRIX_B])
+	Z_PARAM_DOUBLE(m[MATRIX_C])
+	Z_PARAM_DOUBLE(m[MATRIX_D])
+	Z_PARAM_DOUBLE(m[MATRIX_E])
+	Z_PARAM_DOUBLE(m[MATRIX_F])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_matrix, names, m, MATRIX_SLOTS)) {
@@ -132,7 +132,7 @@ ZEND_METHOD(Pdfium_Matrix, multiply)
 	double next[MATRIX_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_matrix)
+	Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = pdfium_matrix_fault(zo, next);
@@ -149,8 +149,8 @@ ZEND_METHOD(Pdfium_Matrix, translate)
 	double v[2];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(v[0])
-		Z_PARAM_DOUBLE(v[1])
+	Z_PARAM_DOUBLE(v[0])
+	Z_PARAM_DOUBLE(v[1])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_args_finite(v, 2)) {
@@ -164,8 +164,8 @@ ZEND_METHOD(Pdfium_Matrix, scale)
 	double v[2];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(v[0])
-		Z_PARAM_DOUBLE(v[1])
+	Z_PARAM_DOUBLE(v[0])
+	Z_PARAM_DOUBLE(v[1])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_args_finite(v, 2)) {
@@ -181,9 +181,9 @@ ZEND_METHOD(Pdfium_Matrix, rotate)
 	bool ccw = false;
 
 	ZEND_PARSE_PARAMETERS_START(1, 2)
-		Z_PARAM_DOUBLE(degrees)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_BOOL(ccw)
+	Z_PARAM_DOUBLE(degrees)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(ccw)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_args_finite(&degrees, 1)) {
@@ -213,8 +213,8 @@ ZEND_METHOD(Pdfium_Matrix, mirror)
 	bool x, y;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_BOOL(x)
-		Z_PARAM_BOOL(y)
+	Z_PARAM_BOOL(x)
+	Z_PARAM_BOOL(y)
 	ZEND_PARSE_PARAMETERS_END();
 
 	followed_by(ZEND_THIS, return_value, (const double[MATRIX_SLOTS]) {x ? -1 : 1, 0, 0, y ? -1 : 1, 0, 0});
@@ -225,14 +225,15 @@ ZEND_METHOD(Pdfium_Matrix, skew)
 	double v[2];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(v[0])
-		Z_PARAM_DOUBLE(v[1])
+	Z_PARAM_DOUBLE(v[0])
+	Z_PARAM_DOUBLE(v[1])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_args_finite(v, 2)) {
 		RETURN_THROWS();
 	}
-	followed_by(ZEND_THIS, return_value, (const double[MATRIX_SLOTS]) {1, tan(radians(v[0])), tan(radians(v[1])), 1, 0, 0});
+	followed_by(ZEND_THIS, return_value,
+		(const double[MATRIX_SLOTS]) {1, tan(radians(v[0])), tan(radians(v[1])), 1, 0, 0});
 }
 
 void pdfium_matrix_map(const double *m, double x, double y, double *out)
@@ -247,7 +248,7 @@ ZEND_METHOD(Pdfium_Matrix, apply)
 	double m[MATRIX_SLOTS], p[POINT_SLOTS], out[POINT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zp, pdfium_ce_point)
+	Z_PARAM_OBJECT_OF_CLASS(zp, pdfium_ce_point)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = pdfium_coords_fault(zp, p, POINT_SLOTS);
@@ -272,7 +273,7 @@ ZEND_METHOD(Pdfium_Matrix, applyToRect)
 	double m[MATRIX_SLOTS], r[RECT_SLOTS], out[RECT_SLOTS], corners[4][POINT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = pdfium_rect_fault(zr, r);

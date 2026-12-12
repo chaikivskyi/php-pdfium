@@ -19,8 +19,21 @@
 #define POINTS_KEPT 256
 
 enum {
-	CHAR_TEXT, CHAR_BOX, CHAR_LOOSE_BOX, CHAR_X, CHAR_Y, CHAR_FONT_SIZE, CHAR_FONT_NAME, CHAR_FONT_WEIGHT,
-	CHAR_FONT_FLAGS, CHAR_FILL_COLOR, CHAR_STROKE_COLOR, CHAR_ANGLE, CHAR_MATRIX, CHAR_GENERATED, CHAR_HYPHEN,
+	CHAR_TEXT,
+	CHAR_BOX,
+	CHAR_LOOSE_BOX,
+	CHAR_X,
+	CHAR_Y,
+	CHAR_FONT_SIZE,
+	CHAR_FONT_NAME,
+	CHAR_FONT_WEIGHT,
+	CHAR_FONT_FLAGS,
+	CHAR_FILL_COLOR,
+	CHAR_STROKE_COLOR,
+	CHAR_ANGLE,
+	CHAR_MATRIX,
+	CHAR_GENERATED,
+	CHAR_HYPHEN,
 	CHAR_UNICODE_MAP_ERROR,
 };
 enum { MATCH_INDEX, MATCH_LENGTH, MATCH_TEXT, MATCH_RECTS };
@@ -68,11 +81,13 @@ bool pdfium_slots_named(zend_class_entry *ce, const char *names)
 
 bool pdfium_text_slots_match(void)
 {
-	return pdfium_slots_named(pdfium_ce_rect, "left bottom right top")
-		&& pdfium_slots_named(pdfium_ce_char, "text box looseBox x y fontSize fontName fontWeight fontFlags fillColor strokeColor"
-			" angle matrix generated hyphen unicodeMapError")
-		&& pdfium_slots_named(pdfium_ce_text_match, "index length text rects")
-		&& pdfium_slots_named(pdfium_ce_web_link, "url index length rects");
+	return pdfium_slots_named(pdfium_ce_rect, "left bottom right top") &&
+		pdfium_slots_named(pdfium_ce_char,
+			"text box looseBox x y fontSize fontName "
+			"fontWeight fontFlags fillColor strokeColor"
+			" angle matrix generated hyphen unicodeMapError") &&
+		pdfium_slots_named(pdfium_ce_text_match, "index length text rects") &&
+		pdfium_slots_named(pdfium_ce_web_link, "url index length rects");
 }
 
 ZEND_METHOD(Pdfium_Char, __construct)
@@ -101,7 +116,8 @@ bool pdfium_args_finite(const double *args, uint32_t count)
 	return true;
 }
 
-static bool coords_write(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count)
+static bool coords_write(zval *self, zend_class_entry *ce, const char *const *names, const double *coords,
+	uint32_t count)
 {
 	for (uint32_t i = 0; i < count; i++) {
 		zend_update_property_double(ce, Z_OBJ_P(self), names[i], strlen(names[i]), coords[i]);
@@ -112,7 +128,8 @@ static bool coords_write(zval *self, zend_class_entry *ce, const char *const *na
 	return true;
 }
 
-bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count)
+bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords,
+	uint32_t count)
 {
 	return pdfium_args_finite(coords, count) && coords_write(self, ce, names, coords, count);
 }
@@ -145,10 +162,10 @@ ZEND_METHOD(Pdfium_Rect, __construct)
 	double sides[RECT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(4, 4)
-		Z_PARAM_DOUBLE(sides[RECT_LEFT])
-		Z_PARAM_DOUBLE(sides[RECT_BOTTOM])
-		Z_PARAM_DOUBLE(sides[RECT_RIGHT])
-		Z_PARAM_DOUBLE(sides[RECT_TOP])
+	Z_PARAM_DOUBLE(sides[RECT_LEFT])
+	Z_PARAM_DOUBLE(sides[RECT_BOTTOM])
+	Z_PARAM_DOUBLE(sides[RECT_RIGHT])
+	Z_PARAM_DOUBLE(sides[RECT_TOP])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_args_finite(sides, RECT_SLOTS)) {
@@ -202,7 +219,8 @@ static double points_of(points_run *run, float value)
 
 static void rect_init(zval *zv, points_run *run, double x1, double y1, double x2, double y2)
 {
-	float fx1 = pdfium_float_side(x1), fy1 = pdfium_float_side(y1), fx2 = pdfium_float_side(x2), fy2 = pdfium_float_side(y2);
+	float fx1 = pdfium_float_side(x1), fy1 = pdfium_float_side(y1), fx2 = pdfium_float_side(x2),
+		  fy2 = pdfium_float_side(y2);
 
 	object_init_ex(zv, pdfium_ce_rect);
 	zend_object *obj = Z_OBJ_P(zv);
@@ -279,10 +297,15 @@ static void matrix_set(zval *zv, object_run *run, FPDF_BOOL got, const FS_MATRIX
 	if (run_reuse(zv, run, m, sizeof(*m))) {
 		return;
 	}
-	pdfium_matrix_init(zv, (const double[MATRIX_SLOTS]) {
-		pdfium_points(m->a), pdfium_points(m->b), pdfium_points(m->c),
-		pdfium_points(m->d), pdfium_points(m->e), pdfium_points(m->f),
-	});
+	pdfium_matrix_init(zv,
+		(const double[MATRIX_SLOTS]) {
+			pdfium_points(m->a),
+			pdfium_points(m->b),
+			pdfium_points(m->c),
+			pdfium_points(m->d),
+			pdfium_points(m->e),
+			pdfium_points(m->f),
+		});
 	run_keep(zv, run, m, sizeof(*m));
 }
 
@@ -468,14 +491,23 @@ bool pdfium_c_string_arg(const zend_string *s, uint32_t arg)
 bool pdfium_parse_key(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
 {
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(*key)
+	Z_PARAM_STR(*key)
 	ZEND_PARSE_PARAMETERS_END_EX(return false);
 
 	return pdfium_c_string_arg(*key, 1);
 }
 
 static const char *const value_type_names[] = {
-	"Unknown", "Boolean", "Number", "String", "Name", "Array", "Dictionary", "Stream", "Null", "Reference",
+	"Unknown",
+	"Boolean",
+	"Number",
+	"String",
+	"Name",
+	"Array",
+	"Dictionary",
+	"Stream",
+	"Null",
+	"Reference",
 };
 
 const char *pdfium_value_type_name(FPDF_OBJECT_TYPE type)
@@ -601,7 +633,8 @@ static const char *chars_of(FPDF_TEXTPAGE tp, int from, int to, zval *return_val
 		float radians = FPDFText_GetCharAngle(tp, i);
 		double steps = radians < 0 ? 0 : (360.0 - radians * 180.0 / M_PI) * ANGLE_STEPS;
 
-		ZVAL_DOUBLE(pdfium_slot(c, CHAR_ANGLE), steps < 1 || steps > 360.0 * ANGLE_STEPS - 1 ? 0 : round(steps) / ANGLE_STEPS);
+		ZVAL_DOUBLE(pdfium_slot(c, CHAR_ANGLE),
+			steps < 1 || steps > 360.0 * ANGLE_STEPS - 1 ? 0 : round(steps) / ANGLE_STEPS);
 		got = FPDFText_GetMatrix(tp, i, &matrix);
 		matrix_set(pdfium_slot(c, CHAR_MATRIX), &matrices, got, &matrix);
 		ZVAL_BOOL(pdfium_slot(c, CHAR_GENERATED), FPDFText_IsGenerated(tp, i) == 1);
@@ -774,8 +807,8 @@ static unsigned short fold_unit(unsigned short unit)
 			high = middle;
 		}
 	}
-	if (low == count || unit < pdfium_casefold[low][RANGE_FIRST]
-		|| (unit - pdfium_casefold[low][RANGE_FIRST]) % pdfium_casefold[low][RANGE_STEP]) {
+	if (low == count || unit < pdfium_casefold[low][RANGE_FIRST] ||
+		(unit - pdfium_casefold[low][RANGE_FIRST]) % pdfium_casefold[low][RANGE_STEP]) {
 		return unit;
 	}
 	return (unsigned short) (unit + pdfium_casefold[low][RANGE_DELTA]);
@@ -820,8 +853,8 @@ static size_t *needle_links(const unsigned short *needle, size_t length)
 
 static bool whole_word(const unsigned short *units, size_t size, size_t from, size_t end)
 {
-	return !(from && word_point(point_before(units, from)) && word_point(point_at(units, size, from)))
-		&& !(end < size && word_point(point_at(units, size, end)) && word_point(point_before(units, end)));
+	return !(from && word_point(point_before(units, from)) && word_point(point_at(units, size, from))) &&
+		!(end < size && word_point(point_at(units, size, end)) && word_point(point_before(units, end)));
 }
 
 static size_t unit_end(const unsigned short *text, size_t size, size_t at)
@@ -999,9 +1032,9 @@ ZEND_METHOD(Pdfium_TextPage, chars)
 	bool rest = true;
 
 	ZEND_PARSE_PARAMETERS_START(0, 2)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(start)
-		Z_PARAM_LONG_OR_NULL(length, rest)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(start)
+	Z_PARAM_LONG_OR_NULL(length, rest)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!text_page_live(ZEND_THIS)) {
@@ -1032,11 +1065,11 @@ ZEND_METHOD(Pdfium_TextPage, charIndexAt)
 	double point[4] = {0};
 
 	ZEND_PARSE_PARAMETERS_START(2, 4)
-		Z_PARAM_DOUBLE(point[0])
-		Z_PARAM_DOUBLE(point[1])
-		Z_PARAM_OPTIONAL
-		Z_PARAM_DOUBLE(point[2])
-		Z_PARAM_DOUBLE(point[3])
+	Z_PARAM_DOUBLE(point[0])
+	Z_PARAM_DOUBLE(point[1])
+	Z_PARAM_OPTIONAL
+	Z_PARAM_DOUBLE(point[2])
+	Z_PARAM_DOUBLE(point[3])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!text_page_live(ZEND_THIS)) {
@@ -1051,8 +1084,8 @@ ZEND_METHOD(Pdfium_TextPage, charIndexAt)
 	if (!pdfium_enter()) {
 		RETURN_THROWS();
 	}
-	int index = FPDFText_GetCharIndexAtPos(this_text_page(ZEND_THIS), pdfium_float_side(point[0]), pdfium_float_side(point[1]),
-		pdfium_float_side(point[2]), pdfium_float_side(point[3]));
+	int index = FPDFText_GetCharIndexAtPos(this_text_page(ZEND_THIS), pdfium_float_side(point[0]),
+		pdfium_float_side(point[1]), pdfium_float_side(point[2]), pdfium_float_side(point[3]));
 
 	pdfium_leave();
 	if (index < 0) {
@@ -1077,7 +1110,8 @@ bool pdfium_rect_sides(const zval *zr, double *sides)
 
 const char *pdfium_rect_fault(const zval *zr, double *sides)
 {
-	static const char order[] = "finite sides, with left not greater than right and bottom not greater than top";
+	static const char order[] = "finite sides, with left not greater than right "
+								"and bottom not greater than top";
 	const char *fault = pdfium_coords_read(zr, sides, RECT_SLOTS, "every side set", order);
 
 	if (fault) {
@@ -1092,7 +1126,7 @@ ZEND_METHOD(Pdfium_TextPage, textIn)
 	double sides[RECT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!text_page_live(ZEND_THIS)) {
@@ -1119,7 +1153,7 @@ ZEND_METHOD(Pdfium_TextPage, textInEach)
 	uint32_t r = 0;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_ARRAY_HT(rects)
+	Z_PARAM_ARRAY_HT(rects)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!text_page_live(ZEND_THIS)) {
@@ -1138,7 +1172,8 @@ ZEND_METHOD(Pdfium_TextPage, textInEach)
 		ZVAL_UNDEF(&texts[r]);
 	}
 	r = 0;
-	ZEND_HASH_FOREACH_VAL(rects, zr) {
+	ZEND_HASH_FOREACH_VAL(rects, zr)
+	{
 		ZVAL_DEREF(zr);
 		if (Z_TYPE_P(zr) != IS_OBJECT || Z_OBJCE_P(zr) != pdfium_ce_rect) {
 			zend_argument_type_error(1, "must contain only %s objects", ZSTR_VAL(pdfium_ce_rect->name));
@@ -1150,7 +1185,8 @@ ZEND_METHOD(Pdfium_TextPage, textInEach)
 			zend_argument_value_error(1, "must contain only rectangles with %s", fault);
 			break;
 		}
-	} ZEND_HASH_FOREACH_END();
+	}
+	ZEND_HASH_FOREACH_END();
 
 	if (!EG(exception) && pdfium_enter()) {
 		pdfium_leave_or_throw(return_value, texts_in(this_text_page(ZEND_THIS), sides, count, texts));
@@ -1162,13 +1198,15 @@ ZEND_METHOD(Pdfium_TextPage, textInEach)
 	} else {
 		r = 0;
 		array_init_size(return_value, count);
-		ZEND_HASH_FOREACH_KEY(rects, index, key) {
+		ZEND_HASH_FOREACH_KEY(rects, index, key)
+		{
 			if (key) {
 				zend_hash_add_new(Z_ARRVAL_P(return_value), key, &texts[r++]);
 			} else {
 				zend_hash_index_add_new(Z_ARRVAL_P(return_value), index, &texts[r++]);
 			}
-		} ZEND_HASH_FOREACH_END();
+		}
+		ZEND_HASH_FOREACH_END();
 	}
 	efree(texts);
 	efree(sides);
@@ -1180,11 +1218,11 @@ ZEND_METHOD(Pdfium_TextPage, search)
 	bool match_case = false, whole_word = false, overlapping = false;
 
 	ZEND_PARSE_PARAMETERS_START(1, 4)
-		Z_PARAM_STR(needle)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_BOOL(match_case)
-		Z_PARAM_BOOL(whole_word)
-		Z_PARAM_BOOL(overlapping)
+	Z_PARAM_STR(needle)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(match_case)
+	Z_PARAM_BOOL(whole_word)
+	Z_PARAM_BOOL(overlapping)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!text_page_live(ZEND_THIS)) {
@@ -1196,15 +1234,15 @@ ZEND_METHOD(Pdfium_TextPage, search)
 	}
 	size_t count;
 
-	if (!pdfium_utf16_arg_units(needle, 1, &count)
-		|| !pdfium_fits_or_throw(count * (sizeof(unsigned short) + sizeof(size_t)), "The needle needs")) {
+	if (!pdfium_utf16_arg_units(needle, 1, &count) ||
+		!pdfium_fits_or_throw(count * (sizeof(unsigned short) + sizeof(size_t)), "The needle needs")) {
 		RETURN_THROWS();
 	}
 	unsigned short *units = pdfium_utf8_to_utf16le_sized(needle, count);
 
 	if (pdfium_enter()) {
-		pdfium_leave_or_throw(return_value, search_of(this_text_page(ZEND_THIS), units, count, match_case, whole_word, overlapping,
-			return_value));
+		pdfium_leave_or_throw(return_value,
+			search_of(this_text_page(ZEND_THIS), units, count, match_case, whole_word, overlapping, return_value));
 	}
 	efree(units);
 }

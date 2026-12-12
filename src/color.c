@@ -38,8 +38,8 @@ const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out)
 		if (fault) {
 			return fault;
 		}
-		*dst[i] = ((uint32_t) rgba[3] << 24) | ((uint32_t) rgba[0] << 16) | ((uint32_t) rgba[1] << 8)
-			| (uint32_t) rgba[2];
+		*dst[i] =
+			((uint32_t) rgba[3] << 24) | ((uint32_t) rgba[0] << 16) | ((uint32_t) rgba[1] << 8) | (uint32_t) rgba[2];
 	}
 	return NULL;
 }
@@ -51,10 +51,10 @@ ZEND_METHOD(Pdfium_ColorScheme, __construct)
 	unsigned char rgba[COLOR_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(COLOR_SCHEME_SLOTS, COLOR_SCHEME_SLOTS)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_FILL], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_STROKE], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_FILL], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_STROKE], pdfium_ce_color)
+	Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_FILL], pdfium_ce_color)
+	Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_STROKE], pdfium_ce_color)
+	Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_FILL], pdfium_ce_color)
+	Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_STROKE], pdfium_ce_color)
 	ZEND_PARSE_PARAMETERS_END();
 
 	for (uint32_t i = 0; i < COLOR_SCHEME_SLOTS; i++) {
@@ -78,11 +78,11 @@ bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba)
 	rgba[3] = 255;
 
 	ZEND_PARSE_PARAMETERS_START(3, 4)
-		Z_PARAM_LONG(rgba[0])
-		Z_PARAM_LONG(rgba[1])
-		Z_PARAM_LONG(rgba[2])
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(rgba[3])
+	Z_PARAM_LONG(rgba[0])
+	Z_PARAM_LONG(rgba[1])
+	Z_PARAM_LONG(rgba[2])
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(rgba[3])
 	ZEND_PARSE_PARAMETERS_END_EX(return false);
 
 	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {

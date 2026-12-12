@@ -63,13 +63,30 @@ typedef struct pdfium_page_handle {
 
 enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
 enum { COLOR_SLOTS = 4 };
-enum { COLOR_SCHEME_PATH_FILL, COLOR_SCHEME_PATH_STROKE, COLOR_SCHEME_TEXT_FILL, COLOR_SCHEME_TEXT_STROKE, COLOR_SCHEME_SLOTS };
+enum {
+	COLOR_SCHEME_PATH_FILL,
+	COLOR_SCHEME_PATH_STROKE,
+	COLOR_SCHEME_TEXT_FILL,
+	COLOR_SCHEME_TEXT_STROKE,
+	COLOR_SCHEME_SLOTS
+};
 enum { POINT_X, POINT_Y, POINT_SLOTS };
 enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
 
-typedef struct { pdfium_doc_handle *h; zend_object std; } pdfium_document;
-typedef struct { pdfium_page_handle *ph; zend_object std; } pdfium_page;
-typedef struct { pdfium_doc_handle *h; int index; zval current; zend_object std; } pdfium_page_iterator;
+typedef struct {
+	pdfium_doc_handle *h;
+	zend_object std;
+} pdfium_document;
+typedef struct {
+	pdfium_page_handle *ph;
+	zend_object std;
+} pdfium_page;
+typedef struct {
+	pdfium_doc_handle *h;
+	int index;
+	zval current;
+	zend_object std;
+} pdfium_page_iterator;
 typedef struct {
 	unsigned char *pixels;
 	int width, height, stride, format;
@@ -78,7 +95,11 @@ typedef struct {
 	double to_pixel[MATRIX_SLOTS];
 	zend_object std;
 } pdfium_bitmap;
-typedef struct { pdfium_page_handle *ph; FPDF_TEXTPAGE tp; zend_object std; } pdfium_text_page;
+typedef struct {
+	pdfium_page_handle *ph;
+	FPDF_TEXTPAGE tp;
+	zend_object std;
+} pdfium_text_page;
 typedef struct {
 	pdfium_doc_handle *h;
 	FPDF_ATTACHMENT att;
@@ -87,7 +108,13 @@ typedef struct {
 	zend_object *owner;
 	zend_object std;
 } pdfium_attachment;
-typedef struct { pdfium_page_handle *ph; FPDF_ANNOTATION annot; uint64_t removals; bool removed; zend_object std; } pdfium_annotation;
+typedef struct {
+	pdfium_page_handle *ph;
+	FPDF_ANNOTATION annot;
+	uint64_t removals;
+	bool removed;
+	zend_object std;
+} pdfium_annotation;
 typedef struct {
 	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
@@ -96,8 +123,14 @@ typedef struct {
 	zend_object std;
 } pdfium_form_field;
 
-typedef struct { smart_str s; bool oom; } pdfium_buf;
-typedef struct { int index; int order; } pdfium_moved_page;
+typedef struct {
+	smart_str s;
+	bool oom;
+} pdfium_buf;
+typedef struct {
+	int index;
+	int order;
+} pdfium_moved_page;
 
 extern zend_class_entry *pdfium_ce_document;
 extern zend_class_entry *pdfium_ce_page;
@@ -148,15 +181,24 @@ void pdfium_enter_wait(void);
 void pdfium_leave(void);
 void pdfium_guard_startup(void);
 #else
-static inline bool pdfium_enter(void) { return true; }
-static inline void pdfium_enter_wait(void) {}
-static inline void pdfium_leave(void) {}
-static inline void pdfium_guard_startup(void) {}
+static inline bool pdfium_enter(void)
+{
+	return true;
+}
+static inline void pdfium_enter_wait(void)
+{
+}
+static inline void pdfium_leave(void)
+{
+}
+static inline void pdfium_guard_startup(void)
+{
+}
 #endif
 
 static inline pdfium_document *pdfium_document_from_obj(zend_object *obj)
 {
-	return (pdfium_document *)((char *)obj - XtOffsetOf(pdfium_document, std));
+	return (pdfium_document *) ((char *) obj - XtOffsetOf(pdfium_document, std));
 }
 
 static inline pdfium_doc_handle *pdfium_this_document(zval *self)
@@ -166,7 +208,7 @@ static inline pdfium_doc_handle *pdfium_this_document(zval *self)
 
 static inline pdfium_page *pdfium_page_from_obj(zend_object *obj)
 {
-	return (pdfium_page *)((char *)obj - XtOffsetOf(pdfium_page, std));
+	return (pdfium_page *) ((char *) obj - XtOffsetOf(pdfium_page, std));
 }
 
 static inline pdfium_page_handle *pdfium_this_page(zval *self)
@@ -176,32 +218,32 @@ static inline pdfium_page_handle *pdfium_this_page(zval *self)
 
 static inline pdfium_page_iterator *pdfium_page_iterator_from_obj(zend_object *obj)
 {
-	return (pdfium_page_iterator *)((char *)obj - XtOffsetOf(pdfium_page_iterator, std));
+	return (pdfium_page_iterator *) ((char *) obj - XtOffsetOf(pdfium_page_iterator, std));
 }
 
 static inline pdfium_text_page *pdfium_text_page_from_obj(zend_object *obj)
 {
-	return (pdfium_text_page *)((char *)obj - XtOffsetOf(pdfium_text_page, std));
+	return (pdfium_text_page *) ((char *) obj - XtOffsetOf(pdfium_text_page, std));
 }
 
 static inline pdfium_bitmap *pdfium_bitmap_from_obj(zend_object *obj)
 {
-	return (pdfium_bitmap *)((char *)obj - XtOffsetOf(pdfium_bitmap, std));
+	return (pdfium_bitmap *) ((char *) obj - XtOffsetOf(pdfium_bitmap, std));
 }
 
 static inline pdfium_attachment *pdfium_attachment_from_obj(zend_object *obj)
 {
-	return (pdfium_attachment *)((char *)obj - XtOffsetOf(pdfium_attachment, std));
+	return (pdfium_attachment *) ((char *) obj - XtOffsetOf(pdfium_attachment, std));
 }
 
 static inline pdfium_annotation *pdfium_annotation_from_obj(zend_object *obj)
 {
-	return (pdfium_annotation *)((char *)obj - XtOffsetOf(pdfium_annotation, std));
+	return (pdfium_annotation *) ((char *) obj - XtOffsetOf(pdfium_annotation, std));
 }
 
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
 {
-	return (pdfium_form_field *)((char *)obj - XtOffsetOf(pdfium_form_field, std));
+	return (pdfium_form_field *) ((char *) obj - XtOffsetOf(pdfium_form_field, std));
 }
 
 void pdfium_doc_handle_addref(pdfium_doc_handle *h);
@@ -237,7 +279,8 @@ float pdfium_float_side(double value);
 bool pdfium_rect_sides(const zval *zr, double *sides);
 const char *pdfium_rect_fault(const zval *zr, double *sides);
 bool pdfium_args_finite(const double *args, uint32_t count);
-bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords, uint32_t count);
+bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords,
+	uint32_t count);
 const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite);
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
@@ -303,7 +346,8 @@ zend_object *pdfium_attachment_for_annotation(zend_object *annotation);
 bool pdfium_attachment_args(zend_string *name, zend_string *contents, zend_string *description, unsigned short **wname,
 	unsigned short **wdesc);
 void pdfium_attachment_args_free(unsigned short *wname, unsigned short *wdesc);
-bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string *contents, const unsigned short *description);
+bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string *contents,
+	const unsigned short *description);
 
 bool pdfium_signature_slots_match(void);
 void pdfium_annotation_free_obj(zend_object *obj);
@@ -349,7 +393,8 @@ typedef unsigned long (*pdfium_utf16le_getter)(void *source, unsigned short *buf
 size_t pdfium_utf16le_read(pdfium_utf16le_getter get, void *source, unsigned short *units, unsigned long bytes);
 zend_string *pdfium_utf16le_fetch(pdfium_utf16le_getter get, void *source, unsigned long bytes);
 zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *source, size_t *used, bool *oom);
-zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes, size_t *used, bool *oom);
+zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes,
+	size_t *used, bool *oom);
 void pdfium_utf16le_leave_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what);
 size_t pdfium_utf8_encode(uint32_t cp, char *out);
 unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count);

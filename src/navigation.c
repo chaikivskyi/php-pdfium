@@ -14,7 +14,13 @@
 #define BOOKMARK_DEPTH 100
 
 enum {
-	BOOKMARK_TITLE, BOOKMARK_OPEN, BOOKMARK_COLOR, BOOKMARK_ITALIC, BOOKMARK_BOLD, BOOKMARK_DESTINATION, BOOKMARK_ACTION,
+	BOOKMARK_TITLE,
+	BOOKMARK_OPEN,
+	BOOKMARK_COLOR,
+	BOOKMARK_ITALIC,
+	BOOKMARK_BOLD,
+	BOOKMARK_DESTINATION,
+	BOOKMARK_ACTION,
 	BOOKMARK_CHILDREN,
 };
 enum { LINK_RECT, LINK_QUAD_POINTS, LINK_DESTINATION, LINK_ACTION };
@@ -55,14 +61,14 @@ ZEND_METHOD(Pdfium_Quad, __construct)
 	double corners[8];
 
 	ZEND_PARSE_PARAMETERS_START(8, 8)
-		Z_PARAM_DOUBLE(corners[0])
-		Z_PARAM_DOUBLE(corners[1])
-		Z_PARAM_DOUBLE(corners[2])
-		Z_PARAM_DOUBLE(corners[3])
-		Z_PARAM_DOUBLE(corners[4])
-		Z_PARAM_DOUBLE(corners[5])
-		Z_PARAM_DOUBLE(corners[6])
-		Z_PARAM_DOUBLE(corners[7])
+	Z_PARAM_DOUBLE(corners[0])
+	Z_PARAM_DOUBLE(corners[1])
+	Z_PARAM_DOUBLE(corners[2])
+	Z_PARAM_DOUBLE(corners[3])
+	Z_PARAM_DOUBLE(corners[4])
+	Z_PARAM_DOUBLE(corners[5])
+	Z_PARAM_DOUBLE(corners[6])
+	Z_PARAM_DOUBLE(corners[7])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_quad, names, corners, 8)) {
@@ -82,11 +88,11 @@ ZEND_METHOD(Pdfium_Action, __construct)
 
 bool pdfium_navigation_slots_match(void)
 {
-	return pdfium_slots_named(pdfium_ce_bookmark, "title open color italic bold destination action children")
-		&& pdfium_slots_named(pdfium_ce_link, "rect quadPoints destination action")
-		&& pdfium_slots_named(pdfium_ce_quad, "x1 y1 x2 y2 x3 y3 x4 y4")
-		&& pdfium_slots_named(pdfium_ce_destination, "pageIndex view params x y zoom")
-		&& pdfium_slots_named(pdfium_ce_action, "type uri filePath destination");
+	return pdfium_slots_named(pdfium_ce_bookmark, "title open color italic bold destination action children") &&
+		pdfium_slots_named(pdfium_ce_link, "rect quadPoints destination action") &&
+		pdfium_slots_named(pdfium_ce_quad, "x1 y1 x2 y2 x3 y3 x4 y4") &&
+		pdfium_slots_named(pdfium_ce_destination, "pageIndex view params x y zoom") &&
+		pdfium_slots_named(pdfium_ce_action, "type uri filePath destination");
 }
 
 static void optional_points(zval *zv, FPDF_BOOL has, FS_FLOAT value)
@@ -251,8 +257,8 @@ static link_info link_read(FPDF_DOCUMENT doc, FPDF_LINK link)
 
 static bool link_fits(const link_info *li, uint32_t held)
 {
-	return pdfium_memory_fits(LINK_BYTES + (size_t) li->quads * PDFIUM_QUAD_BYTES + 2 * (size_t) held * sizeof(zval)
-		+ (size_t) li->action.bytes);
+	return pdfium_memory_fits(LINK_BYTES + (size_t) li->quads * PDFIUM_QUAD_BYTES + 2 * (size_t) held * sizeof(zval) +
+		(size_t) li->action.bytes);
 }
 
 void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q)
@@ -339,8 +345,8 @@ static pdfium_page_handle *point_enter(INTERNAL_FUNCTION_PARAMETERS, float *x, f
 	double dx, dy;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(dx)
-		Z_PARAM_DOUBLE(dy)
+	Z_PARAM_DOUBLE(dx)
+	Z_PARAM_DOUBLE(dy)
 	ZEND_PARSE_PARAMETERS_END_EX(return NULL);
 
 	if (!zend_finite(dx) || !zend_finite(dy)) {
@@ -439,8 +445,8 @@ static void bookmark_title_set(zval *zv, FPDF_BOOKMARK bm, unsigned long bytes)
 
 static bool bookmark_fits(unsigned long title_bytes, const action_info *a, uint32_t held)
 {
-	return pdfium_memory_fits(BOOKMARK_BYTES + (size_t) title_bytes + (size_t) title_bytes / 2 * 3
-		+ (size_t) held * (2 * sizeof(zval) + VISITED_ENTRY_BYTES) + (size_t) a->bytes);
+	return pdfium_memory_fits(BOOKMARK_BYTES + (size_t) title_bytes + (size_t) title_bytes / 2 * 3 +
+		(size_t) held * (2 * sizeof(zval) + VISITED_ENTRY_BYTES) + (size_t) a->bytes);
 }
 
 static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FPDF_BOOKMARK bm,
@@ -511,7 +517,8 @@ ZEND_METHOD(Pdfium_Document, bookmarks)
 	zend_hash_init(&visited, 8, NULL, NULL, 0);
 	array_init(return_value);
 
-	const char *oom = bookmarks_of(h->doc, FPDFBookmark_GetFirstChild(h->doc, NULL), true, return_value, &visited, levels);
+	const char *oom =
+		bookmarks_of(h->doc, FPDFBookmark_GetFirstChild(h->doc, NULL), true, return_value, &visited, levels);
 
 	zend_hash_destroy(&visited);
 	pdfium_leave_or_throw(return_value, oom);
@@ -558,7 +565,7 @@ ZEND_METHOD(Pdfium_Document, findBookmark)
 	zval found;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(title)
+	Z_PARAM_STR(title)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!ZSTR_LEN(title)) {
@@ -588,7 +595,8 @@ ZEND_METHOD(Pdfium_Document, findBookmark)
 			RETURN_THROWS();
 		}
 		if (status == OUTLINE_TOO_DEEP) {
-			zend_throw_exception_ex(pdfium_ce_format_exception, 0, "The outline nests deeper than %d levels", BOOKMARK_DEPTH);
+			zend_throw_exception_ex(pdfium_ce_format_exception, 0, "The outline nests deeper than %d levels",
+				BOOKMARK_DEPTH);
 			RETURN_THROWS();
 		}
 		RETURN_NULL();

@@ -55,7 +55,9 @@ bool pdfium_page_live(pdfium_page_handle *ph)
 	}
 	if (ph->state == PDFIUM_PAGE_LOST) {
 		zend_throw_exception(pdfium_ce_exception,
-			"The page's position is unknown after a failed edit of its document; load the document again", 0);
+			"The page's position is unknown after a failed edit "
+			"of its document; load the document again",
+			0);
 		return false;
 	}
 	return true;
@@ -192,7 +194,7 @@ static void page_box_set(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
 	float box[RECT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
 	if (!pdfium_page_usable(ph)) {
 		RETURN_THROWS();
@@ -220,7 +222,7 @@ ZEND_METHOD(Pdfium_Page, setRotation)
 	zend_long degrees;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(degrees)
+	Z_PARAM_LONG(degrees)
 	ZEND_PARSE_PARAMETERS_END();
 	if (!pdfium_page_usable(ph)) {
 		RETURN_THROWS();
@@ -240,16 +242,46 @@ ZEND_METHOD(Pdfium_Page, setRotation)
 	pdfium_leave();
 }
 
-ZEND_METHOD(Pdfium_Page, mediaBox) { page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &media_kind); }
-ZEND_METHOD(Pdfium_Page, cropBox) { page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &crop_kind); }
-ZEND_METHOD(Pdfium_Page, bleedBox) { page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &bleed_kind); }
-ZEND_METHOD(Pdfium_Page, trimBox) { page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &trim_kind); }
-ZEND_METHOD(Pdfium_Page, artBox) { page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &art_kind); }
-ZEND_METHOD(Pdfium_Page, setMediaBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &media_kind); }
-ZEND_METHOD(Pdfium_Page, setCropBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &crop_kind); }
-ZEND_METHOD(Pdfium_Page, setBleedBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &bleed_kind); }
-ZEND_METHOD(Pdfium_Page, setTrimBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &trim_kind); }
-ZEND_METHOD(Pdfium_Page, setArtBox) { page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &art_kind); }
+ZEND_METHOD(Pdfium_Page, mediaBox)
+{
+	page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &media_kind);
+}
+ZEND_METHOD(Pdfium_Page, cropBox)
+{
+	page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &crop_kind);
+}
+ZEND_METHOD(Pdfium_Page, bleedBox)
+{
+	page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &bleed_kind);
+}
+ZEND_METHOD(Pdfium_Page, trimBox)
+{
+	page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &trim_kind);
+}
+ZEND_METHOD(Pdfium_Page, artBox)
+{
+	page_box_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, &art_kind);
+}
+ZEND_METHOD(Pdfium_Page, setMediaBox)
+{
+	page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &media_kind);
+}
+ZEND_METHOD(Pdfium_Page, setCropBox)
+{
+	page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &crop_kind);
+}
+ZEND_METHOD(Pdfium_Page, setBleedBox)
+{
+	page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &bleed_kind);
+}
+ZEND_METHOD(Pdfium_Page, setTrimBox)
+{
+	page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &trim_kind);
+}
+ZEND_METHOD(Pdfium_Page, setArtBox)
+{
+	page_box_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &art_kind);
+}
 
 ZEND_METHOD(Pdfium_Page, boundingBox)
 {

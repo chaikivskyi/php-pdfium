@@ -11,13 +11,45 @@
 
 enum { BORDER_HORIZONTAL_RADIUS, BORDER_VERTICAL_RADIUS, BORDER_WIDTH };
 
-typedef struct { FPDF_ANNOTATION annot; FPDF_BYTESTRING key; } value_source;
-typedef struct { FPDF_ANNOTATION annot; FPDF_ANNOT_APPEARANCEMODE mode; } appearance_source;
+typedef struct {
+	FPDF_ANNOTATION annot;
+	FPDF_BYTESTRING key;
+} value_source;
+typedef struct {
+	FPDF_ANNOTATION annot;
+	FPDF_ANNOT_APPEARANCEMODE mode;
+} appearance_source;
 
 static const char *const type_names[] = {
-	"Unknown", "Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine", "Highlight",
-	"Underline", "Squiggly", "StrikeOut", "Stamp", "Caret", "Ink", "Popup", "FileAttachment", "Sound", "Movie",
-	"Widget", "Screen", "PrinterMark", "TrapNet", "Watermark", "3D", "RichMedia", "XFAWidget", "Redact",
+	"Unknown",
+	"Text",
+	"Link",
+	"FreeText",
+	"Line",
+	"Square",
+	"Circle",
+	"Polygon",
+	"PolyLine",
+	"Highlight",
+	"Underline",
+	"Squiggly",
+	"StrikeOut",
+	"Stamp",
+	"Caret",
+	"Ink",
+	"Popup",
+	"FileAttachment",
+	"Sound",
+	"Movie",
+	"Widget",
+	"Screen",
+	"PrinterMark",
+	"TrapNet",
+	"Watermark",
+	"3D",
+	"RichMedia",
+	"XFAWidget",
+	"Redact",
 };
 
 static const char *type_name(FPDF_ANNOTATION_SUBTYPE subtype)
@@ -41,8 +73,8 @@ ZEND_METHOD(Pdfium_Point, __construct)
 	double coords[POINT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_DOUBLE(coords[POINT_X])
-		Z_PARAM_DOUBLE(coords[POINT_Y])
+	Z_PARAM_DOUBLE(coords[POINT_X])
+	Z_PARAM_DOUBLE(coords[POINT_Y])
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_point, names, coords, POINT_SLOTS)) {
@@ -52,8 +84,8 @@ ZEND_METHOD(Pdfium_Point, __construct)
 
 bool pdfium_annotation_slots_match(void)
 {
-	return pdfium_slots_named(pdfium_ce_border, "horizontalRadius verticalRadius width")
-		&& pdfium_slots_named(pdfium_ce_point, "x y");
+	return pdfium_slots_named(pdfium_ce_border, "horizontalRadius verticalRadius width") &&
+		pdfium_slots_named(pdfium_ce_point, "x y");
 }
 
 static void point_init(zval *zv, float x, float y)
@@ -228,7 +260,7 @@ ZEND_METHOD(Pdfium_Page, annotation)
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_enter(ZEND_THIS)) {
@@ -304,8 +336,8 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 	FS_RECTF r;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_STR(name)
-		Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_STR(name)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
 
 	FPDF_ANNOTATION_SUBTYPE subtype = type_of(name);
@@ -326,8 +358,10 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 	if (!FPDFAnnot_IsSupportedSubtype(subtype)) {
 		pdfium_leave();
 		zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0,
-			"PDFium cannot create %s annotations; it creates Text, Link, FreeText, Square, Circle, Highlight, "
-			"Underline, Squiggly, StrikeOut, Stamp, Ink, Popup and FileAttachment", type_name(subtype));
+			"PDFium cannot create %s annotations; it creates Text, Link, FreeText, "
+			"Square, Circle, Highlight, "
+			"Underline, Squiggly, StrikeOut, Stamp, Ink, Popup and FileAttachment",
+			type_name(subtype));
 		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION annot = FPDFPage_CreateAnnot(ph->page, subtype);
@@ -355,7 +389,7 @@ ZEND_METHOD(Pdfium_Page, removeAnnotation)
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_enter(ZEND_THIS)) {
@@ -581,7 +615,8 @@ ZEND_METHOD(Pdfium_Annotation, inkStrokes)
 		total += count;
 		longest = MAX(longest, count);
 	}
-	if (!pdfium_memory_fits((size_t) strokes * STROKE_BYTES + total * POINT_BYTES + (size_t) longest * sizeof(FS_POINTF))) {
+	if (!pdfium_memory_fits(
+			(size_t) strokes * STROKE_BYTES + total * POINT_BYTES + (size_t) longest * sizeof(FS_POINTF))) {
 		oom = "The ink strokes need";
 	} else {
 		FS_POINTF *points = safe_emalloc(longest, sizeof(FS_POINTF), 0);
@@ -726,8 +761,8 @@ ZEND_METHOD(Pdfium_Annotation, appearance)
 	zend_long mode = FPDF_ANNOT_APPEARANCEMODE_NORMAL;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(mode)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(mode)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!appearance_mode_valid(mode, 1)) {
@@ -769,7 +804,7 @@ ZEND_METHOD(Pdfium_Annotation, setRect)
 	FS_RECTF r;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = rect_read(zr, &r);
@@ -791,7 +826,7 @@ ZEND_METHOD(Pdfium_Annotation, setFlags)
 	zend_long flags;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(flags)
+	Z_PARAM_LONG(flags)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (flags < 0 || (uint64_t) flags > UINT32_MAX) {
@@ -801,7 +836,9 @@ ZEND_METHOD(Pdfium_Annotation, setFlags)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_SetFlags(a->annot, (int) (uint32_t) flags), "Cannot set the flags of a %s annotation")) {
+	if (!a ||
+		!edit_done(a, before, FPDFAnnot_SetFlags(a->annot, (int) (uint32_t) flags),
+			"Cannot set the flags of a %s annotation")) {
 		RETURN_THROWS();
 	}
 }
@@ -819,11 +856,11 @@ static void annotation_set_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTY
 	if (!a) {
 		RETURN_THROWS();
 	}
-	bool done = FPDFAnnot_SetColor(a->annot, type, (unsigned int) rgba[0], (unsigned int) rgba[1], (unsigned int) rgba[2],
-		(unsigned int) rgba[3]);
-	const char *refusal = !done && FPDFAnnot_HasKey(a->annot, "AP")
-		? "Cannot set the colour: the annotation has an appearance stream; call clearAppearance() first"
-		: "Cannot set the colour of a %s annotation";
+	bool done = FPDFAnnot_SetColor(a->annot, type, (unsigned int) rgba[0], (unsigned int) rgba[1],
+		(unsigned int) rgba[2], (unsigned int) rgba[3]);
+	const char *refusal = !done && FPDFAnnot_HasKey(a->annot, "AP") ? "Cannot set the colour: the annotation has an "
+																	  "appearance stream; call clearAppearance() first"
+																	: "Cannot set the colour of a %s annotation";
 
 	if (!edit_done(a, before, done, refusal)) {
 		RETURN_THROWS();
@@ -845,9 +882,9 @@ ZEND_METHOD(Pdfium_Annotation, setBorder)
 	double values[3];
 
 	ZEND_PARSE_PARAMETERS_START(3, 3)
-		Z_PARAM_DOUBLE(values[BORDER_HORIZONTAL_RADIUS])
-		Z_PARAM_DOUBLE(values[BORDER_VERTICAL_RADIUS])
-		Z_PARAM_DOUBLE(values[BORDER_WIDTH])
+	Z_PARAM_DOUBLE(values[BORDER_HORIZONTAL_RADIUS])
+	Z_PARAM_DOUBLE(values[BORDER_VERTICAL_RADIUS])
+	Z_PARAM_DOUBLE(values[BORDER_WIDTH])
 	ZEND_PARSE_PARAMETERS_END();
 
 	for (uint32_t i = 0; i < 3; i++) {
@@ -859,8 +896,10 @@ ZEND_METHOD(Pdfium_Annotation, setBorder)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_SetBorder(a->annot, pdfium_float_side(values[BORDER_HORIZONTAL_RADIUS]),
-			pdfium_float_side(values[BORDER_VERTICAL_RADIUS]), pdfium_float_side(values[BORDER_WIDTH])),
+	if (!a ||
+		!edit_done(a, before,
+			FPDFAnnot_SetBorder(a->annot, pdfium_float_side(values[BORDER_HORIZONTAL_RADIUS]),
+				pdfium_float_side(values[BORDER_VERTICAL_RADIUS]), pdfium_float_side(values[BORDER_WIDTH])),
 			"Cannot set the border of a %s annotation")) {
 		RETURN_THROWS();
 	}
@@ -872,7 +911,7 @@ ZEND_METHOD(Pdfium_Annotation, addQuadPoints)
 	FS_QUADPOINTSF q;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_OBJECT_OF_CLASS(zq, pdfium_ce_quad)
+	Z_PARAM_OBJECT_OF_CLASS(zq, pdfium_ce_quad)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = quad_read(zq, &q);
@@ -884,7 +923,9 @@ ZEND_METHOD(Pdfium_Annotation, addQuadPoints)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_AppendAttachmentPoints(a->annot, &q), "Cannot add quad points to a %s annotation")) {
+	if (!a ||
+		!edit_done(a, before, FPDFAnnot_AppendAttachmentPoints(a->annot, &q),
+			"Cannot add quad points to a %s annotation")) {
 		RETURN_THROWS();
 	}
 }
@@ -896,8 +937,8 @@ ZEND_METHOD(Pdfium_Annotation, setQuadPoints)
 	FS_QUADPOINTSF q;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_LONG(index)
-		Z_PARAM_OBJECT_OF_CLASS(zq, pdfium_ce_quad)
+	Z_PARAM_LONG(index)
+	Z_PARAM_OBJECT_OF_CLASS(zq, pdfium_ce_quad)
 	ZEND_PARSE_PARAMETERS_END();
 
 	const char *fault = quad_read(zq, &q);
@@ -933,7 +974,7 @@ ZEND_METHOD(Pdfium_Annotation, addInkStroke)
 	zval *zp;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_ARRAY_HT(ht)
+	Z_PARAM_ARRAY_HT(ht)
 	ZEND_PARSE_PARAMETERS_END();
 
 	uint32_t count = zend_hash_num_elements(ht);
@@ -942,20 +983,23 @@ ZEND_METHOD(Pdfium_Annotation, addInkStroke)
 		zend_argument_value_error(1, "must not be empty");
 		RETURN_THROWS();
 	}
-	ZEND_HASH_FOREACH_VAL(ht, zp) {
+	ZEND_HASH_FOREACH_VAL(ht, zp)
+	{
 		ZVAL_DEREF(zp);
 		if (Z_TYPE_P(zp) != IS_OBJECT || Z_OBJCE_P(zp) != pdfium_ce_point) {
 			zend_argument_type_error(1, "must be a list of Pdfium\\Point");
 			RETURN_THROWS();
 		}
-	} ZEND_HASH_FOREACH_END();
+	}
+	ZEND_HASH_FOREACH_END();
 	if (!pdfium_fits_or_throw((size_t) count * sizeof(FS_POINTF), "The ink strokes need")) {
 		RETURN_THROWS();
 	}
 	FS_POINTF *points = safe_emalloc(count, sizeof(FS_POINTF), 0);
 	size_t n = 0;
 
-	ZEND_HASH_FOREACH_VAL(ht, zp) {
+	ZEND_HASH_FOREACH_VAL(ht, zp)
+	{
 		ZVAL_DEREF(zp);
 		const char *fault = point_read(zp, &points[n++]);
 
@@ -964,7 +1008,8 @@ ZEND_METHOD(Pdfium_Annotation, addInkStroke)
 			zend_argument_value_error(1, "must have %s", fault);
 			RETURN_THROWS();
 		}
-	} ZEND_HASH_FOREACH_END();
+	}
+	ZEND_HASH_FOREACH_END();
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 	int index = a ? FPDFAnnot_AddInkStroke(a->annot, points, n) : -1;
@@ -983,7 +1028,8 @@ ZEND_METHOD(Pdfium_Annotation, removeInkStrokes)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_RemoveInkList(a->annot), "Cannot remove the ink strokes of a %s annotation")) {
+	if (!a ||
+		!edit_done(a, before, FPDFAnnot_RemoveInkList(a->annot), "Cannot remove the ink strokes of a %s annotation")) {
 		RETURN_THROWS();
 	}
 }
@@ -993,8 +1039,8 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue)
 	zend_string *key, *value;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_STR(key)
-		Z_PARAM_STR(value)
+	Z_PARAM_STR(key)
+	Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_c_string_arg(key, 1)) {
@@ -1025,9 +1071,9 @@ ZEND_METHOD(Pdfium_Annotation, setAppearance)
 	zend_long mode = FPDF_ANNOT_APPEARANCEMODE_NORMAL;
 
 	ZEND_PARSE_PARAMETERS_START(1, 2)
-		Z_PARAM_STR(stream)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(mode)
+	Z_PARAM_STR(stream)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(mode)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!appearance_mode_valid(mode, 2)) {
@@ -1040,8 +1086,9 @@ ZEND_METHOD(Pdfium_Annotation, setAppearance)
 	}
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
-	bool done = a && edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, wstream),
-		"Cannot set the appearance of a %s annotation");
+	bool done = a &&
+		edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, wstream),
+			"Cannot set the appearance of a %s annotation");
 
 	efree(wstream);
 	if (!done) {
@@ -1054,8 +1101,8 @@ ZEND_METHOD(Pdfium_Annotation, clearAppearance)
 	zend_long mode = FPDF_ANNOT_APPEARANCEMODE_NORMAL;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(mode)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(mode)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!appearance_mode_valid(mode, 1)) {
@@ -1064,7 +1111,8 @@ ZEND_METHOD(Pdfium_Annotation, clearAppearance)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, NULL),
+	if (!a ||
+		!edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, NULL),
 			"Cannot set the appearance of a %s annotation")) {
 		RETURN_THROWS();
 	}
@@ -1075,7 +1123,7 @@ ZEND_METHOD(Pdfium_Annotation, setUri)
 	zend_string *uri;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_STR(uri)
+	Z_PARAM_STR(uri)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_c_string_arg(uri, 1)) {
@@ -1084,7 +1132,8 @@ ZEND_METHOD(Pdfium_Annotation, setUri)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a || !edit_done(a, before, FPDFAnnot_SetURI(a->annot, ZSTR_VAL(uri)), "Cannot set the URI of a %s annotation")) {
+	if (!a ||
+		!edit_done(a, before, FPDFAnnot_SetURI(a->annot, ZSTR_VAL(uri)), "Cannot set the URI of a %s annotation")) {
 		RETURN_THROWS();
 	}
 }
@@ -1112,10 +1161,10 @@ ZEND_METHOD(Pdfium_Annotation, setAttachment)
 	unsigned short *wname, *wdesc;
 
 	ZEND_PARSE_PARAMETERS_START(2, 3)
-		Z_PARAM_STR(name)
-		Z_PARAM_STR(contents)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_STR_OR_NULL(description)
+	Z_PARAM_STR(name)
+	Z_PARAM_STR(contents)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_STR_OR_NULL(description)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_attachment_args(name, contents, description, &wname, &wdesc)) {
@@ -1139,7 +1188,9 @@ ZEND_METHOD(Pdfium_Annotation, setAttachment)
 	}
 	if (!stored) {
 		zend_throw_exception(pdfium_ce_exception,
-			"Cannot store the attachment's contents; the annotation's previous file is gone", 0);
+			"Cannot store the attachment's contents; the "
+			"annotation's previous file is gone",
+			0);
 		RETURN_THROWS();
 	}
 	RETURN_OBJ(pdfium_attachment_for_annotation(Z_OBJ_P(ZEND_THIS)));

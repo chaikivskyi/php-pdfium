@@ -121,7 +121,7 @@ static void init_handlers(zend_object_handlers *h, int offset, zend_object_free_
 }
 
 PHP_INI_BEGIN()
-	PHP_INI_ENTRY("pdfium.font_paths", "", PHP_INI_SYSTEM, NULL)
+PHP_INI_ENTRY("pdfium.font_paths", "", PHP_INI_SYSTEM, NULL)
 PHP_INI_END()
 
 static char **font_paths;
@@ -140,7 +140,7 @@ static char **font_paths_parse(const char *value)
 	}
 	char **paths = pecalloc(entries + 1, sizeof(*paths), 1);
 
-	for (const char *p = value; *p; ) {
+	for (const char *p = value; *p;) {
 		p += strspn(p, sep);
 		size_t len = strcspn(p, sep);
 
@@ -170,7 +170,9 @@ PHP_MINIT_FUNCTION(pdfium)
 
 #ifdef ZTS
 	if (type != MODULE_PERSISTENT) {
-		php_error_docref(NULL, E_WARNING, "pdfium cannot be loaded with dl() on ZTS PHP; load it with extension=pdfium");
+		php_error_docref(NULL, E_WARNING,
+			"pdfium cannot be loaded with dl() on ZTS PHP; load it "
+			"with extension=pdfium");
 		return FAILURE;
 	}
 #endif
@@ -212,7 +214,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 	pdfium_ce_signature = register_class_Pdfium_Signature();
 
-	/* Before Document: its getIterator() return type narrows IteratorAggregate's to PageIterator. */
+	/* Before Document: its getIterator() return type narrows IteratorAggregate's
+	 * to PageIterator. */
 	init_handlers(&page_iterator_handlers, XtOffsetOf(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
 	pdfium_ce_page_iterator = register_class_Pdfium_PageIterator(zend_ce_iterator);
 	pdfium_ce_page_iterator->create_object = page_iterator_create;
@@ -251,47 +254,69 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_form_field->create_object = form_field_create;
 
 	if (!pdfium_text_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/text.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/text.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_matrix_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/matrix.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/matrix.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_navigation_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/navigation.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/navigation.c "
+			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_attachment_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/attachment.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/attachment.c "
+			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_javascript_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/javascript.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/javascript.c "
+			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_signature_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/signature.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/signature.c "
+			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_annotation_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/annotation.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/annotation.c "
+			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_form_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/form.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/form.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_info_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/info.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/info.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_color_scheme_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/color.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/color.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_color_slots_match()) {
-		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/color.c do not match pdfium.stub.php");
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/color.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	return SUCCESS;
@@ -324,25 +349,11 @@ PHP_MINFO_FUNCTION(pdfium)
 	DISPLAY_INI_ENTRIES();
 }
 
-static const zend_module_dep pdfium_deps[] = {
-	ZEND_MOD_REQUIRED("spl")
-	ZEND_MOD_END
-};
+static const zend_module_dep pdfium_deps[] = {ZEND_MOD_REQUIRED("spl") ZEND_MOD_END};
 
-zend_module_entry pdfium_module_entry = {
-	STANDARD_MODULE_HEADER_EX,
-	NULL,
-	pdfium_deps,
-	"pdfium",
-	NULL,
-	PHP_MINIT(pdfium),
-	PHP_MSHUTDOWN(pdfium),
-	PHP_RINIT(pdfium),
-	NULL,
-	PHP_MINFO(pdfium),
-	PHP_PDFIUM_VERSION,
-	STANDARD_MODULE_PROPERTIES
-};
+zend_module_entry pdfium_module_entry = {STANDARD_MODULE_HEADER_EX, NULL, pdfium_deps, "pdfium", NULL,
+	PHP_MINIT(pdfium), PHP_MSHUTDOWN(pdfium), PHP_RINIT(pdfium), NULL, PHP_MINFO(pdfium), PHP_PDFIUM_VERSION,
+	STANDARD_MODULE_PROPERTIES};
 
 #ifdef COMPILE_DL_PDFIUM
 #ifdef ZTS

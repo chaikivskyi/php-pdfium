@@ -14,10 +14,19 @@
 enum { SIZE_SLOT_WIDTH, SIZE_SLOT_HEIGHT };
 
 static const char *const page_mode_cases[] = {
-	"Unknown", "UseNone", "UseOutlines", "UseThumbs", "FullScreen", "UseOC", "UseAttachments",
+	"Unknown",
+	"UseNone",
+	"UseOutlines",
+	"UseThumbs",
+	"FullScreen",
+	"UseOC",
+	"UseAttachments",
 };
 
-typedef struct { FPDF_DOCUMENT doc; int index; } label_source;
+typedef struct {
+	FPDF_DOCUMENT doc;
+	int index;
+} label_source;
 
 ZEND_METHOD(Pdfium_Size, __construct)
 {
@@ -43,7 +52,7 @@ ZEND_METHOD(Pdfium_Document, pageLabel)
 	bool oom = false;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	label_source l = {pdfium_this_document(ZEND_THIS)->doc, (int) index};
@@ -56,7 +65,8 @@ ZEND_METHOD(Pdfium_Document, pageLabel)
 	pdfium_leave();
 
 	if (oom) {
-		zend_throw_exception(pdfium_ce_memory_exception, "The page label needs more memory than memory_limit leaves", 0);
+		zend_throw_exception(pdfium_ce_memory_exception, "The page label needs more memory than memory_limit leaves",
+			0);
 		RETURN_THROWS();
 	}
 	if (!label) {
@@ -75,7 +85,7 @@ ZEND_METHOD(Pdfium_Document, pageSize)
 	FS_SIZEF size;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_index_enter(doc, index, NULL)) {
@@ -102,7 +112,8 @@ ZEND_METHOD(Pdfium_Document, pageMode)
 	int mode = FPDFDoc_GetPageMode(pdfium_this_document(ZEND_THIS)->doc);
 	pdfium_leave();
 
-	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_page_mode, PDFIUM_CASE_NAME(page_mode_cases, mode - PAGEMODE_UNKNOWN)));
+	RETURN_OBJ_COPY(
+		zend_enum_get_case_cstr(pdfium_ce_page_mode, PDFIUM_CASE_NAME(page_mode_cases, mode - PAGEMODE_UNKNOWN)));
 }
 
 ZEND_METHOD(Pdfium_Document, version)

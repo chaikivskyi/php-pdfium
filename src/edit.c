@@ -15,7 +15,9 @@ static void edit_failed_as(pdfium_doc_handle *h, bool order_lost, zend_class_ent
 	} else {
 		pdfium_pages_lost(h);
 		zend_throw_exception_ex(ce, 0,
-			"%s: the document's page order is now undefined; load the document again", failure);
+			"%s: the document's page order is now undefined; "
+			"load the document again",
+			failure);
 	}
 }
 
@@ -36,7 +38,7 @@ ZEND_METHOD(Pdfium_Document, deletePage)
 	int before;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_LONG(index)
+	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_index_enter(h->doc, index, &before)) {
@@ -66,10 +68,10 @@ ZEND_METHOD(Pdfium_Document, addPage)
 	bool index_is_null = true;
 
 	ZEND_PARSE_PARAMETERS_START(2, 3)
-		Z_PARAM_DOUBLE(size[0])
-		Z_PARAM_DOUBLE(size[1])
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG_OR_NULL(index, index_is_null)
+	Z_PARAM_DOUBLE(size[0])
+	Z_PARAM_DOUBLE(size[1])
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG_OR_NULL(index, index_is_null)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_page_size_args(size, sides)) {
@@ -122,11 +124,11 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 	bool remove_security = false;
 
 	ZEND_PARSE_PARAMETERS_START(1, 4)
-		Z_PARAM_OBJECT_OF_CLASS(zsource, pdfium_ce_document)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_ARRAY_HT_OR_NULL(ht)
-		Z_PARAM_LONG_OR_NULL(index, index_is_null)
-		Z_PARAM_BOOL(remove_security)
+	Z_PARAM_OBJECT_OF_CLASS(zsource, pdfium_ce_document)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_ARRAY_HT_OR_NULL(ht)
+	Z_PARAM_LONG_OR_NULL(index, index_is_null)
+	Z_PARAM_BOOL(remove_security)
 	ZEND_PARSE_PARAMETERS_END();
 
 	pdfium_doc_handle *src = pdfium_document_from_obj(Z_OBJ_P(zsource))->h;
@@ -161,8 +163,10 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 		} else if (!placed) {
 			zend_argument_value_error(3, "must be between 0 and %d", before);
 		} else {
-			zend_throw_exception(pdfium_ce_unsupported_exception, "The source document is encrypted and its pages "
-				"leave its encryption; pass removeSecurity: true to insert them", 0);
+			zend_throw_exception(pdfium_ce_unsupported_exception,
+				"The source document is encrypted and its pages "
+				"leave its encryption; pass removeSecurity: true to insert them",
+				0);
 		}
 		RETURN_THROWS();
 	}
@@ -174,8 +178,8 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 		FPDF_DOCUMENT tmp = FPDF_CreateNewDocument();
 
 		no_temporary = !tmp;
-		imported = tmp && FPDF_ImportPagesByIndex(tmp, h->doc, indexes, n, 0)
-			&& FPDF_ImportPagesByIndex(h->doc, tmp, NULL, 0, (int) index);
+		imported = tmp && FPDF_ImportPagesByIndex(tmp, h->doc, indexes, n, 0) &&
+			FPDF_ImportPagesByIndex(h->doc, tmp, NULL, 0, (int) index);
 		if (tmp) {
 			FPDF_CloseDocument(tmp);
 		}
@@ -194,7 +198,9 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 	efree(indexes);
 	if (no_temporary) {
 		zend_throw_exception(pdfium_ce_memory_exception,
-			"Cannot create the temporary document for copying pages within this document", 0);
+			"Cannot create the temporary document for copying "
+			"pages within this document",
+			0);
 		RETURN_THROWS();
 	}
 	if (unread) {
@@ -223,8 +229,8 @@ ZEND_METHOD(Pdfium_Document, movePages)
 	zend_long to;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-		Z_PARAM_ARRAY_HT(ht)
-		Z_PARAM_LONG(to)
+	Z_PARAM_ARRAY_HT(ht)
+	Z_PARAM_LONG(to)
 	ZEND_PARSE_PARAMETERS_END();
 
 	uint32_t n;
