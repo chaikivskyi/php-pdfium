@@ -33,6 +33,15 @@ jobs:
           php /usr/local/lib/php/build/gen_stub.php -f pdfium.stub.php
           diff -u /tmp/pdfium_arginfo.h pdfium_arginfo.h
 
+  style:
+    name: C code style
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      # Keep the version in sync with the formatting; different versions can format differently.
+      - run: pip install --break-system-packages clang-format==23.1.5
+      - run: scripts/check-style.sh
+
   test:
     name: test (${{ matrix.os }}, PHP ${{ matrix.php }})
     runs-on: ${{ matrix.os }}
