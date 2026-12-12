@@ -242,7 +242,7 @@ ValueError: Pdfium\Page::renderWithMatrix(): Argument #1 ($matrix) must be inver
 ValueError: Pdfium\Page::renderWithMatrix(): Argument #1 ($matrix) must be invertible
 ValueError: Pdfium\Page::renderWithMatrix(): Argument #2 ($width) must be between 1 and 65500
 ValueError: Pdfium\Page::renderWithMatrix(): Argument #3 ($height) must be between 1 and 65500
-ValueError: Pdfium\Page::renderWithMatrix(): Argument #2 ($width) and height exceed the 100000000-pixel ceiling (20000x6000)
+ValueError: Pdfium\Page::renderWithMatrix(): Argument #2 ($width) renders the page at 20000x6000 pixels, above the 100000000-pixel ceiling
 ValueError: Pdfium\Page::renderWithMatrix(): Argument #7 ($background) must have every component set
 ValueError: Pdfium\Page::renderWithMatrix(): Argument #7 ($background) must have components between 0 and 255
 Pdfium\PdfiumException: The page was deleted from its document

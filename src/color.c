@@ -11,6 +11,11 @@ bool pdfium_color_slots_match(void)
 	return pdfium_slots_named(pdfium_ce_color, "red green blue alpha");
 }
 
+bool pdfium_color_scheme_slots_match(void)
+{
+	return pdfium_slots_named(pdfium_ce_color_scheme, "pathFill pathStroke textFill textStroke");
+}
+
 const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out)
 {
 	FPDF_DWORD *dst[COLOR_SCHEME_SLOTS] = {
@@ -37,6 +42,35 @@ const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out)
 			| (uint32_t) rgba[2];
 	}
 	return NULL;
+}
+
+ZEND_METHOD(Pdfium_ColorScheme, __construct)
+{
+	static const char *const names[COLOR_SCHEME_SLOTS] = {"pathFill", "pathStroke", "textFill", "textStroke"};
+	zval *colors[COLOR_SCHEME_SLOTS];
+	unsigned char rgba[COLOR_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(COLOR_SCHEME_SLOTS, COLOR_SCHEME_SLOTS)
+		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_FILL], pdfium_ce_color)
+		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_STROKE], pdfium_ce_color)
+		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_FILL], pdfium_ce_color)
+		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_STROKE], pdfium_ce_color)
+	ZEND_PARSE_PARAMETERS_END();
+
+	for (uint32_t i = 0; i < COLOR_SCHEME_SLOTS; i++) {
+		const char *fault = pdfium_color_fault(colors[i], rgba);
+
+		if (fault) {
+			zend_argument_value_error(i + 1, "must have %s", fault);
+			RETURN_THROWS();
+		}
+	}
+	for (uint32_t i = 0; i < COLOR_SCHEME_SLOTS; i++) {
+		zend_update_property(pdfium_ce_color_scheme, Z_OBJ_P(ZEND_THIS), names[i], strlen(names[i]), colors[i]);
+		if (EG(exception)) {
+			RETURN_THROWS();
+		}
+	}
 }
 
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba)

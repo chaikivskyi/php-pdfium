@@ -247,6 +247,7 @@ bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
 bool pdfium_color_slots_match(void);
+bool pdfium_color_scheme_slots_match(void);
 const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);
 bool pdfium_doubles_finite(const double *values, int count);
@@ -295,7 +296,6 @@ void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
-bool pdfium_color_scheme_slots_match(void);
 
 void pdfium_attachment_free_obj(zend_object *obj);
 bool pdfium_attachment_slots_match(void);

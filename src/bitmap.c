@@ -19,40 +19,6 @@
 #define PDFIUM_JPEG_CHUNK 16384
 #define PDFIUM_MAX_PAGE_SIDE (1 << 22)
 
-bool pdfium_color_scheme_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_color_scheme, "pathFill pathStroke textFill textStroke");
-}
-
-ZEND_METHOD(Pdfium_ColorScheme, __construct)
-{
-	static const char *const names[COLOR_SCHEME_SLOTS] = {"pathFill", "pathStroke", "textFill", "textStroke"};
-	zval *colors[COLOR_SCHEME_SLOTS];
-	unsigned char rgba[COLOR_SLOTS];
-
-	ZEND_PARSE_PARAMETERS_START(COLOR_SCHEME_SLOTS, COLOR_SCHEME_SLOTS)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_FILL], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_PATH_STROKE], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_FILL], pdfium_ce_color)
-		Z_PARAM_OBJECT_OF_CLASS(colors[COLOR_SCHEME_TEXT_STROKE], pdfium_ce_color)
-	ZEND_PARSE_PARAMETERS_END();
-
-	for (uint32_t i = 0; i < COLOR_SCHEME_SLOTS; i++) {
-		const char *fault = pdfium_color_fault(colors[i], rgba);
-
-		if (fault) {
-			zend_argument_value_error(i + 1, "must have %s", fault);
-			RETURN_THROWS();
-		}
-	}
-	for (uint32_t i = 0; i < COLOR_SCHEME_SLOTS; i++) {
-		zend_update_property(pdfium_ce_color_scheme, Z_OBJ_P(ZEND_THIS), names[i], strlen(names[i]), colors[i]);
-		if (EG(exception)) {
-			RETURN_THROWS();
-		}
-	}
-}
-
 ZEND_METHOD(Pdfium_Bitmap, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -108,6 +74,19 @@ static int render_target_of(zend_object *target_obj)
 	return target_obj ? target_from_enum(target_obj) : 0;
 }
 
+typedef enum { DIMS_OK, DIMS_SIDE, DIMS_TOTAL } dims_status;
+
+static dims_status dims_check(int w, int h)
+{
+	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+		return DIMS_SIDE;
+	}
+	if ((double) w * (double) h > PDFIUM_MAX_PIXELS) {
+		return DIMS_TOTAL;
+	}
+	return DIMS_OK;
+}
+
 static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_arg, uint32_t h_arg)
 {
 	if (width < 1 || width > JPEG_MAX_DIMENSION) {
@@ -118,7 +97,7 @@ static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_a
 		zend_argument_value_error(h_arg, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
 		return false;
 	}
-	if ((double) width * (double) height > PDFIUM_MAX_PIXELS) {
+	if (dims_check((int) width, (int) height) == DIMS_TOTAL) {
 		zend_argument_value_error(w_arg, "and height exceed the %d-pixel ceiling (%dx%d)",
 			PDFIUM_MAX_PIXELS, (int) width, (int) height);
 		return false;
@@ -128,17 +107,32 @@ static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_a
 
 static bool render_size_ok(int w, int h, uint32_t arg, const char *what)
 {
-	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+	dims_status status = dims_check(w, h);
+
+	if (status == DIMS_SIDE) {
 		zend_argument_value_error(arg, "renders %s at %dx%d pixels, above the %d-pixel limit per side", what, w, h,
 			(int) JPEG_MAX_DIMENSION);
 		return false;
 	}
-	if ((double) w * h > PDFIUM_MAX_PIXELS) {
+	if (status == DIMS_TOTAL) {
 		zend_argument_value_error(arg, "renders %s at %dx%d pixels, above the %d-pixel ceiling", what, w, h,
 			PDFIUM_MAX_PIXELS);
 		return false;
 	}
 	return true;
+}
+
+static bool render_matrix_size_ok(zend_long width, zend_long height)
+{
+	if (width < 1 || width > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(2, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (height < 1 || height > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(3, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	return render_size_ok((int) width, (int) height, 2, "the page");
 }
 
 static pdfium_bitmap *bitmap_init_obj(zval *return_value, unsigned char *pixels, int width, int height, int stride,
@@ -569,6 +563,8 @@ static bool matrix_to_fs(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md
 		zend_argument_value_error(arg, "must have a determinant that fits in single-precision floats");
 		return false;
 	}
+	/* The render transform must be invertible both as given and after rounding to the
+	 * single-precision floats PDFium uses; inv is a scratch buffer. */
 	if (!pdfium_matrix_invert(m, inv) || !pdfium_matrix_invert(md, inv) || !isnormal(det)) {
 		zend_argument_value_error(arg, "must be invertible");
 		return false;
@@ -642,7 +638,7 @@ ZEND_METHOD(Pdfium_Page, renderWithMatrix)
 	FS_MATRIX fs;
 	double md[MATRIX_SLOTS];
 
-	if (!matrix_to_fs(matrix, 1, &fs, md) || !bitmap_dimensions_ok(width, height, 2, 3)
+	if (!matrix_to_fs(matrix, 1, &fs, md) || !render_matrix_size_ok(width, height)
 		|| !render_resolve_bg(&opts, 7, bg)) {
 		RETURN_THROWS();
 	}
