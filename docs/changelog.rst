@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+v0.6.0 (2026-12-12)
+-------------------
 
 .. rubric:: Features
 

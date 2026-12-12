@@ -8,7 +8,7 @@
 #include <fpdf_formfill.h>
 #include <fpdf_progressive.h>
 
-#define PHP_PDFIUM_VERSION "0.5.0"
+#define PHP_PDFIUM_VERSION "0.6.0"
 #define PDFIUM_QUAD_BYTES 256
 
 extern zend_module_entry pdfium_module_entry;
