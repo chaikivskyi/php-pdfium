@@ -6,6 +6,7 @@
 
 #include <fpdfview.h>
 #include <fpdf_formfill.h>
+#include <fpdf_progressive.h>
 
 #define PHP_PDFIUM_VERSION "0.5.0"
 #define PDFIUM_QUAD_BYTES 256
@@ -60,10 +61,23 @@ typedef struct pdfium_page_handle {
 	struct pdfium_page_handle *prev, *next;
 } pdfium_page_handle;
 
+enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
+enum { COLOR_SLOTS = 4 };
+enum { COLOR_SCHEME_PATH_FILL, COLOR_SCHEME_PATH_STROKE, COLOR_SCHEME_TEXT_FILL, COLOR_SCHEME_TEXT_STROKE, COLOR_SCHEME_SLOTS };
+enum { POINT_X, POINT_Y, POINT_SLOTS };
+enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
+
 typedef struct { pdfium_doc_handle *h; zend_object std; } pdfium_document;
 typedef struct { pdfium_page_handle *ph; zend_object std; } pdfium_page;
 typedef struct { pdfium_doc_handle *h; int index; zval current; zend_object std; } pdfium_page_iterator;
-typedef struct { unsigned char *pixels; int width, height; bool alpha, gray; zend_object std; } pdfium_bitmap;
+typedef struct {
+	unsigned char *pixels;
+	int width, height, stride, format;
+	bool has_transform;
+	double to_page[MATRIX_SLOTS];
+	double to_pixel[MATRIX_SLOTS];
+	zend_object std;
+} pdfium_bitmap;
 typedef struct { pdfium_page_handle *ph; FPDF_TEXTPAGE tp; zend_object std; } pdfium_text_page;
 typedef struct {
 	pdfium_doc_handle *h;
@@ -85,16 +99,13 @@ typedef struct {
 typedef struct { smart_str s; bool oom; } pdfium_buf;
 typedef struct { int index; int order; } pdfium_moved_page;
 
-enum { RECT_LEFT, RECT_BOTTOM, RECT_RIGHT, RECT_TOP, RECT_SLOTS };
-enum { COLOR_SLOTS = 4 };
-enum { POINT_X, POINT_Y, POINT_SLOTS };
-enum { MATRIX_A, MATRIX_B, MATRIX_C, MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_SLOTS };
-
 extern zend_class_entry *pdfium_ce_document;
 extern zend_class_entry *pdfium_ce_page;
 extern zend_class_entry *pdfium_ce_page_iterator;
 extern zend_class_entry *pdfium_ce_text_page;
 extern zend_class_entry *pdfium_ce_bitmap;
+extern zend_class_entry *pdfium_ce_bitmap_format;
+extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;
@@ -111,6 +122,7 @@ extern zend_class_entry *pdfium_ce_size;
 extern zend_class_entry *pdfium_ce_page_mode;
 extern zend_class_entry *pdfium_ce_rect;
 extern zend_class_entry *pdfium_ce_color;
+extern zend_class_entry *pdfium_ce_color_scheme;
 extern zend_class_entry *pdfium_ce_matrix;
 extern zend_class_entry *pdfium_ce_char;
 extern zend_class_entry *pdfium_ce_text_match;
@@ -200,6 +212,7 @@ bool pdfium_page_size_args(const double *size, float *sides);
 
 void pdfium_page_handle_addref(pdfium_page_handle *ph);
 FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph);
+int pdfium_page_rotation(FPDF_PAGE page);
 void pdfium_page_handle_release(pdfium_page_handle *ph);
 void pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh);
 bool pdfium_page_usable(pdfium_page_handle *ph);
@@ -230,7 +243,18 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
+bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
+const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
+const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
+bool pdfium_color_slots_match(void);
+bool pdfium_color_scheme_slots_match(void);
+const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);
+bool pdfium_doubles_finite(const double *values, int count);
+bool pdfium_result_finite(const double *values, int count);
+void pdfium_matrix_product(const double *first, const double *second, double *out);
+void pdfium_matrix_map(const double *m, double x, double y, double *out);
+bool pdfium_matrix_invert(const double *m, double *out);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);
@@ -245,6 +269,18 @@ static inline const char *pdfium_case_name(const char *const *names, size_t coun
 }
 
 #define PDFIUM_CASE_NAME(cases, value) pdfium_case_name(cases, sizeof(cases) / sizeof(cases[0]), value)
+
+static inline int pdfium_case_index(const char *const *names, size_t count, const zend_string *name)
+{
+	for (size_t i = 0; i < count; i++) {
+		if (zend_string_equals_cstr(name, names[i], strlen(names[i]))) {
+			return (int) i;
+		}
+	}
+	return -1;
+}
+
+#define PDFIUM_CASE_INDEX(cases, name) pdfium_case_index(cases, sizeof(cases) / sizeof(cases[0]), name)
 
 typedef enum { PDFIUM_INDEXES_OK, PDFIUM_INDEXES_NO_PAGES, PDFIUM_INDEXES_OUT_OF_RANGE } pdfium_indexes_status;
 pdfium_indexes_status pdfium_indexes_from(HashTable *ht, int page_count, int *out);

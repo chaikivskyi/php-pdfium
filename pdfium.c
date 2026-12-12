@@ -14,6 +14,8 @@ zend_class_entry *pdfium_ce_page;
 zend_class_entry *pdfium_ce_page_iterator;
 zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
+zend_class_entry *pdfium_ce_bitmap_format;
+zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_signature;
@@ -29,6 +31,7 @@ zend_class_entry *pdfium_ce_size;
 zend_class_entry *pdfium_ce_page_mode;
 zend_class_entry *pdfium_ce_rect;
 zend_class_entry *pdfium_ce_color;
+zend_class_entry *pdfium_ce_color_scheme;
 zend_class_entry *pdfium_ce_matrix;
 zend_class_entry *pdfium_ce_char;
 zend_class_entry *pdfium_ce_text_match;
@@ -192,6 +195,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_page_mode = register_class_Pdfium_PageMode();
 	pdfium_ce_rect = register_class_Pdfium_Rect();
 	pdfium_ce_color = register_class_Pdfium_Color();
+	pdfium_ce_render_target = register_class_Pdfium_RenderTarget();
+	pdfium_ce_color_scheme = register_class_Pdfium_ColorScheme();
 	pdfium_ce_matrix = register_class_Pdfium_Matrix();
 	pdfium_ce_char = register_class_Pdfium_Char();
 	pdfium_ce_text_match = register_class_Pdfium_TextMatch();
@@ -224,6 +229,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page = register_class_Pdfium_TextPage();
 	pdfium_ce_text_page->create_object = text_page_create;
 
+	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
 	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
 	pdfium_ce_bitmap->create_object = bitmap_create;
@@ -278,6 +284,14 @@ PHP_MINIT_FUNCTION(pdfium)
 	}
 	if (!pdfium_info_slots_match()) {
 		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/info.c do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_color_scheme_slots_match()) {
+		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/color.c do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_color_slots_match()) {
+		zend_error(E_CORE_WARNING, "pdfium: the property slots in src/color.c do not match pdfium.stub.php");
 		return FAILURE;
 	}
 	return SUCCESS;

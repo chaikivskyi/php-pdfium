@@ -193,14 +193,24 @@ The extension follows PDFium and adds few rules of its own:
 **Generated appearance streams.**
    PDFium sets up form support for a document the first time either happens:
 
-   - any page of it renders with annotations (the default);
+   - a page renders via ``render()`` with ``forms: true``, or with ``annotations: true`` and
+     ``forms: null`` (the default);
    - you call any form method other than ``Document::formType()``.
 
-   From then on, PDFium generates an appearance stream for each form field that has none (and on a
-   render with annotations, for most annotation types too), and a later ``save()`` or
-   ``toString()`` includes it. On a form with ``/NeedAppearances true``, rendering can also replace
-   fields' existing streams. ``annotations: false`` leaves the document unchanged. See
-   :ref:`annotations`.
+   Whenever a page renders with ``annotations: true`` (in ``render()`` or ``renderWithMatrix()``)
+   or with ``forms: true`` (in ``render()``), PDFium builds the page's annotation list and
+   generates missing appearance streams for most annotation types, so a later ``save()`` or
+   ``toString()`` includes them. On a form with ``/NeedAppearances true``, that also generates
+   missing Widget appearance streams, even for ``render(forms: false)`` or ``renderWithMatrix()``
+   when ``annotations: true``; only a render with form support (``forms: true``, or
+   ``annotations: true`` with ``forms: null``) also replaces the Widget streams that already
+   exist. And ``render(annotations: false, forms: true)`` still generates missing streams for
+   non-widget annotations, without drawing them.
+
+   Only ``render(annotations: false)`` (with ``forms: false`` or ``forms: null``) and
+   ``renderWithMatrix(annotations: false)`` leave the document's appearance streams untouched.
+
+   See :ref:`annotations`.
 
 
 .. _rendering:
@@ -222,16 +232,60 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Only that rectangle of the page; see below
    * - ``transparent: true``
      - White background, no transparency
-     - Transparent background
+     - Transparent background (ignored when ``background`` is set)
    * - ``annotations: false``
-     - Annotations and form fields drawn
-     - Only the page's content
+     - Non-widget annotations and form fields drawn
+     - Omits non-widget annotations (and form fields when ``forms`` is ``null``)
+   * - ``forms``
+     - ``null`` (follows ``annotations``)
+     - ``false`` omits form widgets and skips form support; ``true`` draws form widgets even when
+       ``annotations: false``. Rendering can generate appearance streams either way; see
+       :ref:`pdfium-defaults`
    * - ``grayscale: true``
      - Colour
      - Grey
+   * - ``rotation``
+     - ``0`` (page's own rotation only)
+     - Extra clockwise degrees (``0``, ``90``, ``180``, ``270``) added to the page's rotation
+   * - ``background``
+     - ``null`` (white, or transparent with ``transparent: true``)
+     - Custom background :php:class:`Color <Pdfium\\Color>`, overriding ``transparent``
+   * - ``colorScheme``
+     - ``null`` (original colours)
+     - Recolours paths and text using a :php:class:`ColorScheme <Pdfium\\ColorScheme>`; does not
+       recolour form widgets
+   * - ``fillToStroke: true``
+     - Filled paths filled normally
+     - Strokes filled paths instead of filling them (a ``ValueError`` when ``colorScheme`` is
+       ``null``)
+   * - ``target``
+     - ``RenderTarget::Screen``
+     - ``RenderTarget::Print`` sets ``FPDF_PRINTING``: draws print-only annotations, skips
+       screen-only ones
+   * - ``smoothText: false``
+     - Anti-aliased text
+     - Disables text anti-aliasing
+   * - ``smoothImages: false``
+     - Smoothed scaled images
+     - Disables image smoothing
+   * - ``smoothPaths: false``
+     - Anti-aliased paths
+     - Disables vector path anti-aliasing
+   * - ``forceHalftone: true``
+     - Default image stretching
+     - Forces halftone dithering for image stretching
+   * - ``limitImageCache: true``
+     - Uncapped image cache
+     - Limits PDFium's image cache during the render
+   * - ``format``
+     - ``null`` (auto-selected)
+     - Explicit :php:class:`BitmapFormat <Pdfium\\BitmapFormat>`; opaque formats ignore the alpha
+       channel of ``background`` (keeping RGB), and with ``transparent: true`` they raise a
+       ``ValueError``
 
-The image size is ``points × dpi / 72``, rounded, and at least 1 pixel. An A4 page
-(595.28 × 841.89 points) at 150 DPI gives 1240 × 1754 pixels.
+The image size is ``points × dpi / 72``, rounded, and at least 1 pixel; width and height swap
+when ``rotation`` is ``90`` or ``270``. An A4 page (595.28 × 841.89 points) at 150 DPI gives
+1240 × 1754 pixels.
 
 The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
 :ref:`text positions <text-positions>`, so you can crop a search match directly:
@@ -242,13 +296,15 @@ The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
    $page->render(dpi: 300, region: $match->rects[0])->savePng('/tmp/total.png');
 
 The image matches that part of a whole-page render at the same DPI (to within a pixel at the edges)
-and rotates with the page, so width and height swap at 90° and 270°. The same size formula applies
-to the region; parts outside the page come out as background.
+and rotates with both the page's own rotation and ``rotation``, so width and height swap when the
+combined rotation is 90° or 270°. The same size formula applies to the region; parts outside the
+page come out as background. ``Bitmap::toPage()`` and ``toPixel()`` account for both
+``rotation`` and ``region``.
 
 A rectangle with no width or height throws ``\ValueError``, as does one that does not overlap the
 page (touching its edge is not enough).
 
-Limits:
+Limits (checked after rotation):
 
 .. list-table::
    :header-rows: 1
@@ -257,7 +313,7 @@ Limits:
    * - Limit
      - Value
    * - DPI
-     - 1 to 2400
+     - Greater than 0 up to 2400 (fractional values allowed)
    * - Pixels per side
      - 65,500 at most, the largest JPEG allows
    * - Pixels per image
@@ -267,34 +323,106 @@ Limits:
    * - JPEG quality
      - 1 to 100 (default 85)
 
-Going over a limit throws ``\ValueError``. You cannot change the limits. With ``region``, the other
-size limits apply to the region's image, so you can render a small area at a DPI the whole page
-would not allow.
+Going over a limit throws ``\ValueError``. You cannot change the limits. With ``region``, the
+65,500-pixels-a-side and 100-million-pixel limits apply to the region's image, so you can render a
+small area at a DPI the whole page would not allow; the whole page at that DPI must still stay
+within 4,194,304 pixels a side.
 
-Output channels:
+Output formats and channels:
 
 .. list-table::
    :header-rows: 1
-   :widths: 45 30 25
+   :widths: 41 19 20 20
 
    * - Options
+     - ``BitmapFormat``
      - PNG
      - JPEG
-   * - none
+   * - none, or opaque ``background``
+     - ``Bgrx``
      - RGB
      - RGB
-   * - ``transparent``
+   * - ``transparent``, or ``background`` alpha < 255
+     - ``Bgra``
      - RGBA
      - RGB
-   * - ``grayscale``
+   * - ``grayscale`` (opaque)
+     - ``Gray``
      - grey
      - grey
-   * - ``transparent`` and ``grayscale``
-     - grey and alpha
-     - grey
+   * - ``grayscale`` with ``transparent`` or alpha < 255
+     - ``Bgra`` (grey channels)
+     - RGBA
+     - RGB
 
-Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws a transparent render
-on white.
+Alpha is straight, not premultiplied. JPEG has no alpha channel, so JPEG draws ``Bgra`` bitmaps
+on white. ``grayscale: true`` passes ``FPDF_GRAYSCALE`` to PDFium for PDF content and converts any
+coloured background or form widget to grey.
+
+An explicit ``format`` overrides the
+automatic layout: ``Gray``, ``Bgr`` and ``Bgrx`` ignore the alpha channel of ``background``
+(keeping its RGB channels), while ``Bgra`` keeps an alpha channel even on an opaque background
+(with alpha ``255``). Transparency cannot survive an opaque layout, so ``transparent: true``
+with ``Gray``, ``Bgr`` or ``Bgrx`` raises a ``ValueError`` instead of returning a bitmap whose
+background silently turned black. Passing
+``format: BitmapFormat::Gray`` with ``grayscale: false`` converts the colour render to luminance,
+which can differ by ±1 from ``grayscale: true``.
+
+**Rendering with a matrix.**
+   :php:meth:`Page::renderWithMatrix <Pdfium\\Page::renderWithMatrix>` draws the page through a
+   :php:class:`Matrix <Pdfium\\Matrix>` into a ``$width`` × ``$height`` bitmap and clips to those
+   bounds. The matrix starts from PDFium's 72-DPI top-left display coordinates (after the page's
+   rotation and crop box), so ``Matrix::identity()`` with the bitmap size that ``render(dpi: 72)``
+   produces matches ``render(dpi: 72, forms: false)``.
+
+   .. code-block:: php
+
+      $matrix = Pdfium\Matrix::identity()->scale(2, 2)->translate(-40, -60);
+      $bm = $page->renderWithMatrix($matrix, 800, 600);
+
+   Every entry and the determinant must fit in a 32-bit float, and the matrix must be invertible
+   both as given and after rounding to 32-bit floats; singular or overflowed matrices throw
+   ``\ValueError``. The same
+   pixel-per-side (65,500), total-pixel (100 million) and ``memory_limit`` limits apply, and all
+   shared display, background, smoothing and format options behave as in ``render()``. PDFium's
+   matrix renderer does not draw form widgets or accept a ``ColorScheme``.
+
+**Raw pixels.**
+   Passing :php:meth:`Bitmap::pixels <Pdfium\\Bitmap::pixels>` directly to Imagick, GD or an OCR
+   tool avoids a PNG round trip:
+
+   .. code-block:: php
+
+      $bm = $page->render(dpi: 150, transparent: true);
+
+      // Imagick (tightly packed Bgra):
+      $im = new Imagick();
+      $im->newImage($bm->width(), $bm->height(), 'none');
+      $im->importImagePixels(0, 0, $bm->width(), $bm->height(), 'BGRA', Imagick::PIXEL_CHAR, array_values(unpack('C*', $bm->pixels())));
+
+      // GD (reading each opaque Bgrx pixel by stride):
+      $opaque = $page->render(dpi: 150);
+      $gd = imagecreatetruecolor($opaque->width(), $opaque->height());
+      $raw = $opaque->pixels();
+      $stride = $opaque->stride();
+      for ($y = 0; $y < $opaque->height(); $y++) {
+          for ($x = 0; $x < $opaque->width(); $x++) {
+              $off = $y * $stride + $x * 4;
+              imagesetpixel($gd, $x, $y, (ord($raw[$off + 2]) << 16) | (ord($raw[$off + 1]) << 8) | ord($raw[$off]));
+          }
+      }
+
+      // OCR (1-byte grey pixels with grayscale: true):
+      $gray = $page->render(dpi: 300, grayscale: true);
+      // $gray->pixels() is width() * height() raw 8-bit luminance bytes (stride() === width()).
+
+**Pixel and page coordinates.**
+   :php:meth:`Page::render <Pdfium\\Page::render>` and
+   :php:meth:`Page::renderWithMatrix <Pdfium\\Page::renderWithMatrix>` snapshot the page-to-pixel
+   transform on the returned ``Bitmap`` without keeping the ``Page`` or ``Document`` alive.
+   :php:meth:`Bitmap::toPage <Pdfium\\Bitmap::toPage>` and
+   :php:meth:`Bitmap::toPixel <Pdfium\\Bitmap::toPixel>` keep returning that render's coordinates
+   even after you rotate, crop or delete the page or unset the document.
 
 
 .. _large-files:
@@ -435,6 +563,10 @@ For a ``region`` image, measure from the region's top left corner instead:
 
    $across = ($char->x - $region->left) * $dpi / 72;
    $down = ($region->top - $char->y) * $dpi / 72;
+
+Or call :php:meth:`Bitmap::toPixel <Pdfium\\Bitmap::toPixel>`
+(``$bitmap->toPixel($char->x, $char->y)``), which handles rotation and ``region`` renders
+automatically.
 
 Character indexes follow PDFium's count:
 
@@ -940,16 +1072,19 @@ Annotations
    Removing a Widget only takes it off its page; its field stays in the document's form and in a
    saved PDF.
 
-   After you change or remove a Widget, the next ``render()`` with annotations of each ``Page``
-   object reloads the page's form fields (as for a newly loaded ``Page``); changes to other
-   annotations do not. That render, and the first render with annotations of each ``Page`` object,
-   generates an appearance stream for every field on the page that lacks one.
+   After you change or remove a Widget, the next ``render()`` with form support (``forms: true``,
+   or ``annotations: true`` with ``forms: null``) of each ``Page`` object reloads the page's form
+   fields (as for a newly loaded ``Page``); changes to other annotations do not. That render, and
+   the first such render of each ``Page`` object, generates an appearance stream for every field on
+   the page that lacks one, and on a form with ``/NeedAppearances true`` replaces existing ones;
+   :ref:`pdfium-defaults` says exactly which renders do this. A stream set with ``setAppearance()``
+   on a Widget therefore lasts only until the next render with form support: saving before it
+   writes your stream, saving after it writes PDFium's. On other forms, ``setAppearance()``
+   streams stay, and fields on pages you do not render keep their appearances.
 
-   On a form with ``/NeedAppearances true`` in ``/AcroForm``, that render replaces existing
-   appearance streams for every field on the page. A stream set with ``setAppearance()`` on a
-   Widget therefore lasts only until the next such render: saving before it writes your stream,
-   saving after it writes PDFium's. On other forms, ``setAppearance()`` streams stay, and fields on
-   pages you do not render keep their appearances.
+   ``render(forms: false)`` and ``renderWithMatrix()`` neither set up form support nor draw
+   Widgets, but can still generate missing Widget streams under ``/NeedAppearances true``;
+   :ref:`pdfium-defaults` has the exact conditions.
 
 **Damaged lists.**
    PDFium reads a damaged annotation list as far as it can:
@@ -1263,8 +1398,9 @@ Rough memory needed:
      - Memory
    * - ``fromFile()``
      - The size of the file; nothing with ``lazy: true``.
-   * - ``render()``
-     - About 7 bytes per pixel; 8 with ``transparent``, 5 with ``grayscale`` and 6 with both.
+   * - ``render()``, ``renderWithMatrix()``
+     - About 7 bytes per pixel in ``Bgrx``, 8 in ``Bgra`` (``transparent: true``, translucent
+       ``background`` or explicit ``Bgra``), 6 in ``Bgr`` and 5 in ``Gray``.
    * - ``text()``
      - About 8 bytes per character.
    * - ``textIn()``, ``textInEach()``
@@ -1325,6 +1461,8 @@ Rough memory needed:
        ``Annotation::setStringValue()``, ``setAppearance()``, ``setLanguage()``,
        ``FormField::setValue()``
      - 2 bytes per character of the text, name or description.
+   * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``
+     - ``stride() * height()`` bytes.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
 
@@ -1337,10 +1475,10 @@ and ``select()``, PDFium also loads every page holding a widget of that field.
 .. note::
 
    A :php:class:`Bitmap <Pdfium\\Bitmap>` holds its pixels in PHP memory for as long as it lives:
-   4 bytes each, 1 in ``grayscale``, 2 in transparent ``grayscale``. They count towards
-   ``memory_limit`` and show in ``memory_get_usage()``, so keeping many large bitmaps can make the
-   next ``render()`` throw ``MemoryException``. Save or encode a bitmap and ``unset()`` it when you
-   are done.
+   ``stride() * height()`` bytes (4 bytes per pixel for ``Bgrx`` and ``Bgra``, 3 for ``Bgr``, 1 for
+   ``Gray``). They count towards ``memory_limit`` and show in ``memory_get_usage()``, so keeping
+   many large bitmaps can make the next ``render()`` throw ``MemoryException``. Save or encode a
+   bitmap and ``unset()`` it when you are done.
 
 
 .. _timeouts:

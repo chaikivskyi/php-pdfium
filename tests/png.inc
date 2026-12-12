@@ -75,3 +75,24 @@ function png_md5(Pdfium\Page $page, bool $annotations = true, int $dpi = 72): st
 {
     return md5($page->render(dpi: $dpi, annotations: $annotations)->toPng());
 }
+
+/** Whether any pixel in the rectangle from ($x0, $y0) to ($x1, $y1), both inclusive, differs from white. */
+function png_ink_in(array $img, int $x0, int $y0, int $x1, int $y1): bool
+{
+    for ($y = $y0; $y <= $y1; $y++) {
+        for ($x = $x0; $x <= $x1; $x++) {
+            if (png_pixel($img, $x, $y) !== [255, 255, 255]) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** The bytes of one raw pixel of $b, as a list of ints in the bitmap's byte order. */
+function bitmap_pixel(Pdfium\Bitmap $b, int $x, int $y, ?int $bpp = null): array
+{
+    $bpp ??= intdiv($b->stride(), $b->width());
+    $off = $y * $b->stride() + $x * $bpp;
+    return array_values(unpack('C*', substr($b->pixels(), $off, $bpp)));
+}

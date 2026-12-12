@@ -4,7 +4,10 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
+#include <fpdf_progressive.h>
+#include "zend_enum.h"
 #include "zend_exceptions.h"
+#include <float.h>
 #include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -26,16 +29,124 @@ static pdfium_bitmap *this_bitmap(zval *self)
 	return pdfium_bitmap_from_obj(Z_OBJ_P(self));
 }
 
-static int pixels_for(double points, zend_long dpi)
+static int pixels_for(double points, double dpi)
 {
-	double px = round(points * (double) dpi / 72.0);
+	double px = round(points * dpi / 72.0);
 
 	return !(px >= 1) ? 1 : px > INT_MAX ? INT_MAX : (int) px;
 }
 
-static int channels_for(bool gray, bool alpha)
+static int format_bpp(int format)
 {
-	return (gray ? 1 : 3) + alpha;
+	return format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : 4;
+}
+
+static int out_channels(int format, bool keep_alpha)
+{
+	if (format == FPDFBitmap_Gray) {
+		return 1;
+	}
+	return 3 + (format == FPDFBitmap_BGRA && keep_alpha);
+}
+
+static const char *const bitmap_format_cases[] = {"Gray", "Bgr", "Bgrx", "Bgra"};
+static const char *const render_target_cases[] = {"Screen", "Print"};
+
+static int format_from_enum(zend_object *case_obj)
+{
+	int i = PDFIUM_CASE_INDEX(bitmap_format_cases, Z_STR_P(zend_enum_fetch_case_name(case_obj)));
+
+	return i < 0 ? FPDFBitmap_BGRA : FPDFBitmap_Gray + i;
+}
+
+static zend_object *format_to_enum(int format)
+{
+	return zend_enum_get_case_cstr(pdfium_ce_bitmap_format, PDFIUM_CASE_NAME(bitmap_format_cases, format - FPDFBitmap_Gray));
+}
+
+static int target_from_enum(zend_object *case_obj)
+{
+	return PDFIUM_CASE_INDEX(render_target_cases, Z_STR_P(zend_enum_fetch_case_name(case_obj)));
+}
+
+static int render_target_of(zend_object *target_obj)
+{
+	return target_obj ? target_from_enum(target_obj) : 0;
+}
+
+typedef enum { DIMS_OK, DIMS_SIDE, DIMS_TOTAL } dims_status;
+
+static dims_status dims_check(int w, int h)
+{
+	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+		return DIMS_SIDE;
+	}
+	if ((double) w * (double) h > PDFIUM_MAX_PIXELS) {
+		return DIMS_TOTAL;
+	}
+	return DIMS_OK;
+}
+
+static bool bitmap_dimensions_ok(zend_long width, zend_long height, uint32_t w_arg, uint32_t h_arg)
+{
+	if (width < 1 || width > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(w_arg, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (height < 1 || height > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(h_arg, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (dims_check((int) width, (int) height) == DIMS_TOTAL) {
+		zend_argument_value_error(w_arg, "and height exceed the %d-pixel ceiling (%dx%d)",
+			PDFIUM_MAX_PIXELS, (int) width, (int) height);
+		return false;
+	}
+	return true;
+}
+
+static bool render_size_ok(int w, int h, uint32_t arg, const char *what)
+{
+	dims_status status = dims_check(w, h);
+
+	if (status == DIMS_SIDE) {
+		zend_argument_value_error(arg, "renders %s at %dx%d pixels, above the %d-pixel limit per side", what, w, h,
+			(int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (status == DIMS_TOTAL) {
+		zend_argument_value_error(arg, "renders %s at %dx%d pixels, above the %d-pixel ceiling", what, w, h,
+			PDFIUM_MAX_PIXELS);
+		return false;
+	}
+	return true;
+}
+
+static bool render_matrix_size_ok(zend_long width, zend_long height)
+{
+	if (width < 1 || width > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(2, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	if (height < 1 || height > JPEG_MAX_DIMENSION) {
+		zend_argument_value_error(3, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		return false;
+	}
+	return render_size_ok((int) width, (int) height, 2, "the page");
+}
+
+static pdfium_bitmap *bitmap_init_obj(zval *return_value, unsigned char *pixels, int width, int height, int stride,
+	int format)
+{
+	object_init_ex(return_value, pdfium_ce_bitmap);
+	pdfium_bitmap *img = this_bitmap(return_value);
+
+	img->pixels = pixels;
+	img->width = width;
+	img->height = height;
+	img->stride = stride;
+	img->format = format;
+	return img;
 }
 
 static unsigned char luma(const unsigned char *bgr)
@@ -43,24 +154,48 @@ static unsigned char luma(const unsigned char *bgr)
 	return (unsigned char) ((299 * bgr[2] + 587 * bgr[1] + 114 * bgr[0] + 500) / 1000);
 }
 
-static void *to_gray(unsigned char *pixels, size_t count, bool alpha)
+static void *compact_gray(unsigned char *pixels, size_t count)
 {
-	size_t step = 1 + alpha;
-
 	for (size_t i = 0; i < count; i++) {
-		pixels[i * step] = luma(pixels + i * 4);
-		if (alpha) {
-			pixels[i * step + 1] = pixels[i * 4 + 3];
-		}
+		pixels[i] = luma(pixels + i * 4);
 	}
-	return erealloc(pixels, count * step);
+	return erealloc(pixels, count);
 }
 
-static bool region_place(FPDF_PAGE page, const double *sides, zend_long dpi, int page_w, int page_h, int *w, int *h,
-	int *x0, int *y0)
+static void desaturate(unsigned char *pixels, size_t count, int step)
+{
+	for (size_t i = 0; i < count; i++) {
+		unsigned char *p = pixels + i * (size_t) step;
+		unsigned char g = luma(p);
+
+		p[0] = p[1] = p[2] = g;
+	}
+}
+
+static bool capture_transform(FPDF_PAGE page, int start_x, int start_y, int size_x, int size_y, int rot, int w, int h,
+	double *to_page, double *to_pixel)
+{
+	double p0x, p0y, p1x, p1y, p2x, p2y;
+
+	if (!FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, rot, 0, 0, &p0x, &p0y)
+		|| !FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, rot, w, 0, &p1x, &p1y)
+		|| !FPDF_DeviceToPage(page, start_x, start_y, size_x, size_y, rot, 0, h, &p2x, &p2y)) {
+		return false;
+	}
+	to_page[MATRIX_A] = (p1x - p0x) / (double) w;
+	to_page[MATRIX_B] = (p1y - p0y) / (double) w;
+	to_page[MATRIX_C] = (p2x - p0x) / (double) h;
+	to_page[MATRIX_D] = (p2y - p0y) / (double) h;
+	to_page[MATRIX_E] = p0x;
+	to_page[MATRIX_F] = p0y;
+	return pdfium_doubles_finite(to_page, MATRIX_SLOTS) && pdfium_matrix_invert(to_page, to_pixel);
+}
+
+static bool region_place(FPDF_PAGE page, const double *sides, double dpi, int page_w, int page_h, int rot,
+	int *w, int *h, int *x0, int *y0)
 {
 	FS_RECTF box;
-	int ax = 0, ay = 0, bx = 0, by = 0, rotation;
+	int ax = 0, ay = 0, bx = 0, by = 0, page_rot;
 
 	if (!FPDF_GetPageBoundingBox(page, &box) || sides[RECT_RIGHT] <= box.left || sides[RECT_LEFT] >= box.right
 		|| sides[RECT_TOP] <= box.bottom || sides[RECT_BOTTOM] >= box.top) {
@@ -68,42 +203,236 @@ static bool region_place(FPDF_PAGE page, const double *sides, zend_long dpi, int
 	}
 	*w = pixels_for(sides[RECT_RIGHT] - sides[RECT_LEFT], dpi);
 	*h = pixels_for(sides[RECT_TOP] - sides[RECT_BOTTOM], dpi);
-	rotation = FPDFPage_GetRotation(page);
-	if (rotation == 1 || rotation == 3) {
+	page_rot = pdfium_page_rotation(page);
+	if ((page_rot + rot) & 1) {
 		int swap = *w;
 
 		*w = *h;
 		*h = swap;
 	}
-	FPDF_PageToDevice(page, 0, 0, page_w, page_h, 0, sides[RECT_LEFT], sides[RECT_TOP], &ax, &ay);
-	FPDF_PageToDevice(page, 0, 0, page_w, page_h, 0, sides[RECT_RIGHT], sides[RECT_BOTTOM], &bx, &by);
+	FPDF_PageToDevice(page, 0, 0, page_w, page_h, rot, sides[RECT_LEFT], sides[RECT_TOP], &ax, &ay);
+	FPDF_PageToDevice(page, 0, 0, page_w, page_h, rot, sides[RECT_RIGHT], sides[RECT_BOTTOM], &bx, &by);
 	*x0 = MIN(ax, bx);
 	*y0 = MIN(ay, by);
+	if (*x0 == INT_MIN) {
+		*x0 = INT_MIN + 1;
+	}
+	if (*y0 == INT_MIN) {
+		*y0 = INT_MIN + 1;
+	}
 	return true;
+}
+
+typedef struct {
+	bool transparent, annotations, grayscale;
+	zval *background;
+	int target;
+	bool smooth_text, smooth_images, smooth_paths, force_halftone, limit_image_cache;
+	zend_object *format_obj;
+} render_opts;
+
+typedef struct {
+	unsigned char *pixels;
+	FPDF_BITMAP bitmap;
+	int out_format;
+	bool grayscale;
+} render_surface;
+
+static render_opts render_opts_default(void)
+{
+	return (render_opts) {
+		.annotations = true,
+		.smooth_text = true,
+		.smooth_images = true,
+		.smooth_paths = true,
+	};
+}
+
+static bool render_resolve_bg(const render_opts *o, uint32_t bg_arg, unsigned char *rgba)
+{
+	if (o->background) {
+		const char *fault = pdfium_color_fault(o->background, rgba);
+
+		if (fault) {
+			zend_argument_value_error(bg_arg, "must have %s", fault);
+			return false;
+		}
+		return true;
+	}
+	if (o->transparent) {
+		rgba[0] = rgba[1] = rgba[2] = rgba[3] = 0;
+	} else {
+		rgba[0] = rgba[1] = rgba[2] = rgba[3] = 255;
+	}
+	return true;
+}
+
+static FPDF_BOOL never_pause(IFSDK_PAUSE *p)
+{
+	(void) p;
+	return 0;
+}
+
+static int render_out_format(const render_opts *o, const unsigned char *bg)
+{
+	if (o->format_obj) {
+		return format_from_enum(o->format_obj);
+	}
+	if (bg[3] < 255) {
+		return FPDFBitmap_BGRA;
+	}
+	return o->grayscale ? FPDFBitmap_Gray : FPDFBitmap_BGRx;
+}
+
+static bool render_transparent_format_ok(const render_opts *o, uint32_t arg)
+{
+	if (o->transparent && o->format_obj && format_from_enum(o->format_obj) != FPDFBitmap_BGRA) {
+		zend_argument_value_error(arg, "cannot keep transparency in %s; use BitmapFormat::Bgra or leave $format out",
+			PDFIUM_CASE_NAME(bitmap_format_cases, format_from_enum(o->format_obj) - FPDFBitmap_Gray));
+		return false;
+	}
+	return true;
+}
+
+static int render_flags(const render_opts *o, bool fill_to_stroke)
+{
+	int flags = 0;
+
+	if (o->annotations) {
+		flags |= FPDF_ANNOT;
+	}
+	if (o->grayscale) {
+		flags |= FPDF_GRAYSCALE;
+	}
+	if (o->target) {
+		flags |= FPDF_PRINTING;
+	}
+	if (!o->smooth_text) {
+		flags |= FPDF_RENDER_NO_SMOOTHTEXT;
+	}
+	if (!o->smooth_images) {
+		flags |= FPDF_RENDER_NO_SMOOTHIMAGE;
+	}
+	if (!o->smooth_paths) {
+		flags |= FPDF_RENDER_NO_SMOOTHPATH;
+	}
+	if (o->force_halftone) {
+		flags |= FPDF_RENDER_FORCEHALFTONE;
+	}
+	if (o->limit_image_cache) {
+		flags |= FPDF_RENDER_LIMITEDIMAGECACHE;
+	}
+	if (fill_to_stroke) {
+		flags |= FPDF_CONVERT_FILL_TO_STROKE;
+	}
+	return flags;
+}
+
+/* The caller holds the PDFium lock and releases it if this fails. */
+static bool render_surface_open(render_surface *s, int w, int h, int out_format, const unsigned char *bg, bool grayscale)
+{
+	int render_format = (out_format == FPDFBitmap_BGRA || out_format == FPDFBitmap_BGR)
+		? out_format : FPDFBitmap_BGRx;
+	int render_bpp = format_bpp(render_format);
+	size_t count = (size_t) w * (size_t) h;
+
+	if (!pdfium_memory_fits(count * (size_t) (render_bpp + out_channels(out_format, true)))) {
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
+			"Rendering %dx%d pixels needs more memory than memory_limit leaves", w, h);
+		return false;
+	}
+	unsigned char *pixels = safe_emalloc((size_t) w * (size_t) render_bpp, (size_t) h, 0);
+	FPDF_BITMAP bitmap = FPDFBitmap_CreateEx(w, h, render_format, pixels, w * render_bpp);
+
+	if (!bitmap) {
+		efree(pixels);
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot allocate a %dx%d bitmap", w, h);
+		return false;
+	}
+	FPDF_DWORD fill = ((FPDF_DWORD) (render_format == FPDFBitmap_BGRA ? bg[3] : 0xFF) << 24)
+		| ((FPDF_DWORD) bg[0] << 16) | ((FPDF_DWORD) bg[1] << 8) | (FPDF_DWORD) bg[2];
+
+	if (!FPDFBitmap_FillRect(bitmap, 0, 0, w, h, fill)) {
+		FPDFBitmap_Destroy(bitmap);
+		efree(pixels);
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot fill a %dx%d bitmap", w, h);
+		return false;
+	}
+	s->pixels = pixels;
+	s->bitmap = bitmap;
+	s->out_format = out_format;
+	s->grayscale = grayscale;
+	return true;
+}
+
+/* Destroys the PDFium bitmap, releases the lock held since pdfium_page_enter(), and builds the
+ * returned Bitmap. */
+static void render_surface_finish(zval *return_value, render_surface *s, int w, int h, bool has_transform,
+	const double *to_page, const double *to_pixel)
+{
+	FPDFBitmap_Destroy(s->bitmap);
+	pdfium_leave();
+	size_t count = (size_t) w * (size_t) h;
+	unsigned char *pixels = s->pixels;
+
+	if (s->out_format == FPDFBitmap_Gray) {
+		pixels = compact_gray(pixels, count);
+	} else if (s->grayscale) {
+		desaturate(pixels, count, format_bpp(s->out_format));
+	}
+	pdfium_bitmap *img = bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(s->out_format), s->out_format);
+
+	if (has_transform) {
+		img->has_transform = true;
+		memcpy(img->to_page, to_page, sizeof(img->to_page));
+		memcpy(img->to_pixel, to_pixel, sizeof(img->to_pixel));
+	}
 }
 
 ZEND_METHOD(Pdfium_Page, render)
 {
 	pdfium_page_handle *p = pdfium_this_page(ZEND_THIS);
-	zend_long dpi = 150;
+	double dpi = 150.0;
 	zval *region = NULL;
 	double sides[RECT_SLOTS];
-	bool transparent = false, annotations = true, grayscale = false;
+	zend_long rotation = 0;
+	unsigned char bg[COLOR_SLOTS];
+	zval *color_scheme = NULL;
+	bool fill_to_stroke = false;
+	zend_object *target_obj = NULL;
+	bool forms = false;
+	bool forms_is_null = true;
+	FPDF_COLORSCHEME scheme;
+	render_opts opts = render_opts_default();
 
-	ZEND_PARSE_PARAMETERS_START(0, 5)
+	ZEND_PARSE_PARAMETERS_START(0, 17)
 		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(dpi)
+		Z_PARAM_DOUBLE(dpi)
 		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(region, pdfium_ce_rect)
-		Z_PARAM_BOOL(transparent)
-		Z_PARAM_BOOL(annotations)
-		Z_PARAM_BOOL(grayscale)
+		Z_PARAM_BOOL(opts.transparent)
+		Z_PARAM_BOOL(opts.annotations)
+		Z_PARAM_BOOL(opts.grayscale)
+		Z_PARAM_LONG(rotation)
+		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(opts.background, pdfium_ce_color)
+		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(color_scheme, pdfium_ce_color_scheme)
+		Z_PARAM_BOOL(fill_to_stroke)
+		Z_PARAM_OBJ_OF_CLASS(target_obj, pdfium_ce_render_target)
+		Z_PARAM_BOOL(opts.smooth_text)
+		Z_PARAM_BOOL(opts.smooth_images)
+		Z_PARAM_BOOL(opts.smooth_paths)
+		Z_PARAM_BOOL(opts.force_halftone)
+		Z_PARAM_BOOL(opts.limit_image_cache)
+		Z_PARAM_BOOL_OR_NULL(forms, forms_is_null)
+		Z_PARAM_OBJ_OF_CLASS_OR_NULL(opts.format_obj, pdfium_ce_bitmap_format)
 	ZEND_PARSE_PARAMETERS_END();
+
+	opts.target = render_target_of(target_obj);
 
 	if (!pdfium_page_live(p)) {
 		RETURN_THROWS();
 	}
-	if (dpi < 1 || dpi > 2400) {
-		zend_argument_value_error(1, "must be between 1 and 2400");
+	if (!zend_finite(dpi) || dpi <= 0.0 || dpi > 2400.0) {
+		zend_argument_value_error(1, "must be finite, greater than 0 and at most 2400");
 		RETURN_THROWS();
 	}
 	const char *fault = region ? pdfium_rect_fault(region, sides) : NULL;
@@ -115,11 +444,38 @@ ZEND_METHOD(Pdfium_Page, render)
 		zend_argument_value_error(2, "must have %s", fault);
 		RETURN_THROWS();
 	}
+	if (rotation < 0 || rotation > 270 || rotation % 90) {
+		zend_argument_value_error(6, "must be 0, 90, 180 or 270");
+		RETURN_THROWS();
+	}
+	if (!render_resolve_bg(&opts, 7, bg)) {
+		RETURN_THROWS();
+	}
+	if (color_scheme) {
+		const char *scheme_fault = pdfium_color_scheme_fault(color_scheme, &scheme);
+
+		if (scheme_fault) {
+			zend_argument_value_error(8, "must have %s", scheme_fault);
+			RETURN_THROWS();
+		}
+	}
+	if (fill_to_stroke && !color_scheme) {
+		zend_argument_value_error(9, "must be given with $colorScheme");
+		RETURN_THROWS();
+	}
+	int rot = (int) (rotation / 90);
+	if (!render_transparent_format_ok(&opts, 17)) {
+		RETURN_THROWS();
+	}
+	int out_format = render_out_format(&opts, bg);
+
 	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();
 	}
-	int page_w = pixels_for(FPDF_GetPageWidthF(p->page), dpi);
-	int page_h = pixels_for(FPDF_GetPageHeightF(p->page), dpi);
+	float page_wf = FPDF_GetPageWidthF(p->page);
+	float page_hf = FPDF_GetPageHeightF(p->page);
+	int page_w = pixels_for((rot & 1) ? page_hf : page_wf, dpi);
+	int page_h = pixels_for((rot & 1) ? page_wf : page_hf, dpi);
 	int w = page_w, h = page_h, x0 = 0, y0 = 0;
 	uint32_t size_arg = region ? 2 : 1;
 
@@ -130,59 +486,268 @@ ZEND_METHOD(Pdfium_Page, render)
 				"for a region", page_w, page_h, PDFIUM_MAX_PAGE_SIDE);
 			RETURN_THROWS();
 		}
-		if (!region_place(p->page, sides, dpi, page_w, page_h, &w, &h, &x0, &y0)) {
+		if (!region_place(p->page, sides, dpi, page_w, page_h, rot, &w, &h, &x0, &y0)) {
 			pdfium_leave();
 			zend_argument_value_error(2, "must overlap the page");
 			RETURN_THROWS();
 		}
 	}
-	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+	if (!render_size_ok(w, h, size_arg, region ? "the region" : "the page")) {
 		pdfium_leave();
-		zend_argument_value_error(size_arg, "would render %dx%d pixels, above the %d-pixel limit per side", w, h,
-			(int) JPEG_MAX_DIMENSION);
 		RETURN_THROWS();
 	}
-	if ((double) w * h > PDFIUM_MAX_PIXELS) {
-		pdfium_leave();
-		zend_argument_value_error(size_arg, "would render %dx%d pixels, above the %d-pixel ceiling", w, h,
-			PDFIUM_MAX_PIXELS);
-		RETURN_THROWS();
-	}
-	if (!pdfium_memory_fits((size_t) w * h * (4 + channels_for(grayscale, transparent)))) {
-		pdfium_leave();
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
-			"Rendering %dx%d pixels needs more memory than memory_limit leaves", w, h);
-		RETURN_THROWS();
-	}
+	render_surface s;
 
-	void *pixels = safe_emalloc((size_t) w * 4, h, 0);
-	FPDF_BITMAP bitmap = FPDFBitmap_CreateEx(w, h, transparent ? FPDFBitmap_BGRA : FPDFBitmap_BGRx, pixels, w * 4);
-	if (!bitmap) {
+	if (!render_surface_open(&s, w, h, out_format, bg, opts.grayscale)) {
 		pdfium_leave();
-		efree(pixels);
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot allocate a %dx%d bitmap", w, h);
 		RETURN_THROWS();
 	}
-	FPDF_FORMHANDLE form = annotations ? pdfium_page_form(p) : NULL;
-	int flags = annotations ? FPDF_ANNOT : 0;
-	FPDFBitmap_FillRect(bitmap, 0, 0, w, h, transparent ? 0x00000000 : 0xFFFFFFFF);
-	FPDF_RenderPageBitmap(bitmap, p->page, -x0, -y0, page_w, page_h, 0, flags);
+	bool draw_forms = forms_is_null ? opts.annotations : forms;
+	FPDF_FORMHANDLE form = draw_forms ? pdfium_page_form(p) : NULL;
+	int flags = render_flags(&opts, fill_to_stroke);
+
+	if (color_scheme) {
+		IFSDK_PAUSE pause = {.version = 1, .NeedToPauseNow = never_pause};
+		int status = FPDF_RenderPageBitmapWithColorScheme_Start(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot,
+			flags, &scheme, &pause);
+
+		while (status == FPDF_RENDER_TOBECONTINUED) {
+			status = FPDF_RenderPage_Continue(p->page, &pause);
+		}
+		FPDF_RenderPage_Close(p->page);
+		/* FPDF_RENDER_FAILED is not reachable with real-world documents (the progressive
+		 * renderer only fails on an unusable page), so tests cannot pin this branch. */
+		if (status == FPDF_RENDER_FAILED) {
+			FPDFBitmap_Destroy(s.bitmap);
+			pdfium_leave();
+			efree(s.pixels);
+			zend_throw_exception(pdfium_ce_exception, "Cannot render the page with colour scheme", 0);
+			RETURN_THROWS();
+		}
+	} else {
+		FPDF_RenderPageBitmap(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
+	}
 	if (form) {
-		FPDF_FFLDraw(form, bitmap, p->page, -x0, -y0, page_w, page_h, 0, flags);
+		FPDF_FFLDraw(form, s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
 	}
-	FPDFBitmap_Destroy(bitmap);
-	pdfium_leave();
+	double to_page[MATRIX_SLOTS], to_pixel[MATRIX_SLOTS];
+	bool has_transform = page_wf > 0 && page_hf > 0
+		&& capture_transform(p->page, -x0, -y0, page_w, page_h, rot, w, h, to_page, to_pixel);
 
-	if (grayscale) {
-		pixels = to_gray(pixels, (size_t) w * h, transparent);
+	render_surface_finish(return_value, &s, w, h, has_transform, to_page, to_pixel);
+}
+
+static bool matrix_to_fs(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md)
+{
+	double m[MATRIX_SLOTS], inv[MATRIX_SLOTS];
+	const char *fault = pdfium_matrix_fault(zm, m);
+
+	if (fault) {
+		zend_argument_value_error(arg, "must have %s", fault);
+		return false;
 	}
-	object_init_ex(return_value, pdfium_ce_bitmap);
-	pdfium_bitmap *img = this_bitmap(return_value);
-	img->pixels = pixels;
-	img->width = w;
-	img->height = h;
-	img->alpha = transparent;
-	img->gray = grayscale;
+	float f[MATRIX_SLOTS];
+
+	for (int i = 0; i < MATRIX_SLOTS; i++) {
+		if (m[i] < -FLT_MAX || m[i] > FLT_MAX) {
+			zend_argument_value_error(arg, "must fit in single-precision floats");
+			return false;
+		}
+		f[i] = (float) m[i];
+		md[i] = f[i];
+	}
+	*fs = (FS_MATRIX) {f[MATRIX_A], f[MATRIX_B], f[MATRIX_C], f[MATRIX_D], f[MATRIX_E], f[MATRIX_F]};
+	float det = fs->a * fs->d - fs->b * fs->c;
+
+	if (!isfinite(det)) {
+		zend_argument_value_error(arg, "must have a determinant that fits in single-precision floats");
+		return false;
+	}
+	/* The render transform must be invertible both as given and after rounding to the
+	 * single-precision floats PDFium uses; inv is a scratch buffer. */
+	if (!pdfium_matrix_invert(m, inv) || !pdfium_matrix_invert(md, inv) || !isnormal(det)) {
+		zend_argument_value_error(arg, "must be invertible");
+		return false;
+	}
+	return true;
+}
+
+static bool page_display_matrix(FPDF_PAGE page, double *d)
+{
+	FS_RECTF box;
+	double pw = FPDF_GetPageWidthF(page);
+	double ph = FPDF_GetPageHeightF(page);
+
+	if (pw <= 0 || ph <= 0 || !FPDF_GetPageBoundingBox(page, &box)) {
+		return false;
+	}
+	double bw = (double) box.right - (double) box.left;
+	double bh = (double) box.top - (double) box.bottom;
+
+	if (bw <= 0 || bh <= 0) {
+		return false;
+	}
+	int rot = pdfium_page_rotation(page);
+
+	double sx = pw / ((rot & 1) ? bh : bw);
+	double sy = ph / ((rot & 1) ? bw : bh);
+	double l = box.left, b = box.bottom, r = box.right, t = box.top;
+	const double rows[4][MATRIX_SLOTS] = {
+		{sx, 0, 0, -sy, -l * sx, t * sy},
+		{0, sy, sx, 0, -b * sx, -l * sy},
+		{-sx, 0, 0, sy, r * sx, -b * sy},
+		{0, -sy, -sx, 0, t * sx, r * sy},
+	};
+
+	memcpy(d, rows[rot], sizeof(rows[0]));
+	return pdfium_doubles_finite(d, MATRIX_SLOTS);
+}
+
+ZEND_METHOD(Pdfium_Page, renderWithMatrix)
+{
+	pdfium_page_handle *p = pdfium_this_page(ZEND_THIS);
+	zval *matrix;
+	zend_long width, height;
+	unsigned char bg[COLOR_SLOTS];
+	zend_object *target_obj = NULL;
+	render_opts opts = render_opts_default();
+
+	ZEND_PARSE_PARAMETERS_START(3, 14)
+		Z_PARAM_OBJECT_OF_CLASS(matrix, pdfium_ce_matrix)
+		Z_PARAM_LONG(width)
+		Z_PARAM_LONG(height)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_BOOL(opts.transparent)
+		Z_PARAM_BOOL(opts.annotations)
+		Z_PARAM_BOOL(opts.grayscale)
+		Z_PARAM_OBJECT_OF_CLASS_OR_NULL(opts.background, pdfium_ce_color)
+		Z_PARAM_OBJ_OF_CLASS(target_obj, pdfium_ce_render_target)
+		Z_PARAM_BOOL(opts.smooth_text)
+		Z_PARAM_BOOL(opts.smooth_images)
+		Z_PARAM_BOOL(opts.smooth_paths)
+		Z_PARAM_BOOL(opts.force_halftone)
+		Z_PARAM_BOOL(opts.limit_image_cache)
+		Z_PARAM_OBJ_OF_CLASS_OR_NULL(opts.format_obj, pdfium_ce_bitmap_format)
+	ZEND_PARSE_PARAMETERS_END();
+
+	opts.target = render_target_of(target_obj);
+
+	if (!pdfium_page_live(p)) {
+		RETURN_THROWS();
+	}
+	FS_MATRIX fs;
+	double md[MATRIX_SLOTS];
+
+	if (!matrix_to_fs(matrix, 1, &fs, md) || !render_matrix_size_ok(width, height)
+		|| !render_resolve_bg(&opts, 7, bg)) {
+		RETURN_THROWS();
+	}
+	int w = (int) width, h = (int) height;
+	if (!render_transparent_format_ok(&opts, 14)) {
+		RETURN_THROWS();
+	}
+	int out_format = render_out_format(&opts, bg);
+
+	if (!pdfium_page_enter(ZEND_THIS)) {
+		RETURN_THROWS();
+	}
+	render_surface s;
+
+	if (!render_surface_open(&s, w, h, out_format, bg, opts.grayscale)) {
+		pdfium_leave();
+		RETURN_THROWS();
+	}
+	FS_RECTF clip = {.left = 0.0f, .top = 0.0f, .right = (float) w, .bottom = (float) h};
+	int flags = render_flags(&opts, false);
+
+	FPDF_RenderPageBitmapWithMatrix(s.bitmap, p->page, &fs, &clip, flags);
+
+	double d[MATRIX_SLOTS], to_pixel[MATRIX_SLOTS], to_page[MATRIX_SLOTS];
+	bool has_transform = page_display_matrix(p->page, d);
+
+	if (has_transform) {
+		pdfium_matrix_product(d, md, to_pixel);
+		has_transform = pdfium_doubles_finite(to_pixel, MATRIX_SLOTS) && pdfium_matrix_invert(to_pixel, to_page);
+	}
+
+	render_surface_finish(return_value, &s, w, h, has_transform, to_page, to_pixel);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, create)
+{
+	zend_long width, height;
+	zend_object *format_obj = NULL;
+
+	ZEND_PARSE_PARAMETERS_START(2, 3)
+		Z_PARAM_LONG(width)
+		Z_PARAM_LONG(height)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_OBJ_OF_CLASS(format_obj, pdfium_ce_bitmap_format)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!bitmap_dimensions_ok(width, height, 1, 2)) {
+		RETURN_THROWS();
+	}
+	int format = format_obj ? format_from_enum(format_obj) : FPDFBitmap_BGRA;
+	int stride = (int) width * format_bpp(format);
+	size_t bytes = (size_t) stride * (size_t) height;
+
+	if (!pdfium_fits_or_throw(bytes, "The bitmap needs")) {
+		RETURN_THROWS();
+	}
+	unsigned char *pixels = ecalloc(bytes, 1);
+
+	bitmap_init_obj(return_value, pixels, (int) width, (int) height, stride, format);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, fromPixels)
+{
+	zend_string *src;
+	zend_long width, height, stride_arg = 0;
+	zend_object *format_obj;
+	bool stride_is_null = true;
+
+	ZEND_PARSE_PARAMETERS_START(4, 5)
+		Z_PARAM_STR(src)
+		Z_PARAM_LONG(width)
+		Z_PARAM_LONG(height)
+		Z_PARAM_OBJ_OF_CLASS(format_obj, pdfium_ce_bitmap_format)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_LONG_OR_NULL(stride_arg, stride_is_null)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!bitmap_dimensions_ok(width, height, 2, 3)) {
+		RETURN_THROWS();
+	}
+	int format = format_from_enum(format_obj);
+	int min_stride = (int) width * format_bpp(format);
+	int stride = min_stride;
+
+	if (!stride_is_null) {
+		if (stride_arg < min_stride || stride_arg > INT_MAX) {
+			zend_argument_value_error(5, "must be between %d and %d", min_stride, INT_MAX);
+			RETURN_THROWS();
+		}
+		stride = (int) stride_arg;
+	}
+	if ((size_t) stride > SIZE_MAX / (size_t) height) {
+		zend_argument_value_error(5, "times height %d overflows the maximum string size", (int) height);
+		RETURN_THROWS();
+	}
+	size_t expected = (size_t) stride * (size_t) height;
+
+	if (ZSTR_LEN(src) != expected) {
+		zend_argument_value_error(1, "must be %zu bytes (%d * %d), got %zu", expected, stride, (int) height,
+			ZSTR_LEN(src));
+		RETURN_THROWS();
+	}
+	if (!pdfium_fits_or_throw(expected, "The bitmap needs")) {
+		RETURN_THROWS();
+	}
+	unsigned char *pixels = emalloc(expected);
+
+	memcpy(pixels, ZSTR_VAL(src), expected);
+	bitmap_init_obj(return_value, pixels, (int) width, (int) height, stride, format);
 }
 
 ZEND_METHOD(Pdfium_Bitmap, width)
@@ -197,33 +762,156 @@ ZEND_METHOD(Pdfium_Bitmap, height)
 	RETURN_LONG(this_bitmap(ZEND_THIS)->height);
 }
 
+ZEND_METHOD(Pdfium_Bitmap, format)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	RETURN_OBJ_COPY(format_to_enum(this_bitmap(ZEND_THIS)->format));
+}
+
+ZEND_METHOD(Pdfium_Bitmap, stride)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	RETURN_LONG(this_bitmap(ZEND_THIS)->stride);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, pixels)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+
+	const pdfium_bitmap *img = this_bitmap(ZEND_THIS);
+	size_t len = (size_t) img->stride * (size_t) img->height;
+
+	if (!pdfium_fits_or_throw(len, "The bitmap's pixels need")) {
+		RETURN_THROWS();
+	}
+	RETURN_STRINGL((const char *) img->pixels, len);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, fillRect)
+{
+	zval *zc;
+	zend_long x, y, w, h;
+	unsigned char rgba[COLOR_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(5, 5)
+		Z_PARAM_OBJECT_OF_CLASS(zc, pdfium_ce_color)
+		Z_PARAM_LONG(x)
+		Z_PARAM_LONG(y)
+		Z_PARAM_LONG(w)
+		Z_PARAM_LONG(h)
+	ZEND_PARSE_PARAMETERS_END();
+
+	const char *fault = pdfium_color_fault(zc, rgba);
+
+	if (fault) {
+		zend_argument_value_error(1, "must have %s", fault);
+		RETURN_THROWS();
+	}
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	pdfium_bitmap *img = this_bitmap(ZEND_THIS);
+	zend_long x0 = x < 0 ? 0 : x;
+	zend_long y0 = y < 0 ? 0 : y;
+	zend_long x_end = x > 0 && w > ZEND_LONG_MAX - x ? ZEND_LONG_MAX : x + w;
+	zend_long y_end = y > 0 && h > ZEND_LONG_MAX - y ? ZEND_LONG_MAX : y + h;
+	zend_long x1 = x_end > img->width ? img->width : x_end;
+	zend_long y1 = y_end > img->height ? img->height : y_end;
+
+	if (x0 >= x1 || y0 >= y1) {
+		return;
+	}
+	unsigned char px[4] = {rgba[2], rgba[1], rgba[0], img->format == FPDFBitmap_BGRA ? rgba[3] : 255};
+	int bpp = format_bpp(img->format);
+	size_t cols = (size_t) (x1 - x0);
+
+	if (img->format == FPDFBitmap_Gray) {
+		unsigned char g = luma(px);
+
+		for (zend_long row = y0; row < y1; row++) {
+			memset(img->pixels + (size_t) row * (size_t) img->stride + (size_t) x0, g, cols);
+		}
+		return;
+	}
+	for (zend_long row = y0; row < y1; row++) {
+		unsigned char *dst = img->pixels + (size_t) row * (size_t) img->stride + (size_t) x0 * (size_t) bpp;
+
+		for (size_t col = 0; col < cols; col++, dst += bpp) {
+			memcpy(dst, px, (size_t) bpp);
+		}
+	}
+}
+
+static bool fits_long(double v)
+{
+	return v >= (double) ZEND_LONG_MIN && v < -(double) ZEND_LONG_MIN;
+}
+
+static void bitmap_map(INTERNAL_FUNCTION_PARAMETERS, bool to_pixel)
+{
+	double v[2], out[POINT_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_DOUBLE(v[0])
+		Z_PARAM_DOUBLE(v[1])
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_args_finite(v, 2)) {
+		RETURN_THROWS();
+	}
+	const pdfium_bitmap *img = this_bitmap(ZEND_THIS);
+
+	if (!img->has_transform) {
+		RETURN_NULL();
+	}
+	pdfium_matrix_map(to_pixel ? img->to_pixel : img->to_page, v[0], v[1], out);
+	if (!pdfium_result_finite(out, POINT_SLOTS)) {
+		RETURN_THROWS();
+	}
+	if (!to_pixel) {
+		object_init_ex(return_value, pdfium_ce_point);
+		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_X), out[POINT_X] + 0.0);
+		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_Y), out[POINT_Y] + 0.0);
+		return;
+	}
+	double rx = round(out[POINT_X]);
+	double ry = round(out[POINT_Y]);
+
+	if (!fits_long(rx) || !fits_long(ry)) {
+		zend_throw_error(zend_ce_arithmetic_error, "Result does not fit in an integer");
+		RETURN_THROWS();
+	}
+	array_init_size(return_value, 2);
+	add_next_index_long(return_value, (zend_long) rx);
+	add_next_index_long(return_value, (zend_long) ry);
+}
+
+ZEND_METHOD(Pdfium_Bitmap, toPage) { bitmap_map(INTERNAL_FUNCTION_PARAM_PASSTHRU, false); }
+ZEND_METHOD(Pdfium_Bitmap, toPixel) { bitmap_map(INTERNAL_FUNCTION_PARAM_PASSTHRU, true); }
+
 static unsigned char on_white(unsigned char c, unsigned char a)
 {
 	return (unsigned char) ((c * a + 255 * (255 - a) + 127) / 255);
 }
 
-static int out_channels(const pdfium_bitmap *img, bool keep_alpha)
-{
-	return channels_for(img->gray, keep_alpha && img->alpha);
-}
-
 static void row_out(const pdfium_bitmap *img, int y, unsigned char *out, bool keep_alpha)
 {
-	int step = img->gray ? 1 + img->alpha : 4;
-	const unsigned char *src = img->pixels + (size_t) y * img->width * step;
-	bool composite = img->alpha && !keep_alpha;
+	int step = format_bpp(img->format);
+	const unsigned char *src = img->pixels + (size_t) y * (size_t) img->stride;
+	bool has_alpha = img->format == FPDFBitmap_BGRA;
+	bool composite = has_alpha && !keep_alpha;
 
+	if (img->format == FPDFBitmap_Gray) {
+		memcpy(out, src, (size_t) img->width);
+		return;
+	}
 	for (int x = img->width; x > 0; x--, src += step) {
-		unsigned char a = !img->alpha ? 255 : img->gray ? src[1] : src[3];
+		unsigned char a = has_alpha ? src[3] : 255;
 
-		if (img->gray) {
-			*out++ = composite ? on_white(src[0], a) : src[0];
-		} else {
-			*out++ = composite ? on_white(src[2], a) : src[2];
-			*out++ = composite ? on_white(src[1], a) : src[1];
-			*out++ = composite ? on_white(src[0], a) : src[0];
-		}
-		if (keep_alpha && img->alpha) {
+		*out++ = composite ? on_white(src[2], a) : src[2];
+		*out++ = composite ? on_white(src[1], a) : src[1];
+		*out++ = composite ? on_white(src[0], a) : src[0];
+		if (has_alpha && keep_alpha) {
 			*out++ = a;
 		}
 	}
@@ -258,8 +946,10 @@ static bool png_write(png_structp png, png_infop info, const pdfium_bitmap *img,
 		return false;
 	}
 	png_set_write_fn(png, out, png_on_write, png_on_flush);
-	png_set_IHDR(png, info, img->width, img->height, 8,
-		(img->gray ? PNG_COLOR_TYPE_GRAY : PNG_COLOR_TYPE_RGB) | (img->alpha ? PNG_COLOR_MASK_ALPHA : 0),
+	int color_type = img->format == FPDFBitmap_Gray ? PNG_COLOR_TYPE_GRAY
+		: img->format == FPDFBitmap_BGRA ? PNG_COLOR_TYPE_RGBA : PNG_COLOR_TYPE_RGB;
+
+	png_set_IHDR(png, info, img->width, img->height, 8, color_type,
 		PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 	png_write_info(png, info);
 	for (int y = 0, h = img->height; y < h; y++) {
@@ -279,7 +969,7 @@ static zend_string *encode_png(const pdfium_bitmap *img)
 	bool ok = false;
 
 	if (info) {
-		unsigned char *row = safe_emalloc(img->width, out_channels(img, true), 0);
+		unsigned char *row = safe_emalloc(img->width, out_channels(img->format, true), 0);
 
 		ok = png_write(png, info, img, &out, row);
 		efree(row);
@@ -357,8 +1047,8 @@ static bool jpeg_write(j_compress_ptr cinfo, jpeg_err *err, jpeg_dest *dest, con
 	cinfo->dest = &dest->pub;
 	cinfo->image_width = img->width;
 	cinfo->image_height = img->height;
-	cinfo->input_components = out_channels(img, false);
-	cinfo->in_color_space = img->gray ? JCS_GRAYSCALE : JCS_RGB;
+	cinfo->input_components = out_channels(img->format, false);
+	cinfo->in_color_space = img->format == FPDFBitmap_Gray ? JCS_GRAYSCALE : JCS_RGB;
 	jpeg_set_defaults(cinfo);
 	jpeg_set_quality(cinfo, quality, TRUE);
 	jpeg_start_compress(cinfo, TRUE);
@@ -376,7 +1066,7 @@ static zend_string *encode_jpeg(const pdfium_bitmap *img, int quality)
 	jpeg_err err;
 	jpeg_dest *dest = emalloc(sizeof(*dest));
 	pdfium_buf out = {0};
-	unsigned char *row = safe_emalloc(img->width, out_channels(img, false), 0);
+	unsigned char *row = safe_emalloc(img->width, out_channels(img->format, false), 0);
 	bool ok;
 
 	memset(&cinfo, 0, sizeof(cinfo));

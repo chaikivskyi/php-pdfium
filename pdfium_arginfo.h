@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 692bd5696904949e533d57ca6f259fe15f2ba0e5 */
+ * Stub hash: 673bea94247d339822f3e52ca1dba846cbdbbd8c */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -181,7 +181,19 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Rect___construct, 0, 0, 4)
 	ZEND_ARG_TYPE_INFO(0, top, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Color___construct arginfo_class_Pdfium_Document___construct
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Color___construct, 0, 0, 3)
+	ZEND_ARG_TYPE_INFO(0, red, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, green, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, blue, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, alpha, IS_LONG, 0, "255")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_ColorScheme___construct, 0, 0, 4)
+	ZEND_ARG_OBJ_INFO(0, pathFill, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, pathStroke, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, textFill, Pdfium\\Color, 0)
+	ZEND_ARG_OBJ_INFO(0, textStroke, Pdfium\\Color, 0)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Matrix___construct, 0, 0, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, a, IS_DOUBLE, 0, "1.0")
@@ -313,11 +325,40 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_text, 0, 0, IS
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_render, 0, 0, Pdfium\\Bitmap, 0)
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_LONG, 0, "150")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_DOUBLE, 0, "150.0")
 	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, region, Pdfium\\Rect, 1, "null")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, transparent, _IS_BOOL, 0, "false")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, annotations, _IS_BOOL, 0, "true")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, grayscale, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, rotation, IS_LONG, 0, "0")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, background, Pdfium\\Color, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, colorScheme, Pdfium\\ColorScheme, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fillToStroke, _IS_BOOL, 0, "false")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, target, Pdfium\\RenderTarget, 0, "Pdfium\\RenderTarget::Screen")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothText, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothImages, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothPaths, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forceHalftone, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, limitImageCache, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forms, _IS_BOOL, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, format, Pdfium\\BitmapFormat, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_renderWithMatrix, 0, 3, Pdfium\\Bitmap, 0)
+	ZEND_ARG_OBJ_INFO(0, matrix, Pdfium\\Matrix, 0)
+	ZEND_ARG_TYPE_INFO(0, width, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, height, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, transparent, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, annotations, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, grayscale, _IS_BOOL, 0, "false")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, background, Pdfium\\Color, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, target, Pdfium\\RenderTarget, 0, "Pdfium\\RenderTarget::Screen")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothText, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothImages, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, smoothPaths, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forceHalftone, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, limitImageCache, _IS_BOOL, 0, "false")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, format, Pdfium\\BitmapFormat, 1, "null")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_textPage, 0, 0, Pdfium\\TextPage, 0)
@@ -605,9 +646,48 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Bitmap___construct arginfo_class_Pdfium_Document___construct
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_create, 0, 2, Pdfium\\Bitmap, 0)
+	ZEND_ARG_TYPE_INFO(0, width, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, height, IS_LONG, 0)
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, format, Pdfium\\BitmapFormat, 0, "Pdfium\\BitmapFormat::Bgra")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_fromPixels, 0, 4, Pdfium\\Bitmap, 0)
+	ZEND_ARG_TYPE_INFO(0, pixels, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, width, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, height, IS_LONG, 0)
+	ZEND_ARG_OBJ_INFO(0, format, Pdfium\\BitmapFormat, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, stride, IS_LONG, 1, "null")
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Bitmap_width arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_Bitmap_height arginfo_class_Pdfium_Document_pageCount
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_format, 0, 0, Pdfium\\BitmapFormat, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Bitmap_stride arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_Bitmap_pixels arginfo_class_Pdfium_Page_text
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_fillRect, 0, 5, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, color, Pdfium\\Color, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, width, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, height, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_toPage, 0, 2, Pdfium\\Point, 1)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_toPixel, 0, 2, IS_ARRAY, 1)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Bitmap_toPng arginfo_class_Pdfium_Page_text
 
@@ -675,6 +755,7 @@ ZEND_METHOD(Pdfium_FormFieldOption, __construct);
 ZEND_METHOD(Pdfium_FormFieldFlags, __construct);
 ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
+ZEND_METHOD(Pdfium_ColorScheme, __construct);
 ZEND_METHOD(Pdfium_Matrix, __construct);
 ZEND_METHOD(Pdfium_Matrix, identity);
 ZEND_METHOD(Pdfium_Matrix, multiply);
@@ -717,6 +798,7 @@ ZEND_METHOD(Pdfium_Page, boundingBox);
 ZEND_METHOD(Pdfium_Page, hasTransparency);
 ZEND_METHOD(Pdfium_Page, text);
 ZEND_METHOD(Pdfium_Page, render);
+ZEND_METHOD(Pdfium_Page, renderWithMatrix);
 ZEND_METHOD(Pdfium_Page, textPage);
 ZEND_METHOD(Pdfium_Page, openAction);
 ZEND_METHOD(Pdfium_Page, closeAction);
@@ -809,8 +891,16 @@ ZEND_METHOD(Pdfium_PageIterator, next);
 ZEND_METHOD(Pdfium_PageIterator, rewind);
 ZEND_METHOD(Pdfium_PageIterator, valid);
 ZEND_METHOD(Pdfium_Bitmap, __construct);
+ZEND_METHOD(Pdfium_Bitmap, create);
+ZEND_METHOD(Pdfium_Bitmap, fromPixels);
 ZEND_METHOD(Pdfium_Bitmap, width);
 ZEND_METHOD(Pdfium_Bitmap, height);
+ZEND_METHOD(Pdfium_Bitmap, format);
+ZEND_METHOD(Pdfium_Bitmap, stride);
+ZEND_METHOD(Pdfium_Bitmap, pixels);
+ZEND_METHOD(Pdfium_Bitmap, fillRect);
+ZEND_METHOD(Pdfium_Bitmap, toPage);
+ZEND_METHOD(Pdfium_Bitmap, toPixel);
 ZEND_METHOD(Pdfium_Bitmap, toPng);
 ZEND_METHOD(Pdfium_Bitmap, toJpeg);
 ZEND_METHOD(Pdfium_Bitmap, savePng);
@@ -913,7 +1003,12 @@ static const zend_function_entry class_Pdfium_Rect_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_Color_methods[] = {
-	ZEND_ME(Pdfium_Color, __construct, arginfo_class_Pdfium_Color___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_Color, __construct, arginfo_class_Pdfium_Color___construct, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_ColorScheme_methods[] = {
+	ZEND_ME(Pdfium_ColorScheme, __construct, arginfo_class_Pdfium_ColorScheme___construct, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -1008,6 +1103,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, hasTransparency, arginfo_class_Pdfium_Page_hasTransparency, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, text, arginfo_class_Pdfium_Page_text, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, render, arginfo_class_Pdfium_Page_render, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, renderWithMatrix, arginfo_class_Pdfium_Page_renderWithMatrix, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, textPage, arginfo_class_Pdfium_Page_textPage, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, openAction, arginfo_class_Pdfium_Page_openAction, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, closeAction, arginfo_class_Pdfium_Page_closeAction, ZEND_ACC_PUBLIC)
@@ -1124,8 +1220,16 @@ static const zend_function_entry class_Pdfium_PageIterator_methods[] = {
 
 static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_ME(Pdfium_Bitmap, __construct, arginfo_class_Pdfium_Bitmap___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_Bitmap, create, arginfo_class_Pdfium_Bitmap_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Bitmap, fromPixels, arginfo_class_Pdfium_Bitmap_fromPixels, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Bitmap, width, arginfo_class_Pdfium_Bitmap_width, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, height, arginfo_class_Pdfium_Bitmap_height, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, format, arginfo_class_Pdfium_Bitmap_format, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, stride, arginfo_class_Pdfium_Bitmap_stride, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, pixels, arginfo_class_Pdfium_Bitmap_pixels, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, fillRect, arginfo_class_Pdfium_Bitmap_fillRect, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, toPage, arginfo_class_Pdfium_Bitmap_toPage, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Bitmap, toPixel, arginfo_class_Pdfium_Bitmap_toPixel, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, toPng, arginfo_class_Pdfium_Bitmap_toPng, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, toJpeg, arginfo_class_Pdfium_Bitmap_toJpeg, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, savePng, arginfo_class_Pdfium_Bitmap_savePng, ZEND_ACC_PUBLIC)
@@ -1666,6 +1770,49 @@ static zend_class_entry *register_class_Pdfium_Color(void)
 	zend_string *property_alpha_name = zend_string_init("alpha", sizeof("alpha") - 1, 1);
 	zend_declare_typed_property(class_entry, property_alpha_name, &property_alpha_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
 	zend_string_release(property_alpha_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_ColorScheme(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ColorScheme", class_Pdfium_ColorScheme_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_pathFill_default_value;
+	ZVAL_UNDEF(&property_pathFill_default_value);
+	zend_string *property_pathFill_name = zend_string_init("pathFill", sizeof("pathFill") - 1, 1);
+	zend_string *property_pathFill_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_pathFill_name, &property_pathFill_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_pathFill_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_pathFill_name);
+
+	zval property_pathStroke_default_value;
+	ZVAL_UNDEF(&property_pathStroke_default_value);
+	zend_string *property_pathStroke_name = zend_string_init("pathStroke", sizeof("pathStroke") - 1, 1);
+	zend_string *property_pathStroke_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_pathStroke_name, &property_pathStroke_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_pathStroke_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_pathStroke_name);
+
+	zval property_textFill_default_value;
+	ZVAL_UNDEF(&property_textFill_default_value);
+	zend_string *property_textFill_name = zend_string_init("textFill", sizeof("textFill") - 1, 1);
+	zend_string *property_textFill_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_textFill_name, &property_textFill_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_textFill_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_textFill_name);
+
+	zval property_textStroke_default_value;
+	ZVAL_UNDEF(&property_textStroke_default_value);
+	zend_string *property_textStroke_name = zend_string_init("textStroke", sizeof("textStroke") - 1, 1);
+	zend_string *property_textStroke_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_textStroke_name, &property_textStroke_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_textStroke_class_Pdfium_Color, 0, 0));
+	zend_string_release(property_textStroke_name);
 
 	return class_entry;
 }
@@ -2482,6 +2629,32 @@ static zend_class_entry *register_class_Pdfium_PageIterator(zend_class_entry *cl
 	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
 	zend_class_implements(class_entry, 1, class_entry_Iterator);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_RenderTarget(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\RenderTarget", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Screen", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Print", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_BitmapFormat(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\BitmapFormat", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Gray", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Bgr", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Bgrx", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Bgra", NULL);
 
 	return class_entry;
 }

@@ -1,6 +1,39 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+.. rubric:: Features
+
+- Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
+- Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::create()``,
+  ``fromPixels()``, ``format()``, ``stride()``, ``pixels()`` and ``fillRect()`` for creating,
+  inspecting and editing bitmaps.
+- ``Bitmap::toPage()`` and ``toPixel()``: convert between bitmap pixel coordinates and unrotated
+  PDF page points from a render-time transform snapshot.
+- Enum ``RenderTarget`` (``Screen``, ``Print``) and ``ColorScheme`` value class for path and text
+  recolouring.
+- ``Page::render()`` takes fractional ``float $dpi`` (``> 0`` to ``2400``) and an extra
+  clockwise ``int $rotation`` (``0``, ``90``, ``180`` or ``270``).
+- New ``Page::render()`` options: ``?Color $background`` (alpha below ``255`` returns
+  ``BitmapFormat::Bgra``), ``?ColorScheme $colorScheme`` with ``bool $fillToStroke``,
+  ``RenderTarget $target``, the smoothing flags ``bool $smoothText``, ``bool $smoothImages`` and
+  ``bool $smoothPaths``, ``bool $forceHalftone``, ``bool $limitImageCache``, ``?bool $forms``
+  (separating form widgets from non-widget annotations) and explicit ``?BitmapFormat $format``.
+- ``Page::renderWithMatrix()``: render a page into an explicit ``$width`` × ``$height`` bitmap
+  through an invertible ``Matrix`` transform (it draws no form widgets and takes no colour scheme)
+  with shared render options and ``Bitmap::toPage()`` / ``toPixel()`` coordinate mapping.
+
+.. rubric:: Changes
+
+- ``Page::render(transparent: true, grayscale: true)`` now returns a ``BitmapFormat::Bgra`` bitmap
+  (grey RGB channels with straight alpha, 4 bytes per pixel) instead of a 2-channel grey-and-alpha
+  buffer, so ``toPng()`` writes RGBA and ``toJpeg()`` writes RGB on white.
+- ``Page::render(grayscale: true)`` now passes ``FPDF_GRAYSCALE`` to PDFium for PDF content, so
+  grey pixel values can shift by ±1 compared to v0.5.0.
+
+
 v0.5.0 (2026-12-06)
 -------------------
 

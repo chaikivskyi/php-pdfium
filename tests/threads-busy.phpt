@@ -1,5 +1,5 @@
 --TEST--
-While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits, the document and page queries, the link lookups and the attachment keys and edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
+While another thread is inside PDFium, a method that needs it throws BusyException and does nothing, addAttachment(), javaScripts(), a lazy document, signatures(), signatureCount(), isTagged(), language(), setLanguage(), every form method, the page edits, the document and page queries, render(), renderWithMatrix(), the link lookups and the attachment keys and edits included; Bitmap methods, an iterator's already loaded page and releasing objects never do
 --EXTENSIONS--
 pdfium
 --SKIPIF--
@@ -80,6 +80,8 @@ $infoOps = [
     'hasTransparency' => fn () => $infoPage->hasTransparency(),
     'linkZOrderAt' => fn () => $linkPage->linkZOrderAt(20, 20),
     'linkAnnotationAt' => fn () => $linkPage->linkAnnotationAt(20, 20),
+    'render' => fn () => $infoPage->render(dpi: 72),
+    'renderWithMatrix' => fn () => $infoPage->renderWithMatrix(Pdfium\Matrix::identity(), 10, 10),
 ];
 $infoBusy = [];
 $fileDoc = Pdfium\Document::fromFile(__DIR__ . '/fixtures/tiny.pdf');
@@ -130,8 +132,16 @@ while ((!$busyMessage || !$saveBusy || !$addBusy || in_array(false, $editBusy, t
     $page = with_retry(fn () => $it->current());
     try {
         $bitmap->width();
+        $bitmap->format();
+        $bitmap->stride();
+        $bitmap->pixels();
+        $bitmap->toPage(0, 0);
+        $bitmap->toPixel(0.0, 0.0);
         $bitmap->toPng();
         $bitmap->toJpeg();
+        $scratch = Pdfium\Bitmap::create(2, 2, Pdfium\BitmapFormat::Bgra);
+        $scratch->fillRect(new Pdfium\Color(1, 2, 3, 255), 0, 0, 2, 2);
+        Pdfium\Bitmap::fromPixels($scratch->pixels(), 2, 2, Pdfium\BitmapFormat::Bgra);
     } catch (Pdfium\BusyException $e) {
         $bitmapNeverBusy = false;
     }

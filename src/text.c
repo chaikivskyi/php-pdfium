@@ -69,16 +69,10 @@ bool pdfium_slots_named(zend_class_entry *ce, const char *names)
 bool pdfium_text_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_rect, "left bottom right top")
-		&& pdfium_slots_named(pdfium_ce_color, "red green blue alpha")
 		&& pdfium_slots_named(pdfium_ce_char, "text box looseBox x y fontSize fontName fontWeight fontFlags fillColor strokeColor"
 			" angle matrix generated hyphen unicodeMapError")
 		&& pdfium_slots_named(pdfium_ce_text_match, "index length text rects")
 		&& pdfium_slots_named(pdfium_ce_web_link, "url index length rects");
-}
-
-ZEND_METHOD(Pdfium_Color, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
 }
 
 ZEND_METHOD(Pdfium_Char, __construct)
@@ -274,14 +268,6 @@ static void color_set(zval *zv, object_run *run, FPDF_BOOL got, const unsigned i
 
 	pdfium_color_init(zv, channels);
 	run_keep(zv, run, rgba, 4 * sizeof(*rgba));
-}
-
-void pdfium_color_init(zval *zv, const zend_long *rgba)
-{
-	object_init_ex(zv, pdfium_ce_color);
-	for (int i = 0; i < COLOR_SLOTS; i++) {
-		ZVAL_LONG(pdfium_slot(Z_OBJ_P(zv), i), rgba[i]);
-	}
 }
 
 static void matrix_set(zval *zv, object_run *run, FPDF_BOOL got, const FS_MATRIX *m)

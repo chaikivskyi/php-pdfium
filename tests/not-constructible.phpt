@@ -1,10 +1,10 @@
 --TEST--
-Document, Page, PageIterator, Bitmap, Attachment, Annotation and FormField cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point and Matrix, but can be cloned and serialized
+Document, Page, PageIterator, Bitmap, Attachment, Annotation and FormField cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
 --EXTENSIONS--
 pdfium
 --FILE--
 <?php
-foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'Metadata', 'AttachmentMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'Border', 'Rect', 'Point'] as $c) {
+foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'Metadata', 'AttachmentMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'Border', 'Rect', 'Point'] as $c) {
     $fq = "Pdfium\\$c";
     $r = new ReflectionClass($fq);
     echo $c, ' final=', var_export($r->isFinal(), true), ' cloneable=', var_export($r->isCloneable(), true),
@@ -79,8 +79,12 @@ Size final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created
-Color final=true cloneable=true instantiable=false abstract=false
-  Error
+Color final=true cloneable=true instantiable=true abstract=false
+  ArgumentCountError
+  created
+  created
+ColorScheme final=true cloneable=true instantiable=true abstract=false
+  ArgumentCountError
   created
   created
 Matrix final=true cloneable=true instantiable=true abstract=false

@@ -61,6 +61,14 @@ bool pdfium_page_live(pdfium_page_handle *ph)
 	return true;
 }
 
+/* FPDFPage_GetRotation() documents 0 to 3, but guard against a hostile page. */
+int pdfium_page_rotation(FPDF_PAGE page)
+{
+	int rotation = FPDFPage_GetRotation(page);
+
+	return rotation < 0 || rotation > 3 ? 0 : rotation;
+}
+
 static bool placed_at(const pdfium_page_handle *ph, int index)
 {
 	return ph->state == PDFIUM_PAGE_PLACED && ph->index == index;
@@ -111,7 +119,8 @@ ZEND_METHOD(Pdfium_Page, rotation)
 	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();
 	}
-	int rotation = FPDFPage_GetRotation(ph->page);
+	int rotation = pdfium_page_rotation(ph->page);
+
 	pdfium_leave();
 	RETURN_LONG(rotation * 90);
 }

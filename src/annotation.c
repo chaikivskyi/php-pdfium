@@ -808,21 +808,10 @@ ZEND_METHOD(Pdfium_Annotation, setFlags)
 
 static void annotation_set_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTYPE type)
 {
-	zend_long rgba[COLOR_SLOTS] = {0, 0, 0, 255};
+	zend_long rgba[COLOR_SLOTS];
 
-	ZEND_PARSE_PARAMETERS_START(3, 4)
-		Z_PARAM_LONG(rgba[0])
-		Z_PARAM_LONG(rgba[1])
-		Z_PARAM_LONG(rgba[2])
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(rgba[3])
-	ZEND_PARSE_PARAMETERS_END();
-
-	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {
-		if (rgba[i] < 0 || rgba[i] > 255) {
-			zend_argument_value_error(i + 1, "must be between 0 and 255");
-			RETURN_THROWS();
-		}
+	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, rgba)) {
+		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);

@@ -739,7 +739,26 @@ final readonly class Color
     public int $blue;
     public int $alpha;
 
-    private function __construct() {}
+    /**
+     * @throws \ValueError when a component is outside 0..255
+     */
+    public function __construct(int $red, int $green, int $blue, int $alpha = 255) {}
+}
+
+/**
+ * Four colours used to recolour paths and text when rendering a page.
+ */
+final readonly class ColorScheme
+{
+    public Color $pathFill;
+    public Color $pathStroke;
+    public Color $textFill;
+    public Color $textStroke;
+
+    /**
+     * @throws \ValueError when a colour has unset or out-of-range components
+     */
+    public function __construct(Color $pathFill, Color $pathStroke, Color $textFill, Color $textStroke) {}
 }
 
 /**
@@ -1363,37 +1382,138 @@ final class Page
     public function text(): string {}
 
     /**
-     * Renders the page, on white unless $transparent is true. Each side is
-     * max(1, round(points * $dpi / 72)) pixels.
+     * Renders the page, on $background if given, transparent if $transparent is true, or white.
+     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
      *
+     * @param float $dpi resolution, finite, greater than 0 and at most 2400
      * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
      *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
-     *        with background outside the page, and the image size limits apply to it, not the whole page
-     * @param bool $transparent render on a transparent background instead: PNG keeps the alpha channel;
-     *        JPEG has none, so it is drawn on white
-     * @param bool $annotations draw annotations and form fields. Form fields, and annotations of most
-     *        types, that have no appearance stream get one, and on a /NeedAppearances form the fields'
-     *        streams can be replaced; save() and toString() then include them. false leaves the
-     *        document unchanged
-     * @param bool $grayscale render in gray: PNG and JPEG output have one gray channel, two in a
-     *        transparent PNG
+     *        with background outside the page. The 65,500-pixels-a-side and 100,000,000-pixel limits
+     *        apply to the region image, not the whole page; the whole page itself must still be at
+     *        most 4,194,304 pixels a side
+     * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
+     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
+     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
+     * @param bool $annotations draw non-widget annotations. When true (or when $forms is true),
+     *        annotations of most types without an appearance stream can get one stored in the
+     *        document (and under /NeedAppearances true, Widget streams can be updated too); pass
+     *        false without $forms true to leave them undrawn and unchanged
+     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
+     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
+     *        when transparent or $background has alpha below 255, unless $format overrides it
+     * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
+     *        page's own rotation
+     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
+     *        straight alpha unless $format picks an opaque layout (which keeps RGB and ignores alpha)
+     * @param ColorScheme|null $colorScheme replace path and text colours using progressive rendering;
+     *        does not recolour form widgets
+     * @param bool $fillToStroke stroke filled paths instead of filling them; requires $colorScheme
+     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
+     * @param bool $smoothText anti-alias text
+     * @param bool $smoothImages smooth/interpolate scaled images
+     * @param bool $smoothPaths anti-alias vector paths
+     * @param bool $forceHalftone force halftone dithering for image stretching
+     * @param bool $limitImageCache limit the image cache size during rendering
+     * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
+     *        and can generate or replace appearance streams stored in the document (including missing
+     *        non-widget streams even when $annotations is false)
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
+     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
+     *        $transparent, only Bgra is allowed
      *
-     * @throws \ValueError when $dpi is outside 1..2400, the image would exceed 65,500 pixels a side or
-     *         100,000,000 pixels, the whole page would exceed 4,194,304 pixels a side with $region, or
-     *         $region has no width or height, does not overlap the page, or has a side unset or one its
-     *         constructor refuses
-     * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
-     *         bitmap (4 bytes a pixel, 1 in grayscale, 2 in transparent grayscale) counts against
-     *         memory_limit for as long as the Bitmap lives
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
+     *         90, 180 or 270, $background has a component unset or outside 0..255, $colorScheme has
+     *         an unset colour or a component unset or outside 0..255, the image would exceed 65,500
+     *         pixels a side or 100,000,000 pixels, the whole page would exceed 4,194,304 pixels a
+     *         side with $region, or $region has no width or height, does not overlap the page, or has
+     *         a side unset or one its constructor refuses, $format is opaque with $transparent, or
+     *         $fillToStroke is true without $colorScheme
+     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
+     *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
+     *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray,
+     *         so it may refuse bitmaps that Bitmap::create() would accept
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, or progressive rendering fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function render(
-        int $dpi = 150,
+        float $dpi = 150.0,
         ?Rect $region = null,
         bool $transparent = false,
         bool $annotations = true,
         bool $grayscale = false,
+        int $rotation = 0,
+        ?Color $background = null,
+        ?ColorScheme $colorScheme = null,
+        bool $fillToStroke = false,
+        RenderTarget $target = RenderTarget::Screen,
+        bool $smoothText = true,
+        bool $smoothImages = true,
+        bool $smoothPaths = true,
+        bool $forceHalftone = false,
+        bool $limitImageCache = false,
+        ?bool $forms = null,
+        ?BitmapFormat $format = null,
+    ): Bitmap {}
+
+    /**
+     * Renders the page through an affine transform into a $width by $height bitmap, on $background
+     * if given, transparent if $transparent is true, or white. $matrix transforms PDFium's 72-DPI
+     * top-left display coordinates (in points, y downwards, after the page's rotation and crop box)
+     * to bitmap pixels; form widgets are not drawn.
+     *
+     * @param Matrix $matrix invertible affine transform whose values fit in 32-bit floats
+     * @param int $width width in pixels, 1..65500 ($width * $height at most 100,000,000)
+     * @param int $height height in pixels, 1..65500 ($width * $height at most 100,000,000)
+     * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
+     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
+     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
+     * @param bool $annotations draw non-widget annotations. When true, annotations of most types that
+     *        have no appearance stream get one stored in the document (and under /NeedAppearances
+     *        true, missing Widget streams too); false leaves them undrawn and unchanged
+     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
+     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
+     *        when transparent or $background has alpha below 255, unless $format overrides it
+     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
+     *        straight alpha unless $format picks an opaque layout (which keeps RGB and ignores alpha)
+     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
+     * @param bool $smoothText anti-alias text
+     * @param bool $smoothImages smooth/interpolate scaled images
+     * @param bool $smoothPaths anti-alias vector paths
+     * @param bool $forceHalftone force halftone dithering for image stretching
+     * @param bool $limitImageCache limit the image cache size during rendering
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
+     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
+     *        $transparent, only Bgra is allowed
+     *
+     * @throws \ValueError when $matrix has a value unset, non-finite, outside 32-bit float range,
+     *         has a determinant outside 32-bit float range, or is not invertible in double or
+     *         32-bit float precision, $width or $height is outside 1..65500 or $width * $height
+     *         exceeds 100,000,000, or $background has a component unset or outside 0..255, or
+     *         $format is opaque with $transparent
+     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
+     *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
+     *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray,
+     *         so it may refuse bitmaps that Bitmap::create() would accept
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown
+     *         after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderWithMatrix(
+        Matrix $matrix,
+        int $width,
+        int $height,
+        bool $transparent = false,
+        bool $annotations = true,
+        bool $grayscale = false,
+        ?Color $background = null,
+        RenderTarget $target = RenderTarget::Screen,
+        bool $smoothText = true,
+        bool $smoothImages = true,
+        bool $smoothPaths = true,
+        bool $forceHalftone = false,
+        bool $limitImageCache = false,
+        ?BitmapFormat $format = null,
     ): Bitmap {}
 
     /**
@@ -1910,7 +2030,7 @@ final class Annotation
      * Sets the appearance stream, in page coordinates, for one of the APPEARANCE_* modes; render()
      * draws it instead of generating one. Keep it to ASCII: one character outside PDFDocEncoding makes
      * the whole stream stored as UTF-16, which draws nothing. On a /NeedAppearances form, render()
-     * replaces a Widget's stream.
+     * with form support replaces a Widget's stream.
      *
      * @throws \ValueError when $stream is not valid UTF-8 or contains a null byte, or $mode is not
      *         one of the APPEARANCE_* constants
@@ -2475,6 +2595,27 @@ final class PageIterator implements \Iterator
 }
 
 /**
+ * Whether a page is rendered for on-screen display or for printing.
+ */
+enum RenderTarget
+{
+    case Screen;
+    case Print;
+}
+
+/**
+ * The pixel layout of a Bitmap, matching PDFium's FPDFBitmap_* formats (bytes per pixel, top row
+ * first, left to right).
+ */
+enum BitmapFormat
+{
+    case Gray;
+    case Bgr;
+    case Bgrx;
+    case Bgra;
+}
+
+/**
  * @strict-properties
  * @not-serializable
  */
@@ -2482,12 +2623,83 @@ final class Bitmap
 {
     private function __construct() {}
 
+    /**
+     * Creates a zero-initialised, tightly packed bitmap.
+     *
+     * @throws \ValueError when $width or $height is outside 1..65500, or $width * $height exceeds 100,000,000
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     */
+    public static function create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra): Bitmap {}
+
+    /**
+     * Creates a bitmap from raw pixel bytes, keeping any custom row stride padding.
+     *
+     * @param int|null $stride bytes per row; null uses tight packing ($width * bytes per pixel)
+     * @throws \ValueError when $width or $height is outside 1..65500, $width * $height exceeds
+     *         100,000,000, $stride is below $width * bytes per pixel or is 2 GiB or more, or
+     *         strlen($pixels) is not $stride * $height
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     */
+    public static function fromPixels(string $pixels, int $width, int $height, BitmapFormat $format, ?int $stride = null): Bitmap {}
+
     public function width(): int {}
 
     public function height(): int {}
 
+    public function format(): BitmapFormat {}
+
     /**
-     * 8-bit PNG: RGB, RGBA, gray, or gray and alpha, following render()'s $transparent and $grayscale.
+     * Bytes per row in pixels(), at least width() times the format's bytes per pixel.
+     */
+    public function stride(): int {}
+
+    /**
+     * A copy of the raw pixel buffer, top row first, with any row stride padding kept.
+     *
+     * @throws MemoryException when the copy would not fit under memory_limit
+     */
+    public function pixels(): string {}
+
+    /**
+     * Fills a rectangle in pixels (top-left origin), replacing pixels directly without alpha
+     * blending. Clipped to the bitmap; non-positive $width or $height does nothing. Alpha is
+     * ignored on opaque formats (Gray converts RGB to grey; Bgrx writes 255 to the unused byte).
+     *
+     * @throws \ValueError when a component of $color is unset or outside 0..255, as in one made
+     *         without its constructor
+     */
+    public function fillRect(Color $color, int $x, int $y, int $width, int $height): void {}
+
+    /**
+     * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
+     * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
+     * when Page::render() or Page::renderWithMatrix() created the bitmap. Returns null on bitmaps
+     * from create() or fromPixels(), or if the page is empty or the render transform is not
+     * invertible. Does not clamp out-of-bounds coordinates.
+     *
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite
+     */
+    public function toPage(float $x, float $y): ?Point {}
+
+    /**
+     * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
+     * (top-left origin), from the transform snapshotted when Page::render() or
+     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps from create() or
+     * fromPixels(), or if the page is empty or the render transform is not invertible. Does not
+     * clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
+     * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
+     * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
+     * one past the last pixel: clamp the result before indexing pixels().
+     *
+     * @return array{int, int}|null
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite or does not fit in an integer
+     */
+    public function toPixel(float $x, float $y): ?array {}
+
+    /**
+     * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
      * @throws MemoryException when the PNG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
@@ -2495,7 +2707,7 @@ final class Bitmap
     public function toPng(): string {}
 
     /**
-     * 8-bit JPEG: RGB, or gray with render()'s $grayscale; a transparent render is drawn on white.
+     * 8-bit JPEG: grey for Gray, RGB otherwise; Bgra is drawn on white.
      *
      * @throws \ValueError when $quality is outside 1..100
      * @throws MemoryException when the JPEG would not fit under memory_limit
