@@ -310,6 +310,7 @@ bool pdfium_color_slots_match(void);
 bool pdfium_color_scheme_slots_match(void);
 const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);
+void pdfium_matrix_init_fs(zval *zv, const FS_MATRIX *m);
 bool pdfium_doubles_finite(const double *values, int count);
 bool pdfium_result_finite(const double *values, int count);
 void pdfium_matrix_product(const double *first, const double *second, double *out);

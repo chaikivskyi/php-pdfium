@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 09db8c20f960ce2f3166342e054813f1232d7826 */
+ * Stub hash: 85d61a3202b9192c673543de789401f9fc0aa508 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -714,6 +714,15 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject___construct arginfo_class_Pdfium_Document___construct
 
+#define arginfo_class_Pdfium_PageObject_bounds arginfo_class_Pdfium_Page_boundingBox
+
+#define arginfo_class_Pdfium_PageObject_matrix arginfo_class_Pdfium_Matrix_identity
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_ImageObject_rotatedBounds arginfo_class_Pdfium_TextObject_rotatedBounds
+
 #define arginfo_class_Pdfium_FormXObject_objectCount arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_FormXObject_objects arginfo_class_Pdfium_Document_trailerEnds
@@ -925,6 +934,9 @@ ZEND_METHOD(Pdfium_Bitmap, toJpeg);
 ZEND_METHOD(Pdfium_Bitmap, savePng);
 ZEND_METHOD(Pdfium_Bitmap, saveJpeg);
 ZEND_METHOD(Pdfium_PageObject, __construct);
+ZEND_METHOD(Pdfium_PageObject, bounds);
+ZEND_METHOD(Pdfium_PageObject, matrix);
+ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
 ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
 ZEND_METHOD(Pdfium_FormXObject, object);
@@ -1265,6 +1277,22 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 
 static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, __construct, arginfo_class_Pdfium_PageObject___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_PageObject, bounds, arginfo_class_Pdfium_PageObject_bounds, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, matrix, arginfo_class_Pdfium_PageObject_matrix, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_TextObject_methods[] = {
+	ZEND_ME(Pdfium_TextObject, rotatedBounds, arginfo_class_Pdfium_TextObject_rotatedBounds, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_ImageObject_methods[] = {
+#if (PHP_VERSION_ID >= 80400)
+	ZEND_RAW_FENTRY("rotatedBounds", zim_Pdfium_TextObject_rotatedBounds, arginfo_class_Pdfium_ImageObject_rotatedBounds, ZEND_ACC_PUBLIC, NULL, NULL)
+#else
+	ZEND_RAW_FENTRY("rotatedBounds", zim_Pdfium_TextObject_rotatedBounds, arginfo_class_Pdfium_ImageObject_rotatedBounds, ZEND_ACC_PUBLIC)
+#endif
 	ZEND_FE_END
 };
 
@@ -2731,7 +2759,7 @@ static zend_class_entry *register_class_Pdfium_TextObject(zend_class_entry *clas
 {
 	zend_class_entry ce, *class_entry;
 
-	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "TextObject", NULL);
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "TextObject", class_Pdfium_TextObject_methods);
 #if (PHP_VERSION_ID >= 80400)
 	class_entry = zend_register_internal_class_with_flags(&ce, class_entry_Pdfium_PageObject, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else
@@ -2761,7 +2789,7 @@ static zend_class_entry *register_class_Pdfium_ImageObject(zend_class_entry *cla
 {
 	zend_class_entry ce, *class_entry;
 
-	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ImageObject", NULL);
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ImageObject", class_Pdfium_ImageObject_methods);
 #if (PHP_VERSION_ID >= 80400)
 	class_entry = zend_register_internal_class_with_flags(&ce, class_entry_Pdfium_PageObject, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else

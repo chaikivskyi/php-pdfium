@@ -246,3 +246,63 @@ ZEND_METHOD(Pdfium_FormXObject, object)
 	}
 	list_object_return(&list, index, return_value);
 }
+
+ZEND_METHOD(Pdfium_PageObject, bounds)
+{
+	float left, bottom, right, top;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool ok = FPDFPageObj_GetBounds(o->obj, &left, &bottom, &right, &top);
+
+	pdfium_leave();
+	if (!ok) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the page object's bounds", 0);
+		RETURN_THROWS();
+	}
+	pdfium_rect_init(return_value, left, bottom, right, top);
+}
+
+ZEND_METHOD(Pdfium_TextObject, rotatedBounds)
+{
+	FS_QUADPOINTSF q;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool ok = FPDFPageObj_GetRotatedBounds(o->obj, &q);
+
+	pdfium_leave();
+	if (!ok || !pdfium_doubles_finite((const double[]) {q.x1, q.y1, q.x2, q.y2, q.x3, q.y3, q.x4, q.y4}, 8)) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the page object's rotated bounds", 0);
+		RETURN_THROWS();
+	}
+	pdfium_quad_init(return_value, &q);
+}
+
+ZEND_METHOD(Pdfium_PageObject, matrix)
+{
+	FS_MATRIX m;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool ok = FPDFPageObj_GetMatrix(o->obj, &m);
+
+	pdfium_leave();
+	if (!ok || !pdfium_doubles_finite((const double[]) {m.a, m.b, m.c, m.d, m.e, m.f}, MATRIX_SLOTS)) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the page object's matrix", 0);
+		RETURN_THROWS();
+	}
+	pdfium_matrix_init_fs(return_value, &m);
+}

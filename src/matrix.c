@@ -26,6 +26,14 @@ void pdfium_matrix_init(zval *zv, const double *m)
 	doubles_init(zv, pdfium_ce_matrix, m, MATRIX_SLOTS);
 }
 
+void pdfium_matrix_init_fs(zval *zv, const FS_MATRIX *m)
+{
+	double values[MATRIX_SLOTS] = {pdfium_points(m->a), pdfium_points(m->b), pdfium_points(m->c), pdfium_points(m->d),
+		pdfium_points(m->e), pdfium_points(m->f)};
+
+	pdfium_matrix_init(zv, values);
+}
+
 const char *pdfium_matrix_fault(const zval *zv, double *m)
 {
 	return pdfium_coords_read(zv, m, MATRIX_SLOTS, "every value set", "finite values");

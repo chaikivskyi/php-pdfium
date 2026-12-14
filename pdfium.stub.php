@@ -2778,6 +2778,26 @@ final class Bitmap
 abstract class PageObject
 {
     private function __construct() {}
+
+    /**
+     * The object's bounding box. For an object on the page this is in page space; for an object
+     * inside a FormXObject it is in that form's own space, and the form's matrix() is not applied.
+     *
+     * @throws FormatException when PDFium cannot read the bounds
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bounds(): Rect {}
+
+    /**
+     * The object's own transformation matrix, as PDFium reports it. Parent matrices are not
+     * applied: multiply a FormXObject's matrix() by its child's to get the child's page matrix.
+     *
+     * @throws FormatException when PDFium cannot read the matrix
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function matrix(): Matrix {}
 }
 
 /**
@@ -2786,7 +2806,18 @@ abstract class PageObject
  * @strict-properties
  * @not-serializable
  */
-final class TextObject extends PageObject {}
+final class TextObject extends PageObject
+{
+    /**
+     * The four corners of the object's transformed box, in the order PDFium gives them and in the
+     * same space as bounds().
+     *
+     * @throws FormatException when PDFium cannot read the rotated bounds
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rotatedBounds(): Quad {}
+}
 
 /**
  * A path object: lines, curves and rectangles.
@@ -2802,10 +2833,23 @@ final class PathObject extends PageObject {}
  * @strict-properties
  * @not-serializable
  */
-final class ImageObject extends PageObject {}
+final class ImageObject extends PageObject
+{
+    /**
+     * The four corners of the object's transformed box, in the order PDFium gives them and in the
+     * same space as bounds().
+     *
+     * @implementation-alias Pdfium\TextObject::rotatedBounds
+     * @throws FormatException when PDFium cannot read the rotated bounds
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rotatedBounds(): Quad {}
+}
 
 /**
- * A shading (gradient) object.
+ * A shading (gradient) object. PDFium reports no matrix for it, so matrix() throws
+ * FormatException.
  *
  * @strict-properties
  * @not-serializable
