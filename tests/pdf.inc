@@ -30,9 +30,9 @@ function stream_obj(string $data, string $dict = ''): string
     return "<< $dict/Length " . strlen($data) . " >>\nstream\n$data\nendstream";
 }
 
-function form_xobject(string $content, int $w, int $h): string
+function form_xobject(string $content, int $w, int $h, string $dict = ''): string
 {
-    return stream_obj($content, "/Type /XObject /Subtype /Form /BBox [0 0 $w $h] ");
+    return stream_obj($content, "/Type /XObject /Subtype /Form /BBox [0 0 $w $h] $dict");
 }
 
 /** One page whose content stream is $content, with Helvetica as /F1 and $resources added. */
@@ -331,4 +331,40 @@ function unset_color(): Pdfium\Color
 function out_of_range_color(): Pdfium\Color
 {
     return unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
+}
+
+/** $xobjects are numbered from object 6 in the order given, so a form's resources can name another as N 0 R. */
+function objects_pdf(string $content, array $xobjects = [], string $resources = ''): string
+{
+    $names = '';
+    $extra = [];
+    foreach ($xobjects as $name => $xobject) {
+        $names .= "/$name " . (count($extra) + 6) . ' 0 R ';
+        $extra[] = is_array($xobject)
+            ? form_xobject($xobject[0], 100, 100, "/Resources << $xobject[1] >> ")
+            : $xobject;
+    }
+    if ($names !== '') {
+        $resources .= " /XObject << $names>>";
+    }
+    return page_pdf(612, 792, $content, $resources, $extra);
+}
+
+function image_xobject(): string
+{
+    return stream_obj("\xff\x00\x00", '/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 ');
+}
+
+function every_object_pdf(string $formContent = '0 0 1 rg 0 0 10 10 re f'): string
+{
+    $content = <<<'PDF'
+    q 1 0 0 rg 10 20 30 40 re f Q
+    BT /F1 12 Tf 100 700 Td (Hi) Tj ET
+    q 50 0 0 50 200 200 cm /Im1 Do Q
+    /Sh1 sh
+    q 2 0 0 2 300 300 cm /Fm1 Do Q
+    PDF;
+    $shading = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
+        . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
+    return objects_pdf($content, ['Fm1' => [$formContent, ''], 'Im1' => image_xobject()], $shading);
 }

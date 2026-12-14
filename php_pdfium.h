@@ -117,6 +117,11 @@ typedef struct {
 } pdfium_annotation;
 typedef struct {
 	pdfium_page_handle *ph;
+	FPDF_PAGEOBJECT obj;
+	zend_object std;
+} pdfium_page_object;
+typedef struct {
+	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
 	uint64_t removals;
 	bool gone;
@@ -144,6 +149,13 @@ extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;
 extern zend_class_entry *pdfium_ce_signature;
 extern zend_class_entry *pdfium_ce_annotation;
+extern zend_class_entry *pdfium_ce_page_object;
+extern zend_class_entry *pdfium_ce_text_object;
+extern zend_class_entry *pdfium_ce_path_object;
+extern zend_class_entry *pdfium_ce_image_object;
+extern zend_class_entry *pdfium_ce_shading_object;
+extern zend_class_entry *pdfium_ce_unknown_object;
+extern zend_class_entry *pdfium_ce_form_x_object;
 extern zend_class_entry *pdfium_ce_form_field;
 extern zend_class_entry *pdfium_ce_form_type;
 extern zend_class_entry *pdfium_ce_form_field_type;
@@ -239,6 +251,11 @@ static inline pdfium_attachment *pdfium_attachment_from_obj(zend_object *obj)
 static inline pdfium_annotation *pdfium_annotation_from_obj(zend_object *obj)
 {
 	return (pdfium_annotation *) ((char *) obj - XtOffsetOf(pdfium_annotation, std));
+}
+
+static inline pdfium_page_object *pdfium_page_object_from_obj(zend_object *obj)
+{
+	return (pdfium_page_object *) ((char *) obj - XtOffsetOf(pdfium_page_object, std));
 }
 
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
@@ -355,6 +372,8 @@ FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation);
 zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot);
 FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
+
+void pdfium_page_object_free_obj(zend_object *obj);
 
 void pdfium_form_field_free_obj(zend_object *obj);
 bool pdfium_form_slots_match(void);

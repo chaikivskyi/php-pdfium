@@ -1614,6 +1614,34 @@ final class Page
     public function annotation(int $index): Annotation {}
 
     /**
+     * @throws FormatException when the page's object list cannot be read
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objectCount(): int {}
+
+    /**
+     * Every object of the page's content, in drawing order (back to front), keyed by the index
+     * object() takes. An entry PDFium cannot read is left out, so keys can skip numbers. Each call
+     * returns new objects.
+     *
+     * @return array<int, PageObject>
+     * @throws FormatException when the page's object list cannot be read
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objects(): array {}
+
+    /**
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when the page's object list or the object cannot be read
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function object(int $index): PageObject {}
+
+    /**
      * Adds an annotation of a type such as "Highlight" at the end of the page's list, in place. It
      * has no colour, contents or appearance yet, and its flags are 0 (add FLAG_PRINT for viewers to
      * print it). PDFium creates Text, Link, FreeText, Square, Circle, Highlight, Underline, Squiggly,
@@ -2736,4 +2764,93 @@ final class Bitmap
      * @throws PdfiumException when encoding fails
      */
     public function saveJpeg(string $path, int $quality = 85): void {}
+}
+
+/**
+ * An object in a page's content: text, a path, an image, a shading or a form XObject. Read-only.
+ * Objects come from Page::objects() and FormXObject::objects(); they cannot be created with new. An
+ * object keeps its page alive, and throws as the Page's methods do once the page is deleted or its
+ * position unknown.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+abstract class PageObject
+{
+    private function __construct() {}
+}
+
+/**
+ * A text object. The extension does not expose its text, font or font size.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class TextObject extends PageObject {}
+
+/**
+ * A path object: lines, curves and rectangles.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class PathObject extends PageObject {}
+
+/**
+ * An image object. The extension does not expose its pixels.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class ImageObject extends PageObject {}
+
+/**
+ * A shading (gradient) object.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class ShadingObject extends PageObject {}
+
+/**
+ * An object of a type PDFium does not know.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class UnknownObject extends PageObject {}
+
+/**
+ * A form XObject: a group of objects drawn as one. Its own objects are listed like a page's, and
+ * may include further forms.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class FormXObject extends PageObject
+{
+    /**
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objectCount(): int {}
+
+    /**
+     * The form's objects, in drawing order (back to front), keyed by the index object() takes. An
+     * entry PDFium cannot read is left out, so keys can skip numbers. Each call returns new objects.
+     *
+     * @return array<int, PageObject>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objects(): array {}
+
+    /**
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when PDFium cannot read the object
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function object(int $index): PageObject {}
 }

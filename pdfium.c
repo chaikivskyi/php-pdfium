@@ -20,6 +20,13 @@ zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_annotation;
+zend_class_entry *pdfium_ce_page_object;
+zend_class_entry *pdfium_ce_text_object;
+zend_class_entry *pdfium_ce_path_object;
+zend_class_entry *pdfium_ce_image_object;
+zend_class_entry *pdfium_ce_shading_object;
+zend_class_entry *pdfium_ce_unknown_object;
+zend_class_entry *pdfium_ce_form_x_object;
 zend_class_entry *pdfium_ce_form_field;
 zend_class_entry *pdfium_ce_form_type;
 zend_class_entry *pdfium_ce_form_field_type;
@@ -59,6 +66,7 @@ static zend_object_handlers text_page_handlers;
 static zend_object_handlers bitmap_handlers;
 static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
+static zend_object_handlers page_object_handlers;
 static zend_object_handlers form_field_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
@@ -104,6 +112,11 @@ static zend_object *attachment_create(zend_class_entry *ce)
 static zend_object *annotation_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_annotation), &annotation_handlers);
+}
+
+static zend_object *page_object_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_page_object), &page_object_handlers);
 }
 
 static zend_object *form_field_create(zend_class_entry *ce)
@@ -244,6 +257,16 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&annotation_handlers, XtOffsetOf(pdfium_annotation, std), pdfium_annotation_free_obj);
 	pdfium_ce_annotation = register_class_Pdfium_Annotation();
 	pdfium_ce_annotation->create_object = annotation_create;
+
+	init_handlers(&page_object_handlers, XtOffsetOf(pdfium_page_object, std), pdfium_page_object_free_obj);
+	pdfium_ce_page_object = register_class_Pdfium_PageObject();
+	pdfium_ce_page_object->create_object = page_object_create;
+	pdfium_ce_text_object = register_class_Pdfium_TextObject(pdfium_ce_page_object);
+	pdfium_ce_path_object = register_class_Pdfium_PathObject(pdfium_ce_page_object);
+	pdfium_ce_image_object = register_class_Pdfium_ImageObject(pdfium_ce_page_object);
+	pdfium_ce_shading_object = register_class_Pdfium_ShadingObject(pdfium_ce_page_object);
+	pdfium_ce_unknown_object = register_class_Pdfium_UnknownObject(pdfium_ce_page_object);
+	pdfium_ce_form_x_object = register_class_Pdfium_FormXObject(pdfium_ce_page_object);
 
 	pdfium_ce_form_type = register_class_Pdfium_FormType();
 	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();
