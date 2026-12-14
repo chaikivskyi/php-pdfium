@@ -1186,6 +1186,31 @@ final readonly class JavaScript
 }
 
 /**
+ * One content mark, from PageObject::marks().
+ */
+final readonly class ContentMark
+{
+    /**
+     * The mark's tag, such as "Span" or "Artifact", as UTF-8.
+     */
+    public string $name;
+    /**
+     * The mark's parameters by key, in PDFium's sorted key order. A string reads as UTF-8. A whole
+     * number in the 32-bit range reads as int, except 2147483647, which PDFium cannot tell from
+     * 2147483648.0, so it reads as that. Any other number reads as a float with 32-bit precision,
+     * but one outside the 32-bit range written without a decimal point reads as a wrapped int or
+     * 0. A name, boolean, array or dictionary reads as null, because PDFium cannot read it. PDFium
+     * never reports a blob. A parameter with an empty key is left out; a key that is not valid
+     * UTF-8 may be left out, or kept cut short with a null value.
+     *
+     * @var array<int|string, int|float|string|null>
+     */
+    public array $params;
+
+    private function __construct() {}
+}
+
+/**
  * One page of a Document. It follows its page when pages are deleted, added, copied in or moved,
  * and index() reports where the page is now. Once its page is deleted, or a failed edit leaves its
  * position unknown, every method throws PdfiumException saying so; after a failed edit, load the
@@ -2889,6 +2914,17 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function hasTransparency(): bool {}
+
+    /**
+     * The content marks (marked-content sequences) the object sits in, outermost first; empty when
+     * it has none.
+     *
+     * @return ContentMark[]
+     * @throws MemoryException when the marks would exceed the memory limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function marks(): array {}
 }
 
 /**

@@ -147,6 +147,7 @@ extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;
+extern zend_class_entry *pdfium_ce_content_mark;
 extern zend_class_entry *pdfium_ce_signature;
 extern zend_class_entry *pdfium_ce_annotation;
 extern zend_class_entry *pdfium_ce_page_object;
@@ -377,6 +378,7 @@ FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
+bool pdfium_page_object_slots_match(void);
 
 void pdfium_form_field_free_obj(zend_object *obj);
 bool pdfium_form_slots_match(void);

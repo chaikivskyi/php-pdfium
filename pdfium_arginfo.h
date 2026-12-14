@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: f3658b16dfa6a3d24dcb6da32373287ec68d3bbd */
+ * Stub hash: d5f4a9ee3db041b6647a5c482bd54b21f37fe29d */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -277,6 +277,8 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_Pdfium_Action___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_JavaScript___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_ContentMark___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Page___construct arginfo_class_Pdfium_Document___construct
 
@@ -734,6 +736,8 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_hasTransparency arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
+#define arginfo_class_Pdfium_PageObject_marks arginfo_class_Pdfium_Document_trailerEnds
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
@@ -819,6 +823,7 @@ ZEND_METHOD(Pdfium_Border, __construct);
 ZEND_METHOD(Pdfium_Destination, __construct);
 ZEND_METHOD(Pdfium_Action, __construct);
 ZEND_METHOD(Pdfium_JavaScript, __construct);
+ZEND_METHOD(Pdfium_ContentMark, __construct);
 ZEND_METHOD(Pdfium_Page, __construct);
 ZEND_METHOD(Pdfium_Page, index);
 ZEND_METHOD(Pdfium_Page, width);
@@ -960,6 +965,7 @@ ZEND_METHOD(Pdfium_PageObject, lineCap);
 ZEND_METHOD(Pdfium_PageObject, dashPhase);
 ZEND_METHOD(Pdfium_PageObject, dashArray);
 ZEND_METHOD(Pdfium_PageObject, hasTransparency);
+ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
 ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
@@ -1141,6 +1147,11 @@ static const zend_function_entry class_Pdfium_JavaScript_methods[] = {
 	ZEND_FE_END
 };
 
+static const zend_function_entry class_Pdfium_ContentMark_methods[] = {
+	ZEND_ME(Pdfium_ContentMark, __construct, arginfo_class_Pdfium_ContentMark___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
 static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, __construct, arginfo_class_Pdfium_Page___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_Page, index, arginfo_class_Pdfium_Page_index, ZEND_ACC_PUBLIC)
@@ -1311,6 +1322,7 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, dashPhase, arginfo_class_Pdfium_PageObject_dashPhase, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, dashArray, arginfo_class_Pdfium_PageObject_dashArray, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, hasTransparency, arginfo_class_Pdfium_PageObject_hasTransparency, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, marks, arginfo_class_Pdfium_PageObject_marks, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -2505,6 +2517,33 @@ static zend_class_entry *register_class_Pdfium_JavaScript(void)
 	zend_string *property_script_name = zend_string_init("script", sizeof("script") - 1, 1);
 	zend_declare_typed_property(class_entry, property_script_name, &property_script_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
 	zend_string_release(property_script_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_ContentMark(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ContentMark", class_Pdfium_ContentMark_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_name_default_value;
+	ZVAL_UNDEF(&property_name_default_value);
+	zend_string *property_name_name = zend_string_init("name", sizeof("name") - 1, 1);
+	zend_declare_typed_property(class_entry, property_name_name, &property_name_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
+	zend_string_release(property_name_name);
+
+	zval property_params_default_value;
+	ZVAL_UNDEF(&property_params_default_value);
+	zend_string *property_params_name = zend_string_init("params", sizeof("params") - 1, 1);
+	zend_declare_typed_property(class_entry, property_params_name, &property_params_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_ARRAY));
+	zend_string_release(property_params_name);
 
 	return class_entry;
 }
