@@ -32,6 +32,14 @@ var_dump($o->hasTransparency());
 echo 'fill: ', color($o->fillColor()), "\n";
 var_dump(PageObject::LINE_JOIN_MITER, PageObject::LINE_JOIN_ROUND, PageObject::LINE_JOIN_BEVEL,
     PageObject::LINE_CAP_BUTT, PageObject::LINE_CAP_ROUND, PageObject::LINE_CAP_PROJECTING_SQUARE);
+
+$list = Pdfium\Document::fromString(every_object_pdf())->page(0);
+foreach ($list->objects() as $o) {
+    echo (new ReflectionClass($o))->getShortName(), ': fill ', color($o->fillColor()), ', stroke ', color($o->strokeColor()),
+        ', width ', var_export($o->strokeWidth(), true), ', join ', $o->lineJoin(), ', cap ', $o->lineCap(),
+        ', dashes ', json_encode($o->dashArray()), ', phase ', var_export($o->dashPhase(), true),
+        ', transparency ', var_export($o->hasTransparency(), true), "\n";
+}
 ?>
 --EXPECTF--
 fill: 255,0,0,255
@@ -62,3 +70,8 @@ int(2)
 int(0)
 int(1)
 int(2)
+PathObject: fill 255,0,0,255, stroke 0,0,0,255, width 1.0, join 0, cap 0, dashes [], phase 0.0, transparency false
+TextObject: fill 0,0,0,255, stroke 0,0,0,255, width 1.0, join 0, cap 0, dashes [], phase 0.0, transparency false
+ImageObject: fill null, stroke null, width 1.0, join 0, cap 0, dashes [], phase 1.0, transparency false
+ShadingObject: fill null, stroke null, width 1.0, join 0, cap 0, dashes [], phase 1.0, transparency false
+FormXObject: fill 0,0,0,255, stroke 0,0,0,255, width 1.0, join 0, cap 0, dashes [], phase 0.0, transparency false

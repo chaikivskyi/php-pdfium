@@ -2825,7 +2825,7 @@ abstract class PageObject
     public function matrix(): Matrix {}
 
     /**
-     * The fill colour, or null when PDFium reports none.
+     * The fill colour, or null when PDFium reports none, as it does for image and shading objects.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -2833,7 +2833,7 @@ abstract class PageObject
     public function fillColor(): ?Color {}
 
     /**
-     * The stroke colour, or null when PDFium reports none.
+     * The stroke colour, or null when PDFium reports none, as it does for image and shading objects.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -2865,7 +2865,7 @@ abstract class PageObject
     public function lineCap(): int {}
 
     /**
-     * The dash phase; 0.0 when PDFium reports none.
+     * The dash phase; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading objects.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
