@@ -306,3 +306,133 @@ ZEND_METHOD(Pdfium_PageObject, matrix)
 	}
 	pdfium_matrix_init_fs(return_value, &m);
 }
+
+typedef FPDF_BOOL (
+	*color_getter)(FPDF_PAGEOBJECT obj, unsigned int *r, unsigned int *g, unsigned int *b, unsigned int *a);
+
+static void color_return(INTERNAL_FUNCTION_PARAMETERS, color_getter get)
+{
+	unsigned int rgba[COLOR_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool ok = get(o->obj, &rgba[0], &rgba[1], &rgba[2], &rgba[3]);
+
+	pdfium_leave();
+	if (!ok) {
+		RETURN_NULL();
+	}
+	pdfium_color_init_clamped(return_value, rgba);
+}
+
+ZEND_METHOD(Pdfium_PageObject, fillColor)
+{
+	color_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetFillColor);
+}
+
+ZEND_METHOD(Pdfium_PageObject, strokeColor)
+{
+	color_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetStrokeColor);
+}
+
+typedef FPDF_BOOL (*float_getter)(FPDF_PAGEOBJECT obj, float *value);
+
+static void float_return(INTERNAL_FUNCTION_PARAMETERS, float_getter get)
+{
+	float value;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool ok = get(o->obj, &value);
+
+	pdfium_leave();
+	RETURN_DOUBLE(ok ? pdfium_points(value) : 0.0);
+}
+
+ZEND_METHOD(Pdfium_PageObject, strokeWidth)
+{
+	float_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetStrokeWidth);
+}
+
+ZEND_METHOD(Pdfium_PageObject, dashPhase)
+{
+	float_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetDashPhase);
+}
+
+typedef int (*style_getter)(FPDF_PAGEOBJECT obj);
+
+static void line_style_return(INTERNAL_FUNCTION_PARAMETERS, style_getter get)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	int style = get(o->obj);
+
+	pdfium_leave();
+	RETURN_LONG(style < 0 || style > 2 ? 0 : style);
+}
+
+ZEND_METHOD(Pdfium_PageObject, lineJoin)
+{
+	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetLineJoin);
+}
+
+ZEND_METHOD(Pdfium_PageObject, lineCap)
+{
+	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetLineCap);
+}
+
+ZEND_METHOD(Pdfium_PageObject, dashArray)
+{
+	const char *oom = NULL;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	int count = FPDFPageObj_GetDashCount(o->obj);
+
+	if (count <= 0) {
+		ZVAL_EMPTY_ARRAY(return_value);
+	} else if (!pdfium_memory_fits(array_bytes(count, true) + (size_t) count * sizeof(float))) {
+		oom = "The dash array needs";
+	} else {
+		float *dashes = safe_emalloc((size_t) count, sizeof(float), 0);
+
+		array_init_size(return_value, (uint32_t) count);
+		if (FPDFPageObj_GetDashArray(o->obj, dashes, (size_t) count)) {
+			for (int i = 0; i < count; i++) {
+				add_next_index_double(return_value, pdfium_points(dashes[i]));
+			}
+		}
+		efree(dashes);
+	}
+	pdfium_leave_or_throw(return_value, oom);
+}
+
+ZEND_METHOD(Pdfium_PageObject, hasTransparency)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_page_object *o = page_object_enter(ZEND_THIS);
+
+	if (!o) {
+		RETURN_THROWS();
+	}
+	bool has = FPDFPageObj_HasTransparency(o->obj);
+
+	pdfium_leave();
+	RETURN_BOOL(has);
+}

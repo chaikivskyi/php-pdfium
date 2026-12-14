@@ -282,9 +282,7 @@ static void color_set(zval *zv, object_run *run, FPDF_BOOL got, const unsigned i
 	if (run_reuse(zv, run, rgba, 4 * sizeof(*rgba))) {
 		return;
 	}
-	zend_long channels[COLOR_SLOTS] = {rgba[0], rgba[1], rgba[2], rgba[3]};
-
-	pdfium_color_init(zv, channels);
+	pdfium_color_init_clamped(zv, rgba);
 	run_keep(zv, run, rgba, 4 * sizeof(*rgba));
 }
 

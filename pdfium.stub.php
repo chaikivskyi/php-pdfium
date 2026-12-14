@@ -2780,6 +2780,31 @@ abstract class PageObject
     private function __construct() {}
 
     /**
+     * @var int
+     */
+    public const LINE_JOIN_MITER = 0;
+    /**
+     * @var int
+     */
+    public const LINE_JOIN_ROUND = 1;
+    /**
+     * @var int
+     */
+    public const LINE_JOIN_BEVEL = 2;
+    /**
+     * @var int
+     */
+    public const LINE_CAP_BUTT = 0;
+    /**
+     * @var int
+     */
+    public const LINE_CAP_ROUND = 1;
+    /**
+     * @var int
+     */
+    public const LINE_CAP_PROJECTING_SQUARE = 2;
+
+    /**
      * The object's bounding box. For an object on the page this is in page space; for an object
      * inside a FormXObject it is in that form's own space, and the form's matrix() is not applied.
      *
@@ -2798,6 +2823,72 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function matrix(): Matrix {}
+
+    /**
+     * The fill colour, or null when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fillColor(): ?Color {}
+
+    /**
+     * The stroke colour, or null when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function strokeColor(): ?Color {}
+
+    /**
+     * The stroke width; 0.0 when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function strokeWidth(): float {}
+
+    /**
+     * The line join, one of the LINE_JOIN_* constants; 0 when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function lineJoin(): int {}
+
+    /**
+     * The line cap, one of the LINE_CAP_* constants; 0 when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function lineCap(): int {}
+
+    /**
+     * The dash phase; 0.0 when PDFium reports none.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function dashPhase(): float {}
+
+    /**
+     * The dash lengths, empty when the line is solid or PDFium reports none.
+     *
+     * @return float[]
+     * @throws MemoryException when the array would exceed the memory limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function dashArray(): array {}
+
+    /**
+     * Whether the object contains transparency.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasTransparency(): bool {}
 }
 
 /**
@@ -2828,7 +2919,8 @@ final class TextObject extends PageObject
 final class PathObject extends PageObject {}
 
 /**
- * An image object. The extension does not expose its pixels.
+ * An image object. The extension does not expose its pixels; PDFium reports no fill or stroke
+ * colour for it.
  *
  * @strict-properties
  * @not-serializable
@@ -2848,8 +2940,8 @@ final class ImageObject extends PageObject
 }
 
 /**
- * A shading (gradient) object. PDFium reports no matrix for it, so matrix() throws
- * FormatException.
+ * A shading (gradient) object. PDFium reports no fill or stroke colour and no matrix for it, so
+ * matrix() throws FormatException.
  *
  * @strict-properties
  * @not-serializable

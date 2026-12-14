@@ -303,6 +303,8 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
+// A Color from PDFium's unsigned channels: above INT_MAX reads as 0, the rest is capped at 255.
+void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
