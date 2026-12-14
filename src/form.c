@@ -369,6 +369,7 @@ ZEND_METHOD(Pdfium_Page, flatten)
 		zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot flatten page %d", ph->index);
 		RETURN_THROWS();
 	}
+	ph->flattened = true;
 	pdfium_page_swap_handle(p, fresh);
 	if (!fresh) {
 		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot load page %d", p->ph->index);

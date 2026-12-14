@@ -157,7 +157,7 @@ function letters_pdf(int $n = 4): string
     return tree_pdf($n, implode(' ', $kids), $n);
 }
 
-function tree_pdf(int $letters, string $kids, int $count, array $extra = []): string
+function tree_pdf(int $letters, string $kids, int $count, array $extra = [], string $resources = '', ?string $content = null): string
 {
     $objs = [
         '<< /Type /Catalog /Pages 2 0 R >>',
@@ -165,9 +165,9 @@ function tree_pdf(int $letters, string $kids, int $count, array $extra = []): st
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     ];
     for ($i = 0; $i < $letters; $i++) {
-        $objs[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents '
+        $objs[] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> $resources>> /Contents "
             . (5 + 2 * $i) . ' 0 R >>';
-        $objs[] = stream_obj('BT /F1 24 Tf 72 700 Td (' . chr(65 + $i) . ') Tj ET');
+        $objs[] = stream_obj($content ?? 'BT /F1 24 Tf 72 700 Td (' . chr(65 + $i) . ') Tj ET');
     }
     return build_pdf(array_merge($objs, $extra));
 }
@@ -222,9 +222,10 @@ function twice_pdf(): string
     return tree_pdf(3, '4 0 R 6 0 R 4 0 R', 3);
 }
 
-function loop_pdf(): string
+/** tree_pdf() whose second kid (object 10) is a Pages node listing the root again; $extra starts at object 11. */
+function loop_pdf(array $extra = [], string $resources = '', ?string $content = null): string
 {
-    return tree_pdf(3, '4 0 R 10 0 R', 5, ['<< /Type /Pages /Parent 2 0 R /Kids [6 0 R 2 0 R 8 0 R] /Count 3 >>']);
+    return tree_pdf(3, '4 0 R 10 0 R', 5, ['<< /Type /Pages /Parent 2 0 R /Kids [6 0 R 2 0 R 8 0 R] /Count 3 >>', ...$extra], $resources, $content);
 }
 
 function liar_pdf(int $count): string

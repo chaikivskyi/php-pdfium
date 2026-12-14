@@ -50,7 +50,21 @@ static pdfium_page_object *page_object_enter(zval *self)
 {
 	pdfium_page_object *o = pdfium_page_object_from_obj(Z_OBJ_P(self));
 
-	return pdfium_page_handle_enter(o->ph) ? o : NULL;
+	// Only a userland subclass made without its constructor has no page.
+	if (!o->ph) {
+		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(self)->name));
+		return NULL;
+	}
+	if (!pdfium_page_handle_enter(o->ph)) {
+		return NULL;
+	}
+	if (o->ph->flattened) {
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception,
+			"The page object is gone: its page was flattened; list the objects again", 0);
+		return NULL;
+	}
+	return o;
 }
 
 static zend_class_entry *page_object_class(FPDF_PAGEOBJECT obj)

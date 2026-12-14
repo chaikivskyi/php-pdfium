@@ -24,6 +24,8 @@ What it does
   remove form fields as Widget annotations; you cannot add them.
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
+- List a page's content objects (text, paths, images, shadings and nested form XObjects), with their
+  bounds, matrices, colours, line style and content marks.
 - Edit pages: delete, add, copy in from another document, move, rotate and set their boxes.
 - Split, merge and create documents, lay out several pages on one sheet, and save (full or
   incremental).

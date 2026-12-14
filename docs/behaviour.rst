@@ -13,12 +13,12 @@ alive:
 - the :php:class:`Document <Pdfium\\Document>` object itself;
 - any :php:class:`Page <Pdfium\\Page>`, :php:class:`TextPage <Pdfium\\TextPage>`,
   :php:class:`PageIterator <Pdfium\\PageIterator>`, :php:class:`Attachment <Pdfium\\Attachment>`,
-  :php:class:`Annotation <Pdfium\\Annotation>` or :php:class:`FormField <Pdfium\\FormField>`
-  from it.
+  :php:class:`Annotation <Pdfium\\Annotation>`, :php:class:`FormField <Pdfium\\FormField>` or
+  :php:class:`PageObject <Pdfium\\PageObject>` from it.
 
-A ``TextPage``, ``Annotation`` or ``FormField`` also keeps its page loaded. An ``Attachment`` from
-an annotation keeps that annotation alive. A document from ``fromString()`` keeps its string in
-memory, and one from ``fromFile(lazy: true)`` keeps its file open.
+A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. An
+``Attachment`` from an annotation keeps that annotation alive. A document from ``fromString()``
+keeps its string in memory, and one from ``fromFile(lazy: true)`` keeps its file open.
 
 These do **not** keep a document alive:
 
@@ -28,7 +28,7 @@ These do **not** keep a document alive:
   right away.
 
 To free a document early, ``unset()`` it and every page, text page, iterator, attachment,
-annotation and form field you took from it.
+annotation, form field and page object you took from it.
 
 
 .. _pdfium-defaults:
@@ -1106,7 +1106,7 @@ Annotations
 
 **Not covered.**
    - The extension does not expose page objects inside an annotation (such as the text and images
-     of a Stamp).
+     of a Stamp); see :ref:`page-objects` for the objects of the page itself.
    - Annotation methods expose only a Widget's common properties; read a field's value, options and
      flags via ``formFields()`` (see :ref:`forms`).
    - PDFium has no API to remove a key, write a non-string dictionary value, or remove a single
@@ -1215,10 +1215,13 @@ Forms
 
    - a ``FormField`` throws "The form field is gone: its widget was removed or its page flattened";
    - an ``Annotation`` throws "The annotation was removed from its page";
+   - a ``PageObject`` listed through that ``Page`` throws "The page object is gone: its page was
+     flattened; list the objects again";
    - a ``TextPage`` keeps the old text;
    - another ``Page`` for the same page lacks the flattened content: it renders the old fields or
-     none, its ``text()`` lacks the flattened text, its ``formFields()`` and ``links()`` are empty,
-     and its ``flatten()`` returns ``false``. Fetch the page again with ``Document::page()``.
+     none, its ``text()`` and ``objects()`` lack the flattened content, its ``formFields()`` and
+     ``links()`` are empty, and its ``flatten()`` returns ``false``. Fetch the page again with
+     ``Document::page()``.
 
    A field repeated on other pages keeps its widgets there: they still read, fill and save. Until
    you reopen the saved document, their ``controlCount()`` and ``controlIndex()`` still count the
@@ -1238,6 +1241,97 @@ Forms
    - a ``/Rect`` with fewer than four numbers gives a rectangle of ``0, 0, 0, 0``.
 
 
+.. _page-objects:
+
+Page objects
+------------
+
+:php:meth:`Page::objects <Pdfium\\Page::objects>` lists what a page's content draws: text, paths,
+images, shadings and form XObjects. The objects are read-only. They give a bounding box, a
+transformation matrix, colours, line style, transparency and the content marks they sit in.
+
+**Coordinates.**
+   An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
+   :php:class:`FormXObject <Pdfium\\FormXObject>` groups objects, and its children report their
+   bounds and matrix in the form's own space. A child's ``bounds()`` already includes the child's
+   own matrix, so apply only the form's matrix to put it on the page:
+
+   .. code-block:: php
+
+      $pageRect = $form->matrix()->applyToRect($child->bounds());
+
+   ``$a->multiply($b)`` applies ``$a`` first, then ``$b``. A child's page matrix is
+   ``$child->matrix()->multiply($form->matrix())``. For a form inside a form, apply the inner form's
+   matrix first: ``$inner->matrix()->multiply($outer->matrix())->applyToRect($child->bounds())``.
+   ``rotatedBounds()`` exists only on text and image objects, because PDFium reads it for no other
+   type. PDFium reports no matrix for shading objects, so ``ShadingObject::matrix()`` throws
+   ``FormatException``.
+
+**Listing.**
+   ``objects()`` is keyed by the index that ``object()`` takes, in drawing order (back to front).
+   An entry PDFium cannot read is left out, so keys can skip numbers. Each call returns new
+   objects, so two objects for the same content are not ``===`` or ``==``; compare what they read,
+   such as ``bounds()``. A form lists its own objects the same way.
+
+**Style.**
+   The style methods read what PDFium reports, so some objects have no value:
+
+   - Image and shading objects have no fill or stroke colour (``null``). PDFium gives them a stroke
+     width and dash phase of ``1.0``.
+   - Text and path objects default to black when no colour is set; a form object reports the
+     colour state active where it was drawn, not the colours of its children.
+   - When PDFium reports none, ``strokeWidth()`` and ``dashPhase()`` read ``0.0``, and
+     ``lineJoin()`` and ``lineCap()`` read ``0``.
+
+**Lifetime.**
+   An object keeps its page and document alive. It follows its page through page edits, as the
+   :php:class:`Page <Pdfium\\Page>` does:
+
+   - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
+     ``PdfiumException`` with the :php:class:`Page <Pdfium\\Page>`'s own message (see
+     :ref:`page-editing`).
+   - Once ``flatten()`` changes a page, objects listed through that ``Page`` throw "The page object
+     is gone: its page was flattened; list the objects again". Objects listed through another
+     ``Page`` for the same page keep reading that ``Page``'s old content, as PDFium loaded it.
+
+**Content marks.**
+   ``marks()`` returns the marked-content sequences around an object, outermost first. PDFium has
+   getters for only some parameter types, so ``params`` maps them like this:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 40 60
+
+      * - PDF value
+        - PHP value
+      * - String
+        - UTF-8 ``string``
+      * - Whole number in the 32-bit ``int`` range, except ``2147483647``
+        - ``int``
+      * - Any other number
+        - ``float``
+      * - Name, boolean, array or dictionary
+        - ``null``
+
+   PDFium keeps a number as a 32-bit float, so a ``float`` has about seven significant digits:
+   ``10000000000.5`` reads as ``10000000000.0``. ``2147483647`` reads as ``float(2147483648)``,
+   because PDFium's float and int getters cannot tell it from ``2147483648.0``. A whole number
+   outside the 32-bit range reads wrongly when written without a decimal point: ``2147483649`` reads
+   as ``int(-2147483647)``, ``4294967295`` as ``int(-1)`` and ``-2147483649`` as ``int(0)``. With a
+   decimal point, such as ``3000000000.0``, it reads as a ``float``.
+
+   Keys come in PDFium's sorted order, not the file's. A numeric-string key, such as ``"1"``,
+   becomes an ``int`` key, as PHP arrays do. A parameter with an empty key (``/``) is left out. A
+   key that is not valid UTF-8 may be left out, or kept cut short with a ``null`` value:
+   ``/Bad#FF`` reads as ``"Bad" => null``.
+
+**Not covered.**
+   - The extension does not list the page objects inside an annotation.
+   - It does not edit page objects: there is no way to add, remove, move or restyle one.
+   - It has no per-type readers: no text string, font or size for a text object, no path segments,
+     no image pixels or filters, and no shading definition.
+
+
 .. _page-editing:
 
 Page editing
@@ -1249,14 +1343,14 @@ producer (see ``insertPages()`` in :doc:`php_api`).
 
 **Held pages.**
    A :php:class:`Page <Pdfium\\Page>` taken before an edit keeps working on the same page, and
-   ``index()`` reports where that page is now. So do the ``Annotation`` and ``FormField`` objects
-   of the page: a fill, for instance, reaches the page at its new position.
+   ``index()`` reports where that page is now. So do the ``Annotation``, ``FormField`` and
+   ``PageObject`` objects of the page: a fill, for instance, reaches the page at its new position.
 
-   Once you delete the page, the ``Page`` and every ``TextPage``, ``Annotation``, ``FormField`` and
-   annotation ``Attachment`` made from it throw ``PdfiumException`` ("The page was deleted from its
-   document") from every method, ``index()`` included. After a failed edit that leaves the page
-   order undefined (see below), they throw ``PdfiumException`` saying their position is unknown
-   instead (a page deleted before that still says it was deleted).
+   Once you delete the page, the ``Page`` and every ``TextPage``, ``Annotation``, ``FormField``,
+   ``PageObject`` and annotation ``Attachment`` made from it throw ``PdfiumException`` ("The page
+   was deleted from its document") from every method, ``index()`` included. After a failed edit
+   that leaves the page order undefined (see below), they throw ``PdfiumException`` saying their
+   position is unknown instead (a page deleted before that still says it was deleted).
 
    The extension reads bookmarks, links and destinations from the document on each call. Most
    destinations follow their page and become ``null`` once you delete it, though in some files a
@@ -1452,6 +1546,13 @@ Rough memory needed:
      - About 100 bytes per annotation on the page.
    * - ``FormField::options()``
      - About 150 bytes per option and 5 bytes per character of the labels.
+   * - ``Page::objects()``, ``FormXObject::objects()``
+     - About 100 bytes per object.
+   * - ``PageObject::dashArray()``
+     - About 36 bytes per dash length.
+   * - ``PageObject::marks()``
+     - About 140 bytes per mark, 100 bytes per parameter, and 5 bytes per character of each mark
+       name, parameter key and string value.
    * - String getters: ``pageLabel()``, ``Attachment::name()``, ``metadata()``,
        ``Attachment::stringValue()``, ``Annotation::stringValue()``, ``appearance()``,
        ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``
@@ -1514,9 +1615,9 @@ nothing, so you can safely retry. To render in parallel, use several processes, 
 PHP-FPM workers.
 
 - ``Bitmap`` methods never throw ``BusyException``.
-- Freeing a document, page, text page, page iterator, attachment, annotation or form field, and
-  ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for the other thread to
-  finish.
+- Freeing a document, page, text page, page iterator, attachment, annotation, form field or page
+  object, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for the
+  other thread to finish.
 - ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
   ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium

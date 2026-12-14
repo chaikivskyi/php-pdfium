@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: d5f4a9ee3db041b6647a5c482bd54b21f37fe29d */
+ * Stub hash: 6a032bb3e25b1544182dd1900105aac465d5e036 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -1311,7 +1311,7 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_PageObject_methods[] = {
-	ZEND_ME(Pdfium_PageObject, __construct, arginfo_class_Pdfium_PageObject___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_PageObject, __construct, arginfo_class_Pdfium_PageObject___construct, ZEND_ACC_PRIVATE|ZEND_ACC_FINAL)
 	ZEND_ME(Pdfium_PageObject, bounds, arginfo_class_Pdfium_PageObject_bounds, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, matrix, arginfo_class_Pdfium_PageObject_matrix, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, fillColor, arginfo_class_Pdfium_PageObject_fillColor, ZEND_ACC_PUBLIC)

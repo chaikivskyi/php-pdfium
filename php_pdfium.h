@@ -54,6 +54,7 @@ typedef struct pdfium_page_handle {
 	pdfium_doc_handle *h;
 	FPDF_PAGE page;
 	bool form_loaded;
+	bool flattened;
 	uint64_t form_changes;
 	uint32_t refs;
 	int index;
