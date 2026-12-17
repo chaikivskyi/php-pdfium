@@ -11,6 +11,6 @@ try { $doc->extractPages($many); } catch (Pdfium\MemoryException $e) { echo $e->
 ini_restore('memory_limit');
 echo $doc->pageCount(), ' ', count($doc->extractPages([2, 0])), "\n";
 ?>
---EXPECT--
-The page indexes need more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted copying the page indexes (tried to allocate %d bytes)
 3 2

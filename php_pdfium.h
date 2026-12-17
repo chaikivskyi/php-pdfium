@@ -388,6 +388,9 @@ bool pdfium_javascript_slots_match(void);
 
 bool pdfium_memory_fits(size_t bytes);
 void pdfium_memory_throw(const char *what);
+void pdfium_memory_throwf(const char *format, ...) ZEND_ATTRIBUTE_FORMAT(printf, 1, 2);
+void pdfium_out_of_memory_throw(const char *what);
+void pdfium_out_of_memory_throwf(const char *format, ...) ZEND_ATTRIBUTE_FORMAT(printf, 1, 2);
 bool pdfium_fits_or_throw(size_t bytes, const char *what);
 bool pdfium_buf_append(pdfium_buf *b, const void *data, size_t len);
 bool pdfium_path_given(size_t len);

@@ -65,8 +65,7 @@ ZEND_METHOD(Pdfium_Document, pageLabel)
 	pdfium_leave();
 
 	if (oom) {
-		zend_throw_exception(pdfium_ce_memory_exception, "The page label needs more memory than memory_limit leaves",
-			0);
+		pdfium_memory_throw("reading the page label");
 		RETURN_THROWS();
 	}
 	if (!label) {
@@ -189,7 +188,7 @@ ZEND_METHOD(Pdfium_Document, trailerEnds)
 		RETURN_THROWS();
 	}
 	if (count > TRAILER_ENDS_INLINE) {
-		if (!pdfium_fits_or_throw(count * (sizeof(unsigned int) + sizeof(zval)), "The trailer ends need")) {
+		if (!pdfium_fits_or_throw(count * (sizeof(unsigned int) + sizeof(zval)), "reading the trailer ends")) {
 			RETURN_THROWS();
 		}
 		ends = safe_emalloc(count, sizeof(unsigned int), 0);

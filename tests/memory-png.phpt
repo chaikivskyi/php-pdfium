@@ -9,10 +9,10 @@ memory_limit=128M
 require __DIR__ . '/pdf.inc';
 $img = Pdfium\Document::fromString(noise_pdf(1500))->page(0)->render(dpi: 72);
 ini_set('memory_limit', (string) (memory_get_usage(true) + (3 << 20)));
-try { $img->toPng(); echo "encoded\n"; } catch (Pdfium\MemoryException $e) { echo get_class($e), "\n"; }
+try { $img->toPng(); echo "encoded\n"; } catch (Pdfium\MemoryException $e) { echo get_class($e), ": ", $e->getMessage(), "\n"; }
 ini_set('memory_limit', '128M');
 var_dump(strlen($img->toPng()) > 1 << 20);
 ?>
---EXPECT--
-Pdfium\MemoryException
+--EXPECTF--
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted encoding the PNG (tried to allocate %d bytes)
 bool(true)

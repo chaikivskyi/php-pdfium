@@ -22,10 +22,10 @@ ini_set('memory_limit', '512M');
 var_dump(count($page->chars()), count($page->search('x')));
 var_dump(count($page->search(str_repeat('x', 100000) . 'y')), count($page->search(str_repeat('x', 199999), overlapping: true)));
 ?>
---EXPECT--
+--EXPECTF--
 Pdfium\MemoryException
-Page characters need more memory than memory_limit leaves
-The needle needs more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted reading the page characters (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted converting the needle (tried to allocate %d bytes)
 Pdfium\TextPage::search(): Argument #1 ($needle) must be valid UTF-8
 int(200000)
 int(200000)

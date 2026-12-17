@@ -9,6 +9,14 @@ Unreleased
 - Read a page object's colours, line style and transparency.
 - Read a page object's content marks and their parameters.
 
+.. rubric:: Changes
+
+- ``MemoryException`` messages follow PHP's own wording and give the limit and the size asked for,
+  e.g. ``Allowed memory size of 41029632 bytes exhausted reading the content marks (tried to
+  allocate 22400056 bytes)``. When the system allocator fails instead, in PDFium, libpng or the
+  form methods, the message starts with ``Out of memory``, e.g. ``Out of memory creating a new
+  document``.
+
 
 v0.6.0 (2026-12-12)
 -------------------

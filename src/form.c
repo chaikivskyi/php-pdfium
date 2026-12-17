@@ -180,7 +180,20 @@ static void field_leave(field_span *s)
 	pdfium_leave();
 }
 
-static unsigned short *units_take(pdfium_utf16le_getter get, void *source, size_t *count, size_t *used, bool *oom)
+// Why an allocation failed: memory_limit refused it, or malloc() did.
+typedef enum { ALLOC_OK, OVER_LIMIT, OUT_OF_MEMORY } alloc_status;
+
+static void alloc_throw(alloc_status fail, const char *what)
+{
+	if (fail == OVER_LIMIT) {
+		pdfium_memory_throw(what);
+	} else {
+		pdfium_out_of_memory_throw(what);
+	}
+}
+
+static unsigned short *units_take(
+	pdfium_utf16le_getter get, void *source, size_t *count, size_t *used, alloc_status *fail)
 {
 	unsigned long bytes = get(source, NULL, 0);
 	unsigned short *units = NULL;
@@ -190,8 +203,12 @@ static unsigned short *units_take(pdfium_utf16le_getter get, void *source, size_
 		return NULL;
 	}
 	*used += (size_t) bytes + (size_t) bytes / 2 * 3;
-	if (!pdfium_memory_fits(*used) || !(units = malloc(bytes))) {
-		*oom = true;
+	if (!pdfium_memory_fits(*used)) {
+		*fail = OVER_LIMIT;
+		return NULL;
+	}
+	if (!(units = malloc(bytes))) {
+		*fail = OUT_OF_MEMORY;
 		return NULL;
 	}
 	*count = pdfium_utf16le_read(get, source, units, bytes);
@@ -211,18 +228,17 @@ static void string_method(INTERNAL_FUNCTION_PARAMETERS, pdfium_utf16le_getter ge
 	field_span s;
 	size_t count;
 	size_t used = 0;
-	bool oom = false;
+	alloc_status fail = ALLOC_OK;
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!field_enter(ZEND_THIS, &s)) {
 		RETURN_THROWS();
 	}
-	unsigned short *units = units_take(get, &s, &count, &used, &oom);
+	unsigned short *units = units_take(get, &s, &count, &used, &fail);
 
 	field_leave(&s);
-	if (oom) {
-		zend_throw_exception(pdfium_ce_memory_exception, "The form field needs more memory than memory_limit leaves",
-			0);
+	if (fail) {
+		alloc_throw(fail, "reading the form field");
 		RETURN_THROWS();
 	}
 	zend_string *str = units_finish(units, count);
@@ -252,7 +268,7 @@ ZEND_METHOD(Pdfium_Page, formFields)
 {
 	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
 	pdfium_page_handle *ph = p->ph;
-	const char *oom = NULL;
+	alloc_status fail = ALLOC_OK;
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!pdfium_page_enter(ZEND_THIS)) {
@@ -269,9 +285,10 @@ ZEND_METHOD(Pdfium_Page, formFields)
 	if (count < 0) {
 		count = 0;
 	}
-	if (!pdfium_memory_fits((size_t) count * (sizeof(FPDF_ANNOTATION) + sizeof(pdfium_form_field) + sizeof(zval))) ||
-		(count && !(widgets = malloc((size_t) count * sizeof(FPDF_ANNOTATION))))) {
-		oom = "The form fields need";
+	if (!pdfium_memory_fits((size_t) count * (sizeof(FPDF_ANNOTATION) + sizeof(pdfium_form_field) + sizeof(zval)))) {
+		fail = OVER_LIMIT;
+	} else if (count && !(widgets = malloc((size_t) count * sizeof(FPDF_ANNOTATION)))) {
+		fail = OUT_OF_MEMORY;
 	} else {
 		for (int i = 0; i < count; i++) {
 			FPDF_ANNOTATION a = FPDFPage_GetAnnot(ph->page, i);
@@ -286,15 +303,17 @@ ZEND_METHOD(Pdfium_Page, formFields)
 			}
 		}
 	}
-	pdfium_leave_or_throw(return_value, oom);
-	if (!oom) {
-		array_init_size(return_value, (uint32_t) n);
-		for (int i = 0; i < n; i++) {
-			zval zv;
+	pdfium_leave();
+	if (fail) {
+		alloc_throw(fail, "reading the form fields");
+		RETURN_THROWS();
+	}
+	array_init_size(return_value, (uint32_t) n);
+	for (int i = 0; i < n; i++) {
+		zval zv;
 
-			ZVAL_OBJ(&zv, field_new(p, widgets[i]));
-			add_next_index_zval(return_value, &zv);
-		}
+		ZVAL_OBJ(&zv, field_new(p, widgets[i]));
+		add_next_index_zval(return_value, &zv);
 	}
 	free(widgets);
 }
@@ -416,7 +435,7 @@ ZEND_METHOD(Pdfium_FormField, options)
 {
 	field_span s;
 	option_label *labels = NULL;
-	bool oom = false;
+	alloc_status fail = ALLOC_OK;
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!field_enter(ZEND_THIS, &s)) {
@@ -432,24 +451,25 @@ ZEND_METHOD(Pdfium_FormField, options)
 	}
 	size_t used = (size_t) count * (sizeof(option_label) + sizeof(zval) + sizeof(zend_object) + 2 * sizeof(zval));
 
-	if (!pdfium_memory_fits(used) || (count && !(labels = calloc((size_t) count, sizeof(option_label))))) {
-		oom = true;
+	if (!pdfium_memory_fits(used)) {
+		fail = OVER_LIMIT;
+	} else if (count && !(labels = calloc((size_t) count, sizeof(option_label)))) {
+		fail = OUT_OF_MEMORY;
 	} else {
-		for (s.option = 0; s.option < count && !oom; s.option++) {
+		for (s.option = 0; s.option < count && !fail; s.option++) {
 			option_label *l = &labels[s.option];
 
-			l->units = units_take(option_label_get, &s, &l->count, &used, &oom);
+			l->units = units_take(option_label_get, &s, &l->count, &used, &fail);
 			l->selected = FPDFAnnot_IsOptionSelected(s.form, s.annot, s.option);
 		}
 	}
 	field_leave(&s);
-	if (oom) {
+	if (fail) {
 		for (int i = 0; labels && i < count; i++) {
 			free(labels[i].units);
 		}
 		free(labels);
-		zend_throw_exception(pdfium_ce_memory_exception,
-			"The form field options need more memory than memory_limit leaves", 0);
+		alloc_throw(fail, "reading the form field options");
 		RETURN_THROWS();
 	}
 	array_init_size(return_value, (uint32_t) count);
@@ -482,7 +502,7 @@ ZEND_METHOD(Pdfium_FormField, setValue)
 	Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
-	unsigned short *units = pdfium_utf16_arg(value, 1, "The form field needs");
+	unsigned short *units = pdfium_utf16_arg(value, 1, "converting the form field value");
 
 	if (!units) {
 		RETURN_THROWS();

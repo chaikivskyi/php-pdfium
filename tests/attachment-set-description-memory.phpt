@@ -12,6 +12,6 @@ ini_set('memory_limit', (string) (memory_get_usage(true) + (16 << 20)));
 try { $a->setDescription($long); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump($a->metadata()->description);
 ?>
---EXPECT--
-The attachment description needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted converting the attachment description (tried to allocate %d bytes)
 string(6) "before"

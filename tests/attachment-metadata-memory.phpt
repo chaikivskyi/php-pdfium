@@ -17,6 +17,6 @@ $doc = Pdfium\Document::fromString(attach_pdf('(a) 6 0 R (b) 8 0 R', [
 try { $a->metadata(); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump($b->metadata()->description);
 ?>
---EXPECT--
-The attachment's description needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the attachment's description (tried to allocate %d bytes)
 string(5) "small"

@@ -197,10 +197,7 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 	pdfium_leave();
 	efree(indexes);
 	if (no_temporary) {
-		zend_throw_exception(pdfium_ce_memory_exception,
-			"Cannot create the temporary document for copying "
-			"pages within this document",
-			0);
+		pdfium_out_of_memory_throw("creating the temporary document for copying pages within this document");
 		RETURN_THROWS();
 	}
 	if (unread) {

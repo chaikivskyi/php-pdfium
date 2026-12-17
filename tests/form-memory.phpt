@@ -72,22 +72,22 @@ var_dump(strlen($f->value()));
 $f->setValue('after');
 var_dump($f->value(), strlen($doc->toString()) > 0);
 ?>
---EXPECT--
-Pdfium\MemoryException: The form field needs more memory than memory_limit leaves
+--EXPECTF--
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted reading the form field (tried to allocate %d bytes)
 string(4) "tiny"
 int(4194304)
-Pdfium\MemoryException: The form field options need more memory than memory_limit leaves
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted reading the form field options (tried to allocate %d bytes)
 string(4) "tiny"
 array(0) {
 }
 int(50000)
 string(12) "option 49999"
-Pdfium\MemoryException: The form fields need more memory than memory_limit leaves
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted reading the form fields (tried to allocate %d bytes)
 int(100000)
 string(4) "tiny"
 array(0) {
 }
-Pdfium\MemoryException: The form field needs more memory than memory_limit leaves
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted converting the form field value (tried to allocate %d bytes)
 string(4) "tiny"
 int(262144)
 string(5) "after"

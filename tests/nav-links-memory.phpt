@@ -21,8 +21,8 @@ echo count(Pdfium\Document::fromString(nav_pdf(
     pageExtra: ['/Annots [6 0 R]', '', ''],
 ))->page(0)->links()), "\n";
 ?>
---EXPECT--
-Links need more memory than memory_limit leaves
-The link needs more memory than memory_limit leaves
-The link needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the links (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the link (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the link (tried to allocate %d bytes)
 1

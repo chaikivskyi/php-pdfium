@@ -31,8 +31,8 @@ $none = Pdfium\Document::fromFile(__DIR__ . '/fixtures/tiny.pdf');
 ini_set('memory_limit', (string) (memory_get_usage(true) + (1 << 20)));
 var_dump($none->javaScripts());
 ?>
---EXPECT--
-The document's JavaScript needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the document's JavaScript (tried to allocate %d bytes)
 string(2) "ok"
 int(12)
 int(1048576)

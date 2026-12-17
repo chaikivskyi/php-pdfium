@@ -17,6 +17,6 @@ echo Pdfium\Document::fromString(nav_pdf('/Outlines 6 0 R', [
     '<< /Title (Small) /Parent 6 0 R >>',
 ]))->bookmarks()[0]->title, "\n";
 ?>
---EXPECT--
-Bookmarks need more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the bookmarks (tried to allocate %d bytes)
 Small

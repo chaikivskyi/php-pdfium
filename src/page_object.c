@@ -172,7 +172,7 @@ static void list_objects_return(const object_list *list, zval *return_value)
 		RETURN_THROWS();
 	}
 	if (!pdfium_memory_fits(array_bytes(count, true) + (size_t) count * sizeof(pdfium_page_object))) {
-		oom = "The page objects need";
+		oom = "reading the page objects";
 	} else {
 		array_init_size(return_value, (uint32_t) count);
 		for (int i = 0; i < count; i++) {
@@ -442,7 +442,7 @@ ZEND_METHOD(Pdfium_PageObject, dashArray)
 	if (count <= 0) {
 		ZVAL_EMPTY_ARRAY(return_value);
 	} else if (!pdfium_memory_fits(array_bytes(count, true) + (size_t) count * sizeof(float))) {
-		oom = "The dash array needs";
+		oom = "reading the dash array";
 	} else {
 		float *dashes = safe_emalloc((size_t) count, sizeof(float), 0);
 
@@ -622,5 +622,5 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 			oom = mark && !mark_append(return_value, mark);
 		}
 	}
-	pdfium_leave_or_throw(return_value, oom ? "The content marks need" : NULL);
+	pdfium_leave_or_throw(return_value, oom ? "reading the content marks" : NULL);
 }

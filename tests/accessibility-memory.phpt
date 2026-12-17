@@ -16,9 +16,9 @@ var_dump($small->language());
 unset($e);
 try { $small->setLanguage(str_repeat("\x1Bx", 20 << 20)); } catch (ValueError $e) { echo get_class($e), "\n"; }
 ?>
---EXPECT--
-The document language needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the document language (tried to allocate %d bytes)
 bool(false)
-The language needs more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted converting the language (tried to allocate %d bytes)
 string(2) "en"
 ValueError

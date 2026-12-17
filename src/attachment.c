@@ -161,7 +161,7 @@ ZEND_METHOD(Pdfium_Document, attachments)
 	int count = attachment_count(h->doc);
 
 	if (!pdfium_memory_fits((size_t) count * (sizeof(pdfium_attachment) + sizeof(Bucket)))) {
-		oom = "The attachments need";
+		oom = "reading the attachments";
 	} else {
 		array_init_size(return_value, (uint32_t) count);
 		for (int i = 0; i < count; i++) {
@@ -249,7 +249,7 @@ bool pdfium_attachment_args(zend_string *name, zend_string *contents, zend_strin
 		return false;
 	}
 	if (!pdfium_fits_or_throw((name_units + 1 + (description ? desc_units + 1 : 0)) * sizeof(unsigned short),
-			description ? "The attachment name and description need" : "The attachment name needs")) {
+			description ? "converting the attachment name and description" : "converting the attachment name")) {
 		return false;
 	}
 	*wname = pdfium_utf8_to_utf16le_sized(name, name_units);
@@ -397,7 +397,7 @@ ZEND_METHOD(Pdfium_Attachment, name)
 	} else {
 		RETVAL_EMPTY_STRING();
 	}
-	pdfium_leave_or_throw(return_value, oom ? "The attachment name needs" : NULL);
+	pdfium_leave_or_throw(return_value, oom ? "reading the attachment name" : NULL);
 }
 
 static const char *contents_of(FPDF_ATTACHMENT att, zval *return_value, zend_class_entry **ce)
@@ -413,7 +413,7 @@ static const char *contents_of(FPDF_ATTACHMENT att, zval *return_value, zend_cla
 	}
 	if (!pdfium_memory_fits(len)) {
 		*ce = pdfium_ce_memory_exception;
-		return "The attachment needs more memory than memory_limit leaves";
+		return "reading the attachment";
 	}
 	zend_string *s = zend_string_alloc(len, 0);
 
@@ -440,7 +440,9 @@ ZEND_METHOD(Pdfium_Attachment, contents)
 	const char *fail = contents_of(att, return_value, &ce);
 
 	pdfium_leave();
-	if (fail) {
+	if (fail && ce == pdfium_ce_memory_exception) {
+		pdfium_memory_throw(fail);
+	} else if (fail) {
 		zend_throw_exception(ce, fail, 0);
 	}
 }
@@ -492,8 +494,7 @@ ZEND_METHOD(Pdfium_Attachment, metadata)
 				zend_string_release(values[i]);
 			}
 		}
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
-			"The attachment's %s needs more memory than memory_limit leaves", meta_fields[failed].what);
+		pdfium_memory_throwf("reading the attachment's %s", meta_fields[failed].what);
 		RETURN_THROWS();
 	}
 	if (values[META_CHECKSUM]) {
@@ -545,7 +546,7 @@ ZEND_METHOD(Pdfium_Attachment, setDescription)
 	Z_PARAM_STR(description)
 	ZEND_PARSE_PARAMETERS_END();
 
-	unsigned short *wdesc = pdfium_pdf_text_arg(description, 1, "The attachment description needs");
+	unsigned short *wdesc = pdfium_pdf_text_arg(description, 1, "converting the attachment description");
 
 	if (!wdesc) {
 		RETURN_THROWS();
@@ -610,7 +611,7 @@ ZEND_METHOD(Pdfium_Attachment, stringValue)
 	}
 	param_source p = {att, ZSTR_VAL(key)};
 
-	pdfium_utf16le_leave_return(return_value, param_get, &p, "The attachment value needs");
+	pdfium_utf16le_leave_return(return_value, param_get, &p, "reading the attachment value");
 }
 
 ZEND_METHOD(Pdfium_Attachment, setStringValue)
@@ -625,7 +626,7 @@ ZEND_METHOD(Pdfium_Attachment, setStringValue)
 	if (!pdfium_c_string_arg(key, 1)) {
 		RETURN_THROWS();
 	}
-	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "The attachment value needs");
+	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "converting the attachment value");
 
 	if (!wvalue) {
 		RETURN_THROWS();

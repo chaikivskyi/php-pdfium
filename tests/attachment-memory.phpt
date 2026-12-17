@@ -22,8 +22,8 @@ ini_set('memory_limit', (string) (memory_get_usage(true) + (8 << 20)));
 try { $big->contents(); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump($small->contents());
 ?>
---EXPECT--
+--EXPECTF--
 int(16777216)
 bool(true)
-The attachment needs more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted reading the attachment (tried to allocate %d bytes)
 string(4) "tiny"

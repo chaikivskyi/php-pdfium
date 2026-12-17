@@ -19,8 +19,8 @@ var_dump($b->stringValue('ModDate'));
 try { $b->setStringValue('K', $long); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump($b->hasKey('K'));
 ?>
---EXPECT--
-The attachment value needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the attachment value (tried to allocate %d bytes)
 string(16) "D:20260101000000"
-The attachment value needs more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted converting the attachment value (tried to allocate %d bytes)
 bool(false)

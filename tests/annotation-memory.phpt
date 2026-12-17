@@ -39,15 +39,15 @@ try { $annots[3]->setAppearance($long); } catch (Pdfium\MemoryException $e) { ec
 var_dump($annots[3]->stringValue('Contents'), $annots[3]->appearance());
 echo $annots[3]->type(), ' ', $many->annotationCount(), "\n";
 ?>
---EXPECT--
-The annotations need more memory than memory_limit leaves
-The quad points need more memory than memory_limit leaves
-The ink strokes need more memory than memory_limit leaves
-The vertices need more memory than memory_limit leaves
-The appearance needs more memory than memory_limit leaves
-The ink strokes need more memory than memory_limit leaves
-The annotation value needs more memory than memory_limit leaves
-The appearance needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the annotations (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the quad points (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the ink strokes (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the vertices (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the appearance (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted converting the ink strokes (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted converting the annotation value (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted converting the appearance (tried to allocate %d bytes)
 NULL
 NULL
 Text 200000

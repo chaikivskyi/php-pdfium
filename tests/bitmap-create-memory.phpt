@@ -23,6 +23,6 @@ try {
     echo get_class($e), ': ', $e->getMessage(), "\n";
 }
 ?>
---EXPECT--
-Pdfium\MemoryException: The bitmap needs more memory than memory_limit leaves
-Pdfium\MemoryException: The bitmap needs more memory than memory_limit leaves
+--EXPECTF--
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted allocating the bitmap (tried to allocate %d bytes)
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted allocating the bitmap (tried to allocate %d bytes)

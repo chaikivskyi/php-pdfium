@@ -25,9 +25,9 @@ unset($ranges);
 $small = Pdfium\Document::fromString(sig_pdf(sig_field('<< /Contents <01> >>')));
 var_dump(count($small->signatures()));
 ?>
---EXPECT--
+--EXPECTF--
 int(64)
-The signatures need more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted reading the signatures (tried to allocate %d bytes)
 int(262144)
-The signatures need more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted reading the signatures (tried to allocate %d bytes)
 int(1)

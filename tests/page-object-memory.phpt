@@ -69,14 +69,14 @@ check_oom(fn() => $bigNames->marks(), 4 << 20);
 check_oom(fn() => $earlyBigMark->marks());
 echo $many->objectCount(), ' ', $form->objectCount(), "\n";
 ?>
---EXPECT--
-The page objects need more memory than memory_limit leaves
-The page objects need more memory than memory_limit leaves
-The dash array needs more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
-The content marks need more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the page objects (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the page objects (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the dash array (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the content marks (tried to allocate %d bytes)
 200000 200000

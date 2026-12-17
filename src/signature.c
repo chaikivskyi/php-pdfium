@@ -177,5 +177,5 @@ ZEND_METHOD(Pdfium_Document, signatures)
 		oom = !signature_fill(sig, Z_OBJ(zv));
 		add_next_index_zval(return_value, &zv);
 	}
-	pdfium_leave_or_throw(return_value, oom ? "The signatures need" : NULL);
+	pdfium_leave_or_throw(return_value, oom ? "reading the signatures" : NULL);
 }

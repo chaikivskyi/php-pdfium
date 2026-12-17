@@ -19,7 +19,7 @@ try { $page->openAction(); } catch (Pdfium\MemoryException $e) { echo $e->getMes
 try { $page->closeAction(); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump(Pdfium\Document::fromString(nav_pdf())->page(0)->openAction());
 ?>
---EXPECT--
-The action needs more memory than memory_limit leaves
-The action needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the action (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the action (tried to allocate %d bytes)
 NULL

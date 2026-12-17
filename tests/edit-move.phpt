@@ -44,7 +44,7 @@ $many = range(0, 999999);
 ini_set('memory_limit', (string) (memory_get_usage(true) + 12000000 + (8 << 20)));
 try { $liar->movePages($many, 48575); } catch (Throwable $e) { echo get_class($e), ': ', $e->getMessage(), "\n"; }
 ?>
---EXPECT--
+--EXPECTF--
 ADCB 0321
 BCDA 3012
 BDAC 2031
@@ -70,6 +70,6 @@ Pdfium\Document::movePages(): Argument #1 ($indexes) must contain only page inde
 ACEBDF 031425
 DAC 120
 The page was deleted from its document
-The page indexes need more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted copying the page indexes (tried to allocate %d bytes)
 ABCD
 ValueError: Pdfium\Document::movePages(): Argument #2 ($to) must be between 0 and 48574

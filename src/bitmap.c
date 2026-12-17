@@ -340,8 +340,7 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 	size_t count = (size_t) w * (size_t) h;
 
 	if (!pdfium_memory_fits(count * (size_t) (render_bpp + out_channels(out_format, true)))) {
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
-			"Rendering %dx%d pixels needs more memory than memory_limit leaves", w, h);
+		pdfium_memory_throwf("rendering %dx%d pixels", w, h);
 		return false;
 	}
 	unsigned char *pixels = safe_emalloc((size_t) w * (size_t) render_bpp, (size_t) h, 0);
@@ -349,7 +348,7 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 
 	if (!bitmap) {
 		efree(pixels);
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot allocate a %dx%d bitmap", w, h);
+		pdfium_out_of_memory_throwf("allocating a %dx%d bitmap", w, h);
 		return false;
 	}
 	FPDF_DWORD fill = ((FPDF_DWORD) (render_format == FPDFBitmap_BGRA ? bg[3] : 0xFF) << 24) |
@@ -358,7 +357,7 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 	if (!FPDFBitmap_FillRect(bitmap, 0, 0, w, h, fill)) {
 		FPDFBitmap_Destroy(bitmap);
 		efree(pixels);
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot fill a %dx%d bitmap", w, h);
+		pdfium_out_of_memory_throwf("filling a %dx%d bitmap", w, h);
 		return false;
 	}
 	s->pixels = pixels;
@@ -699,7 +698,7 @@ ZEND_METHOD(Pdfium_Bitmap, create)
 	int stride = (int) width * format_bpp(format);
 	size_t bytes = (size_t) stride * (size_t) height;
 
-	if (!pdfium_fits_or_throw(bytes, "The bitmap needs")) {
+	if (!pdfium_fits_or_throw(bytes, "allocating the bitmap")) {
 		RETURN_THROWS();
 	}
 	unsigned char *pixels = ecalloc(bytes, 1);
@@ -748,7 +747,7 @@ ZEND_METHOD(Pdfium_Bitmap, fromPixels)
 			ZSTR_LEN(src));
 		RETURN_THROWS();
 	}
-	if (!pdfium_fits_or_throw(expected, "The bitmap needs")) {
+	if (!pdfium_fits_or_throw(expected, "allocating the bitmap")) {
 		RETURN_THROWS();
 	}
 	unsigned char *pixels = emalloc(expected);
@@ -788,7 +787,7 @@ ZEND_METHOD(Pdfium_Bitmap, pixels)
 	const pdfium_bitmap *img = this_bitmap(ZEND_THIS);
 	size_t len = (size_t) img->stride * (size_t) img->height;
 
-	if (!pdfium_fits_or_throw(len, "The bitmap's pixels need")) {
+	if (!pdfium_fits_or_throw(len, "copying the bitmap's pixels")) {
 		RETURN_THROWS();
 	}
 	RETURN_STRINGL((const char *) img->pixels, len);
@@ -980,21 +979,25 @@ static zend_string *encode_png(const pdfium_bitmap *img)
 	png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, message, png_on_error, png_on_warning);
 	png_infop info = png ? png_create_info_struct(png) : NULL;
 	pdfium_buf out = {0};
+	bool created = info != NULL;
 	bool ok = false;
 
-	if (info) {
+	if (created) {
 		unsigned char *row = safe_emalloc(img->width, out_channels(img->format, true), 0);
 
 		ok = png_write(png, info, img, &out, row);
 		efree(row);
-	} else {
-		out.oom = true;
 	}
 	png_destroy_write_struct(&png, &info);
 	if (!ok) {
 		smart_str_free(&out.s);
-		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode PNG: %s",
-			message);
+		if (!created) {
+			pdfium_out_of_memory_throw("encoding the PNG");
+		} else if (out.oom) {
+			pdfium_memory_throw("encoding the PNG");
+		} else {
+			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode PNG: %s", message);
+		}
 		return NULL;
 	}
 	return smart_str_extract(&out.s);
@@ -1099,8 +1102,11 @@ static zend_string *encode_jpeg(const pdfium_bitmap *img, int quality)
 	efree(dest);
 	if (!ok) {
 		smart_str_free(&out.s);
-		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode JPEG: %s",
-			out.oom ? "memory_limit reached" : err.message);
+		if (out.oom) {
+			pdfium_memory_throw("encoding the JPEG");
+		} else {
+			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode JPEG: %s", err.message);
+		}
 		return NULL;
 	}
 	return smart_str_extract(&out.s);

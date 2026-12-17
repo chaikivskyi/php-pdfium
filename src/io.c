@@ -31,14 +31,70 @@
 #endif
 #endif
 
-bool pdfium_memory_fits(size_t bytes)
+// What the last pdfium_memory_fits() turned down, or 0 when it let the request through, for the
+// MemoryException message.
+ZEND_TLS size_t denied;
+
+static bool fits(size_t bytes)
 {
 	return PG(memory_limit) == -1 || zend_memory_usage(true) + bytes + ZEND_MM_CHUNK_SIZE <= (size_t) PG(memory_limit);
 }
 
+bool pdfium_memory_fits(size_t bytes)
+{
+	bool ok = fits(bytes);
+
+	denied = ok ? 0 : bytes;
+	return ok;
+}
+
+// Worded like PHP's own "Allowed memory size of %zu bytes exhausted (tried to allocate %zu bytes)", with
+// what was being done after "exhausted", e.g. "reading the content marks". Call it right after
+// pdfium_memory_fits() refused, before any other check.
 void pdfium_memory_throw(const char *what)
 {
-	zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "%s more memory than memory_limit leaves", what);
+	size_t tried = denied;
+
+	denied = 0;
+	if (tried) {
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
+			"Allowed memory size of %zu bytes exhausted %s (tried to allocate %zu bytes)", (size_t) PG(memory_limit),
+			what, tried);
+	} else {
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Allowed memory size of %zu bytes exhausted %s",
+			(size_t) PG(memory_limit), what);
+	}
+}
+
+// For malloc() failing outside memory_limit, in PHP's, PDFium's or a codec's allocator, worded like PHP's
+// own "Out of memory".
+void pdfium_out_of_memory_throw(const char *what)
+{
+	zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Out of memory %s", what);
+}
+
+void pdfium_out_of_memory_throwf(const char *format, ...)
+{
+	va_list args;
+	char *what;
+
+	va_start(args, format);
+	zend_vspprintf(&what, 0, format, args);
+	va_end(args);
+	pdfium_out_of_memory_throw(what);
+	efree(what);
+}
+
+void pdfium_memory_throwf(const char *format, ...)
+{
+	va_list args;
+	char *what;
+
+	va_start(args, format);
+	zend_vspprintf(&what, 0, format, args);
+	va_end(args);
+	pdfium_memory_throw(what);
+	efree(what);
 }
 
 bool pdfium_fits_or_throw(size_t bytes, const char *what)
@@ -63,9 +119,9 @@ static bool buf_grow(pdfium_buf *b, size_t need)
 	if (b->s.s && used + need < b->s.a) {
 		return true;
 	}
-	if (pdfium_memory_fits(used + doubled)) {
+	if (fits(used + doubled)) {
 		want = doubled;
-	} else if (pdfium_memory_fits(used + stepped)) {
+	} else if (fits(used + stepped)) {
 		want = stepped;
 	} else if (pdfium_memory_fits(used + need)) {
 		want = need;
@@ -527,7 +583,7 @@ static bool read_all(php_stream *stream, pdfium_buf *out, const char *path, bool
 		if (local && !buf_grow(out, ssb.sb.st_size + 1)) {
 			return false;
 		}
-		if (!local && pdfium_memory_fits(ssb.sb.st_size + 1)) {
+		if (!local && fits(ssb.sb.st_size + 1)) {
 			smart_str_alloc(&out->s, ssb.sb.st_size + 1, 0);
 		}
 	}
@@ -645,7 +701,10 @@ zend_string *pdfium_read_file(const char *path)
 	if (out.oom || !ok) {
 		smart_str_free(&out.s);
 		if (out.oom) {
-			throw_path(pdfium_ce_memory_exception, 0, "Reading ", path, " needs more memory than memory_limit leaves");
+			char *shown = shown_path(path);
+
+			pdfium_memory_throwf("reading %s", shown);
+			efree(shown);
 		} else {
 			throw_path(pdfium_ce_file_exception, 0, "Cannot open ", path, "");
 		}

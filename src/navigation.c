@@ -233,7 +233,7 @@ static void page_action(INTERNAL_FUNCTION_PARAMETERS, int which)
 	if (pdfium_memory_fits(ACTION_BYTES + (size_t) a.bytes)) {
 		action_set(return_value, FPDF_GetPageCount(ph->h->doc), &a);
 	} else {
-		oom = "The action needs";
+		oom = "reading the action";
 	}
 	pdfium_leave_or_throw(return_value, oom);
 }
@@ -330,7 +330,7 @@ ZEND_METHOD(Pdfium_Page, links)
 		zval zl;
 
 		if (!link_fits(&li, zend_hash_num_elements(Z_ARRVAL_P(return_value)))) {
-			oom = "Links need";
+			oom = "reading the links";
 			break;
 		}
 		link_set(&zl, ph->h->doc, pages, link, &li);
@@ -370,7 +370,7 @@ ZEND_METHOD(Pdfium_Page, linkAt)
 	FPDF_LINK link = FPDFLink_GetLinkAtPoint(ph->page, x, y);
 
 	if (link && !pdfium_link_build(return_value, ph->h->doc, link)) {
-		oom = "The link needs";
+		oom = "reading the link";
 	}
 	pdfium_leave_or_throw(return_value, oom);
 }
@@ -489,7 +489,7 @@ static const char *bookmarks_of(FPDF_DOCUMENT doc, FPDF_BOOKMARK first, bool sib
 		action_info a = action_read(doc, FPDFBookmark_GetAction(bm));
 
 		if (!bookmark_fits(title_bytes, &a, zend_hash_num_elements(visited))) {
-			return "Bookmarks need";
+			return "reading the bookmarks";
 		}
 		zend_hash_index_add_empty_element(visited, (zend_ulong) (uintptr_t) bm);
 		zend_object *obj = bookmark_append(level->into, doc, pages, bm, title_bytes, &a);
@@ -572,7 +572,7 @@ ZEND_METHOD(Pdfium_Document, findBookmark)
 		zend_argument_value_error(1, "must not be empty");
 		RETURN_THROWS();
 	}
-	unsigned short *wide = pdfium_utf16_arg(title, 1, "The title needs");
+	unsigned short *wide = pdfium_utf16_arg(title, 1, "converting the title");
 
 	if (!wide) {
 		RETURN_THROWS();
@@ -591,7 +591,7 @@ ZEND_METHOD(Pdfium_Document, findBookmark)
 		pdfium_leave();
 		zend_hash_destroy(&visited);
 		if (status == OUTLINE_TOO_LARGE) {
-			pdfium_memory_throw("The outline needs");
+			pdfium_memory_throw("reading the outline");
 			RETURN_THROWS();
 		}
 		if (status == OUTLINE_TOO_DEEP) {

@@ -262,8 +262,7 @@ ZEND_METHOD(Pdfium_Document, metadata)
 				zend_string_release(values[i]);
 			}
 		}
-		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
-			"The %s entry needs more memory than memory_limit leaves", entries[failed].tag);
+		pdfium_memory_throwf("reading the %s entry", entries[failed].tag);
 		RETURN_THROWS();
 	}
 	object_init_ex(return_value, pdfium_ce_metadata);
@@ -303,7 +302,7 @@ ZEND_METHOD(Pdfium_Document, language)
 		RETURN_THROWS();
 	}
 	pdfium_utf16le_leave_return(return_value, language_get, pdfium_this_document(ZEND_THIS)->doc,
-		"The document language needs");
+		"reading the document language");
 }
 
 ZEND_METHOD(Pdfium_Document, setLanguage)
@@ -315,7 +314,7 @@ ZEND_METHOD(Pdfium_Document, setLanguage)
 	Z_PARAM_STR(language)
 	ZEND_PARSE_PARAMETERS_END();
 
-	unsigned short *wide = pdfium_pdf_text_arg(language, 1, "The language needs");
+	unsigned short *wide = pdfium_pdf_text_arg(language, 1, "converting the language");
 
 	if (!wide) {
 		RETURN_THROWS();
@@ -398,7 +397,7 @@ static void file_id(INTERNAL_FUNCTION_PARAMETERS, FPDF_FILEIDTYPE type)
 
 	if (bytes > 1) {
 		if (!pdfium_memory_fits(bytes)) {
-			oom = "The file identifier needs";
+			oom = "reading the file identifier";
 		} else {
 			zend_string *s = zend_string_alloc(bytes - 1, 0);
 
@@ -509,7 +508,7 @@ static assemble_status assemble(pdfium_doc_handle **sources, uint32_t nsources, 
 static void throw_assemble_error(assemble_status status)
 {
 	if (status == CANNOT_CREATE) {
-		zend_throw_exception(pdfium_ce_memory_exception, "Cannot create a new document", 0);
+		pdfium_out_of_memory_throw("creating a new document");
 	} else if (status == SOURCE_UNREADABLE) {
 		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
 	} else {
@@ -563,7 +562,7 @@ static bool indexes_are_ints(HashTable *ht, uint32_t arg)
 
 void pdfium_indexes_memory_error(void)
 {
-	zend_throw_exception(pdfium_ce_memory_exception, "The page indexes need more memory than memory_limit leaves", 0);
+	pdfium_memory_throw("copying the page indexes");
 }
 
 int *pdfium_indexes_checked(HashTable *ht, uint32_t arg, uint32_t *count)
@@ -754,7 +753,7 @@ ZEND_METHOD(Pdfium_Document, create)
 	pdfium_leave();
 	if (!out->doc) {
 		OBJ_RELEASE(obj);
-		zend_throw_exception(pdfium_ce_memory_exception, "Cannot create a document", 0);
+		pdfium_out_of_memory_throw("creating a document");
 		RETURN_THROWS();
 	}
 	RETURN_OBJ(obj);
@@ -877,11 +876,11 @@ static zend_string *serialise(pdfium_doc_handle *h, bool remove_security, bool i
 	}
 	if (!saved || w.out.oom) {
 		smart_str_free(&w.out.s);
-		zend_throw_exception(w.out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception,
-			w.out.oom ? "Serialising the document needs more "
-						"memory than memory_limit leaves"
-					  : "Cannot serialise the document",
-			0);
+		if (w.out.oom) {
+			pdfium_memory_throw("serialising the document");
+		} else {
+			zend_throw_exception(pdfium_ce_exception, "Cannot serialise the document", 0);
+		}
 		return NULL;
 	}
 	return smart_str_extract(&w.out.s);

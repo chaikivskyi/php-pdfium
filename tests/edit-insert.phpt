@@ -45,7 +45,7 @@ var_dump($info->metadata()->producer, $reopened->producer, $reopened->title, $re
 $doc->insertPages($src, [0]);
 var_dump($doc->metadata()->producer);
 ?>
---EXPECT--
+--EXPECTF--
 AFDDBC 045
 AFDDBCABCDEF
 EAFDDBCABCDEF 1
@@ -66,7 +66,7 @@ ValueError: Pdfium\Document::insertPages(): Argument #1 ($source) must have page
 bool(true)
 ValueError: Pdfium\Document::insertPages(): Argument #2 ($indexes) must contain only page indexes, but the document has no pages
 bool(true)
-The page indexes need more memory than memory_limit leaves
+Allowed memory size of %d bytes exhausted copying the page indexes (tried to allocate %d bytes)
 4 ABCD
 string(6) "PDFium"
 string(6) "PDFium"

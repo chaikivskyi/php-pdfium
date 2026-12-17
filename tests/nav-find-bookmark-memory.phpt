@@ -33,15 +33,15 @@ for ($extra = 256 << 10; $extra <= 64 << 20; $extra += 256 << 10) {
         $flat->findBookmark('Z');
         break;
     } catch (Pdfium\MemoryException $e) {
-        $seen[$e->getMessage()] = true;
+        $seen[preg_replace('/\d+/', 'N', $e->getMessage())] = true;
     }
 }
 ini_set('memory_limit', '512M');
-var_dump(isset($seen['The outline needs more memory than memory_limit leaves']));
+var_dump(isset($seen['Allowed memory size of N bytes exhausted reading the outline (tried to allocate N bytes)']));
 var_dump($flat->findBookmark('Z'), $flat->findBookmark('B')->title);
 ?>
---EXPECT--
-Bookmarks need more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the bookmarks (tried to allocate %d bytes)
 bool(true)
 NULL
 string(1) "B"

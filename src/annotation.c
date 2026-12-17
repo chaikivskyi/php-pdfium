@@ -237,7 +237,7 @@ ZEND_METHOD(Pdfium_Page, annotations)
 	int count = annotation_count(ph->page);
 
 	if (!pdfium_memory_fits((size_t) count * (sizeof(pdfium_annotation) + sizeof(Bucket)))) {
-		oom = "The annotations need";
+		oom = "reading the annotations";
 	} else {
 		array_init_size(return_value, (uint32_t) count);
 		for (int i = 0; i < count; i++) {
@@ -533,7 +533,7 @@ ZEND_METHOD(Pdfium_Annotation, quadPoints)
 	size_t count = FPDFAnnot_CountAttachmentPoints(a->annot);
 
 	if (!pdfium_memory_fits(count * PDFIUM_QUAD_BYTES)) {
-		oom = "The quad points need";
+		oom = "reading the quad points";
 	} else {
 		array_init_size(return_value, (uint32_t) count);
 		for (size_t i = 0; i < count; i++) {
@@ -562,7 +562,7 @@ ZEND_METHOD(Pdfium_Annotation, vertices)
 	unsigned long count = FPDFAnnot_GetVertices(a->annot, NULL, 0);
 
 	if (!pdfium_memory_fits((size_t) count * (POINT_BYTES + sizeof(FS_POINTF)))) {
-		oom = "The vertices need";
+		oom = "reading the vertices";
 	} else {
 		FS_POINTF *points = safe_emalloc(count, sizeof(FS_POINTF), 0);
 		unsigned long got = FPDFAnnot_GetVertices(a->annot, points, count);
@@ -613,7 +613,7 @@ ZEND_METHOD(Pdfium_Annotation, inkStrokes)
 	}
 	if (!pdfium_memory_fits(
 			(size_t) strokes * STROKE_BYTES + total * POINT_BYTES + (size_t) longest * sizeof(FS_POINTF))) {
-		oom = "The ink strokes need";
+		oom = "reading the ink strokes";
 	} else {
 		FS_POINTF *points = safe_emalloc(longest, sizeof(FS_POINTF), 0);
 
@@ -680,7 +680,7 @@ ZEND_METHOD(Pdfium_Annotation, stringValue)
 	}
 	value_source v = {a->annot, ZSTR_VAL(key)};
 
-	pdfium_utf16le_leave_return(return_value, value_get, &v, "The annotation value needs");
+	pdfium_utf16le_leave_return(return_value, value_get, &v, "reading the annotation value");
 }
 
 ZEND_METHOD(Pdfium_Annotation, numberValue)
@@ -731,7 +731,7 @@ ZEND_METHOD(Pdfium_Annotation, link)
 	FPDF_LINK link = FPDFAnnot_GetLink(a->annot);
 
 	if (link && !pdfium_link_build(return_value, a->ph->h->doc, link)) {
-		oom = "The link needs";
+		oom = "reading the link";
 	}
 	pdfium_leave_or_throw(return_value, oom);
 }
@@ -771,7 +771,7 @@ ZEND_METHOD(Pdfium_Annotation, appearance)
 	}
 	appearance_source ap = {a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode};
 
-	pdfium_utf16le_leave_return(return_value, appearance_get, &ap, "The appearance needs");
+	pdfium_utf16le_leave_return(return_value, appearance_get, &ap, "reading the appearance");
 }
 
 static pdfium_annotation *edit_enter(zval *self, FPDF_ANNOTATION_SUBTYPE *before)
@@ -988,7 +988,7 @@ ZEND_METHOD(Pdfium_Annotation, addInkStroke)
 		}
 	}
 	ZEND_HASH_FOREACH_END();
-	if (!pdfium_fits_or_throw((size_t) count * sizeof(FS_POINTF), "The ink strokes need")) {
+	if (!pdfium_fits_or_throw((size_t) count * sizeof(FS_POINTF), "converting the ink strokes")) {
 		RETURN_THROWS();
 	}
 	FS_POINTF *points = safe_emalloc(count, sizeof(FS_POINTF), 0);
@@ -1042,7 +1042,7 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue)
 	if (!pdfium_c_string_arg(key, 1)) {
 		RETURN_THROWS();
 	}
-	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "The annotation value needs");
+	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "converting the annotation value");
 
 	if (!wvalue) {
 		RETURN_THROWS();
@@ -1075,7 +1075,7 @@ ZEND_METHOD(Pdfium_Annotation, setAppearance)
 	if (!appearance_mode_valid(mode, 2)) {
 		RETURN_THROWS();
 	}
-	unsigned short *wstream = pdfium_utf16_arg(stream, 1, "The appearance needs");
+	unsigned short *wstream = pdfium_utf16_arg(stream, 1, "converting the appearance");
 
 	if (!wstream) {
 		RETURN_THROWS();

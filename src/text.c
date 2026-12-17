@@ -524,7 +524,7 @@ static const char *text_of(FPDF_TEXTPAGE tp, zval *return_value)
 		return NULL;
 	}
 	if (!pdfium_memory_fits((size_t) count * 8)) {
-		return "Page text needs";
+		return "reading the page text";
 	}
 	unsigned short *buf = safe_emalloc((size_t) count + 1, sizeof(*buf), 0);
 	size_t units = units_got(FPDFText_GetText(tp, 0, count, buf));
@@ -546,7 +546,7 @@ static const char *chars_of(FPDF_TEXTPAGE tp, int from, int to, zval *return_val
 	int count = FPDFText_CountChars(tp);
 
 	if (!pdfium_memory_fits((size_t) (to - from) * (sizeof(zval) + CHAR_MIN_BYTES))) {
-		return "Page characters need";
+		return "reading the page characters";
 	}
 	array_init_size(return_value, (uint32_t) (to - from));
 
@@ -638,7 +638,7 @@ static const char *chars_of(FPDF_TEXTPAGE tp, int from, int to, zval *return_val
 	if (name) {
 		efree(name);
 	}
-	return oom ? "Page characters need" : NULL;
+	return oom ? "reading the page characters" : NULL;
 }
 
 static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
@@ -723,7 +723,7 @@ static const char *texts_in(FPDF_TEXTPAGE tp, const double *sides, uint32_t rect
 		return NULL;
 	}
 	if (!pdfium_memory_fits((size_t) count * (sizeof(placed_char) + 2 * sizeof(unsigned short)))) {
-		return "Text in the rectangle needs";
+		return "reading the text in the rectangle";
 	}
 	unsigned short *units = safe_emalloc((size_t) count + 1, 2 * sizeof(*units), 0);
 	placed_char *chars = placed_chars(tp, count);
@@ -738,7 +738,7 @@ static const char *texts_in(FPDF_TEXTPAGE tp, const double *sides, uint32_t rect
 	}
 	efree(units);
 	efree(chars);
-	return fits ? NULL : "Text in the rectangle needs";
+	return fits ? NULL : "reading the text in the rectangle";
 }
 
 static bool gap_unit(unsigned int unit)
@@ -894,7 +894,7 @@ static const char *search_of(FPDF_TEXTPAGE tp, unsigned short *needle, size_t le
 		return NULL;
 	}
 	if (!pdfium_memory_fits(((size_t) count + 1) * (2 * sizeof(*needle) + sizeof(int)))) {
-		return "Search matches need";
+		return "collecting the search matches";
 	}
 	unsigned short *text = safe_emalloc((size_t) count + 1, 2 * sizeof(*text), 0), *units = text + count + 1;
 	int *first = safe_emalloc((size_t) count + 1, sizeof(*first), 0);
@@ -932,7 +932,7 @@ static const char *search_of(FPDF_TEXTPAGE tp, unsigned short *needle, size_t le
 	efree(links);
 	efree(first);
 	efree(text);
-	return fits ? NULL : "Search matches need";
+	return fits ? NULL : "collecting the search matches";
 }
 
 static const char *web_links_of(FPDF_TEXTPAGE tp, zval *return_value)
@@ -978,7 +978,7 @@ static const char *web_links_of(FPDF_TEXTPAGE tp, zval *return_value)
 	if (buf) {
 		efree(buf);
 	}
-	return oom ? "Web links need" : NULL;
+	return oom ? "reading the web links" : NULL;
 }
 
 ZEND_METHOD(Pdfium_Page, text)
@@ -1152,7 +1152,7 @@ ZEND_METHOD(Pdfium_TextPage, textInEach)
 	uint32_t count = zend_hash_num_elements(rects);
 
 	if (!pdfium_fits_or_throw((size_t) count * (RECT_SLOTS * sizeof(double) + 2 * sizeof(zval) + SPAN_BYTES),
-			"Text in the rectangle needs")) {
+			"reading the text in the rectangle")) {
 		RETURN_THROWS();
 	}
 	double *sides = safe_emalloc(count, RECT_SLOTS * sizeof(*sides), 0);
@@ -1225,7 +1225,7 @@ ZEND_METHOD(Pdfium_TextPage, search)
 	size_t count;
 
 	if (!pdfium_utf16_arg_units(needle, 1, &count) ||
-		!pdfium_fits_or_throw(count * (sizeof(unsigned short) + sizeof(size_t)), "The needle needs")) {
+		!pdfium_fits_or_throw(count * (sizeof(unsigned short) + sizeof(size_t)), "converting the needle")) {
 		RETURN_THROWS();
 	}
 	unsigned short *units = pdfium_utf8_to_utf16le_sized(needle, count);

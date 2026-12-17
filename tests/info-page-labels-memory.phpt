@@ -12,6 +12,6 @@ ini_set('memory_limit', (string) (memory_get_usage(true) + (16 << 20)));
 try { $doc->pageLabel(0); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump(Pdfium\Document::fromString(nav_pdf())->pageLabel(0));
 ?>
---EXPECT--
-The page label needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the page label (tried to allocate %d bytes)
 NULL

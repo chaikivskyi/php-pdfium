@@ -13,7 +13,7 @@ try { $doc->permanentId(); } catch (Pdfium\MemoryException $e) { echo $e->getMes
 try { $doc->changingId(); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump(Pdfium\Document::fromString(nav_pdf())->permanentId());
 ?>
---EXPECT--
-The file identifier needs more memory than memory_limit leaves
-The file identifier needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the file identifier (tried to allocate %d bytes)
+Allowed memory size of %d bytes exhausted reading the file identifier (tried to allocate %d bytes)
 NULL

@@ -79,5 +79,5 @@ ZEND_METHOD(Pdfium_Document, javaScripts)
 			zend_string_release(name);
 		}
 	}
-	pdfium_leave_or_throw(return_value, oom ? "The document's JavaScript needs" : NULL);
+	pdfium_leave_or_throw(return_value, oom ? "reading the document's JavaScript" : NULL);
 }
