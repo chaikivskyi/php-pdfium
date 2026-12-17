@@ -38,13 +38,14 @@ others as follows:
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or read it from text,
-       bookmarks and annotations.
+       bookmarks, annotations and page objects.
    * - :php:class:`ColorScheme`
      - Create it with ``new`` from four :php:class:`Color` values and pass it to
        :php:meth:`Page::render`.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity` to pass to
-       :php:meth:`Page::renderWithMatrix`, or read :php:attr:`Char::matrix <Char::$matrix>`.
+       :php:meth:`Page::renderWithMatrix`, or read :php:attr:`Char::matrix <Char::$matrix>` or
+       :php:meth:`PageObject::matrix`.
    * - Everything else
      - Get it from the document.
 
@@ -57,16 +58,16 @@ Cloning and serialising:
    * - Classes
      - Clone and serialise
    * - :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
-       :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation` and
-       :php:class:`FormField`
+       :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation`,
+       :php:class:`FormField` and :php:class:`PageObject` (and its subclasses)
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
        :php:class:`Matrix`, :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`,
        :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
-       :php:class:`JavaScript`, :php:class:`AttachmentMetadata`, :php:class:`Border`,
-       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption` and
-       :php:class:`FormFieldFlags`
+       :php:class:`JavaScript`, :php:class:`ContentMark`, :php:class:`AttachmentMetadata`,
+       :php:class:`Border`, :php:class:`Signature`, :php:class:`Point`,
+       :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
 
 
@@ -1367,6 +1368,47 @@ Pages
          position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. rubric:: Page objects
+
+   .. php:method:: objectCount() -> int
+
+      Returns the number of objects in the page's content: text, paths, images, shadings and form
+      XObjects. See :ref:`page-objects`.
+
+      :rtype: int
+      :throws FormatException: PDFium cannot read the page's object list.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: objects() -> array
+
+      Returns every object of the page's content as a :php:class:`PageObject`, in drawing order
+      (back to front), keyed by the index that :php:meth:`object` takes. An entry PDFium cannot read
+      is left out, so keys can skip numbers. Each call returns new objects.
+
+      .. code-block:: php
+
+         foreach ($page->objects() as $index => $o) {
+             echo $index, ' ', $o::class, ' ', $o->bounds()->left, "\n";
+         }
+
+      :rtype: PageObject[]
+      :throws FormatException: PDFium cannot read the page's object list.
+      :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: object(int $index) -> PageObject
+
+      Returns one object, as a new object.
+
+      :param int $index: Object number, starting at 0.
+      :rtype: PageObject
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the page's object list or the object.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. rubric:: Forms
 
    .. php:method:: formFields() -> array
@@ -1472,6 +1514,294 @@ Pages
 
       :rtype: bool
       :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+Page objects
+------------
+
+.. php:class:: PageObject
+
+   An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
+   :php:meth:`FormXObject::objects` or :php:meth:`FormXObject::object`. It is read-only and
+   abstract: ``new`` does not work, and an object is one of the six subclasses below. It keeps its
+   page and document alive.
+
+   Each call that lists objects returns new ones, so two objects for the same content are not
+   ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
+
+   Once the object is gone, every method throws :php:exc:`PdfiumException`. It is gone when its
+   page is deleted, its position is unknown after a failed edit, or the page is flattened with
+   :php:meth:`Page::flatten` through the :php:class:`Page` that listed it. It follows its page when
+   pages are moved, added or deleted. See :ref:`page-objects`.
+
+   The values of :php:meth:`lineJoin`:
+
+   .. php:const:: LINE_JOIN_MITER
+
+      ``0``: mitred corners.
+
+   .. php:const:: LINE_JOIN_ROUND
+
+      ``1``: rounded corners.
+
+   .. php:const:: LINE_JOIN_BEVEL
+
+      ``2``: bevelled corners.
+
+   The values of :php:meth:`lineCap`:
+
+   .. php:const:: LINE_CAP_BUTT
+
+      ``0``: the line ends at the end point.
+
+   .. php:const:: LINE_CAP_ROUND
+
+      ``1``: the line ends in a half circle.
+
+   .. php:const:: LINE_CAP_PROJECTING_SQUARE
+
+      ``2``: the line extends half its width past the end point.
+
+   .. rubric:: Geometry
+
+   .. php:method:: bounds() -> Rect
+
+      Returns the object's bounding box. For an object on the page it is in page space. For an
+      object inside a :php:class:`FormXObject` it is in that form's own space, and the form's
+      :php:meth:`matrix` is not applied.
+
+      .. code-block:: php
+
+         // $child->bounds() already includes the child's own matrix:
+         $pageRect = $form->matrix()->applyToRect($child->bounds());
+         // A form inside a form: the inner matrix first, then the outer one.
+         $pageRect = $inner->matrix()->multiply($outer->matrix())->applyToRect($child->bounds());
+
+      :rtype: Rect
+      :throws FormatException: PDFium cannot read the bounds.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: matrix() -> Matrix
+
+      Returns the object's own transformation matrix, as PDFium reports it. Parent matrices are
+      not applied: a child's page matrix is its own matrix first, then the form's.
+
+      .. code-block:: php
+
+         $pageMatrix = $child->matrix()->multiply($form->matrix());
+
+      :rtype: Matrix
+      :throws FormatException: PDFium cannot read the matrix (including shading objects), or reports a value that is not finite.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. rubric:: Style
+
+   .. php:method:: fillColor() -> ?Color
+
+      Returns the fill colour, or ``null`` when PDFium reports none, as it does for image and
+      shading objects.
+
+      :rtype: ?Color
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: strokeColor() -> ?Color
+
+      Returns the stroke colour, or ``null`` when PDFium reports none, as it does for image and
+      shading objects.
+
+      :rtype: ?Color
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: strokeWidth() -> float
+
+      Returns the stroke width, or ``0.0`` when PDFium reports none. PDFium reports ``1.0`` for
+      image and shading objects.
+
+      :rtype: float
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: lineJoin() -> int
+
+      Returns the line join, one of the ``LINE_JOIN_*`` constants, or ``0`` when PDFium reports
+      none.
+
+      :rtype: int
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: lineCap() -> int
+
+      Returns the line cap, one of the ``LINE_CAP_*`` constants, or ``0`` when PDFium reports none.
+
+      :rtype: int
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: dashPhase() -> float
+
+      Returns the dash phase, or ``0.0`` when PDFium reports none. PDFium reports ``1.0`` for image
+      and shading objects.
+
+      :rtype: float
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: dashArray() -> array
+
+      Returns the dash lengths, or an empty array when the line is solid or PDFium reports none.
+
+      :rtype: float[]
+      :throws MemoryException: The array would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: hasTransparency() -> bool
+
+      Returns whether the object contains transparency.
+
+      :rtype: bool
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. rubric:: Content marks
+
+   .. php:method:: marks() -> array
+
+      Returns the content marks (marked-content sequences) the object sits in, outermost first, or
+      an empty array when it has none. See :ref:`page-objects` for how parameters read.
+
+      .. code-block:: php
+
+         foreach ($object->marks() as $mark) {
+             echo $mark->name, ' ', json_encode($mark->params), "\n";
+         }
+
+      :rtype: ContentMark[]
+      :throws MemoryException: The marks would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: TextObject
+
+   A text object. Extends :php:class:`PageObject`; the extension does not expose its text, font or
+   font size.
+
+   .. php:method:: rotatedBounds() -> Quad
+
+      Returns the four corners of the object's transformed box, in the order PDFium gives them and
+      in the same space as :php:meth:`~PageObject::bounds`.
+
+      :rtype: Quad
+      :throws FormatException: PDFium cannot read the rotated bounds, or reports a corner that is not finite.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: PathObject
+
+   A path object: lines, curves and rectangles. Extends :php:class:`PageObject`, with no methods of
+   its own.
+
+
+.. php:class:: ImageObject
+
+   An image object. Extends :php:class:`PageObject`; the extension does not expose its pixels.
+   PDFium reports no fill or stroke colour for it.
+
+   .. php:method:: rotatedBounds() -> Quad
+
+      Returns the four corners of the object's transformed box, in the order PDFium gives them and
+      in the same space as :php:meth:`~PageObject::bounds`.
+
+      :rtype: Quad
+      :throws FormatException: PDFium cannot read the rotated bounds, or reports a corner that is not finite.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: ShadingObject
+
+   A shading (gradient) object. Extends :php:class:`PageObject`, with no methods of its own. PDFium
+   reports no fill or stroke colour and no matrix for it (:php:meth:`~PageObject::matrix` throws
+   :php:exc:`FormatException`).
+
+
+.. php:class:: UnknownObject
+
+   An object of a type PDFium does not know. Extends :php:class:`PageObject`, with no methods of
+   its own.
+
+
+.. php:class:: FormXObject
+
+   A form XObject: a group of objects drawn as one. Extends :php:class:`PageObject`. Its own
+   objects are listed like a page's, and may include further forms. They report bounds and matrix
+   in the form's own space; see :ref:`page-objects`.
+
+   .. php:method:: objectCount() -> int
+
+      Returns the number of objects in the form.
+
+      :rtype: int
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: objects() -> array
+
+      Returns every object of the form as a :php:class:`PageObject`, in drawing order (back to
+      front), keyed by the index that :php:meth:`object` takes. An entry PDFium cannot read is left
+      out, so keys can skip numbers. Each call returns new objects.
+
+      .. code-block:: php
+
+         function walk(iterable $objects, int $depth = 0): void {
+             foreach ($objects as $o) {
+                 echo str_repeat('  ', $depth), $o::class, "\n";
+                 if ($o instanceof Pdfium\FormXObject) {
+                     walk($o->objects(), $depth + 1);
+                 }
+             }
+         }
+         walk($page->objects());
+
+      :rtype: PageObject[]
+      :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: object(int $index) -> PageObject
+
+      Returns one object of the form, as a new object.
+
+      :param int $index: Object number, starting at 0.
+      :rtype: PageObject
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the object.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: ContentMark
+
+   One content mark, from :php:meth:`PageObject::marks`: a final, read-only value.
+
+   .. php:attr:: name
+
+      ``string``: the mark's tag, such as ``"Span"`` or ``"Artifact"``, as UTF-8.
+
+   .. php:attr:: params
+
+      ``array<int|string, int|float|string|null>``: the mark's parameters by key, in PDFium's
+      sorted key order. A string reads as UTF-8 and a number as an ``int`` or ``float``; a name,
+      boolean, array or dictionary reads as ``null``, because PDFium cannot read it. PDFium never
+      reports a blob. See :ref:`page-objects` for which numbers read as ``int`` and for unusual
+      keys.
 
 
 Text
@@ -3386,8 +3716,8 @@ Geometry and colour
 
    :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
    :php:meth:`Annotation::rect`, :php:meth:`FormField::rect`, :php:attr:`Link::rect <Link::$rect>`,
-   :php:meth:`Page::boundingBox`, :php:meth:`Matrix::applyToRect` and the box getters such as
-   :php:meth:`Page::cropBox` return them.
+   :php:meth:`Page::boundingBox`, :php:meth:`PageObject::bounds`, :php:meth:`Matrix::applyToRect`
+   and the box getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect`,
@@ -3421,7 +3751,8 @@ Geometry and colour
 .. php:class:: Quad
 
    The four corners of a quadrilateral, in points, from
-   :php:attr:`Link::quadPoints <Link::$quadPoints>` or :php:meth:`Annotation::quadPoints`: a final,
+   :php:attr:`Link::quadPoints <Link::$quadPoints>`, :php:meth:`Annotation::quadPoints`,
+   :php:meth:`TextObject::rotatedBounds` or :php:meth:`ImageObject::rotatedBounds`: a final,
    read-only value. The corners are ``x1, y1`` to ``x4, y4``, in the order the PDF gives them.
 
    .. php:method:: __construct(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3, float $x4, float $y4)
@@ -3465,7 +3796,8 @@ Geometry and colour
 
    A PDF transformation matrix ``[a b c d e f]``: a final, read-only value. Create one with
    ``new`` or :php:meth:`Matrix::identity` (for example to pass to
-   :php:meth:`Page::renderWithMatrix`), or read one from :php:attr:`Char::matrix <Char::$matrix>`.
+   :php:meth:`Page::renderWithMatrix`), or read one from :php:attr:`Char::matrix <Char::$matrix>`
+   or :php:meth:`PageObject::matrix`.
    A point ``x, y`` maps to ``a·x + c·y + e, b·x + d·y + f``: ``e`` and ``f`` hold the translation,
    and ``a b c d`` hold the scale, rotation and skew.
 
@@ -3594,8 +3926,9 @@ Geometry and colour
    An RGB colour with alpha, each component from 0 to 255: a final, read-only value.
    :php:attr:`Char::fillColor <Char::$fillColor>`,
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
-   :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color` and
-   :php:meth:`Annotation::interiorColor` return it; create one with ``new`` to pass to
+   :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color`,
+   :php:meth:`Annotation::interiorColor`, :php:meth:`PageObject::fillColor` and
+   :php:meth:`PageObject::strokeColor` return it; create one with ``new`` to pass to
    :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`, :php:meth:`Page::render` or
    :php:meth:`Page::renderWithMatrix`.
 
@@ -3696,9 +4029,11 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
    - when :php:meth:`Attachment::contents` fails partway through reading a file;
    - by :php:meth:`PageIterator::current` when called past the last page;
-   - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation` or
-     :php:class:`FormField` whose page was deleted or whose position is unknown after a failed
-     edit;
+   - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation`,
+     :php:class:`FormField` or :php:class:`PageObject` whose page was deleted or whose position is
+     unknown after a failed edit;
+   - by a :php:class:`PageObject` once its page is flattened through the :php:class:`Page` that
+     listed it;
    - by an :php:class:`Annotation` once its annotation is removed from its page;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
@@ -3731,6 +4066,10 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - a page, its text, a page size (:php:meth:`Document::pageSize`), or an attachment entry
      (:php:meth:`Document::attachment`) cannot be loaded;
    - an entry of a page's annotation list is not an annotation;
+   - a page's object list (:php:meth:`Page::objectCount`, :php:meth:`Page::objects`,
+     :php:meth:`Page::object`), a page object (:php:meth:`Page::object`,
+     :php:meth:`FormXObject::object`), or a page object's bounds, rotated bounds or matrix cannot
+     be read;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, or call
      ``trailerEnds()`` or ``isLinearized()`` on one;
@@ -3768,9 +4107,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    that :php:meth:`Document::fromFile` has already read the file. See :ref:`threads`.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
-   :php:class:`Attachment`, :php:class:`Annotation` and :php:class:`FormField` method can throw it,
-   including ``current()`` and ``valid()`` in the middle of a ``foreach``. These methods do not
-   throw it:
+   :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField` and
+   :php:class:`PageObject` method can throw it, including ``current()`` and ``valid()`` in the
+   middle of a ``foreach``. These methods do not throw it:
 
    - :php:meth:`Document::pages` and :php:meth:`Document::getIterator`;
    - :php:meth:`Page::index`;

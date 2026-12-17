@@ -1,11 +1,11 @@
 --TEST--
-Every Page and TextPage method throws the deleted-page message once the page is deleted, also after a failed edit, and the unknown-position message once a failed edit leaves a held page's position unknown; PageIterator::current() then loads the page at key() again
+Every Page, TextPage, and PageObject method throws the deleted-page message once the page is deleted, also after a failed edit, and the unknown-position message once a failed edit leaves a held page's position unknown; PageIterator::current() then loads the page at key() again
 --EXTENSIONS--
 pdfium
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
-function calls(Pdfium\Page $page, Pdfium\TextPage $text): array
+function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
 {
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     return [
@@ -39,11 +39,30 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text): array
         'Page::annotationCount' => fn () => $page->annotationCount(),
         'Page::annotations' => fn () => $page->annotations(),
         'Page::annotation' => fn () => $page->annotation(0),
+        'Page::objectCount' => fn () => $page->objectCount(),
+        'Page::objects' => fn () => $page->objects(),
+        'Page::object' => fn () => $page->object(0),
         'Page::addAnnotation' => fn () => $page->addAnnotation('Text', $rect),
         'Page::removeAnnotation' => fn () => $page->removeAnnotation(0),
         'Page::formFields' => fn () => $page->formFields(),
         'Page::formFieldAt' => fn () => $page->formFieldAt(100, 100),
         'Page::flatten' => fn () => $page->flatten(),
+        'PageObject::bounds' => fn () => $obj->bounds(),
+        'PageObject::matrix' => fn () => $obj->matrix(),
+        'PageObject::fillColor' => fn () => $obj->fillColor(),
+        'PageObject::strokeColor' => fn () => $obj->strokeColor(),
+        'PageObject::strokeWidth' => fn () => $obj->strokeWidth(),
+        'PageObject::lineJoin' => fn () => $obj->lineJoin(),
+        'PageObject::lineCap' => fn () => $obj->lineCap(),
+        'PageObject::dashPhase' => fn () => $obj->dashPhase(),
+        'PageObject::dashArray' => fn () => $obj->dashArray(),
+        'PageObject::hasTransparency' => fn () => $obj->hasTransparency(),
+        'PageObject::marks' => fn () => $obj->marks(),
+        'TextObject::rotatedBounds' => fn () => $textObj->rotatedBounds(),
+        'ImageObject::rotatedBounds' => fn () => $imageObj->rotatedBounds(),
+        'FormXObject::objectCount' => fn () => $form->objectCount(),
+        'FormXObject::objects' => fn () => $form->objects(),
+        'FormXObject::object' => fn () => $form->object(0),
         'TextPage::text' => fn () => $text->text(),
         'TextPage::charCount' => fn () => $text->charCount(),
         'TextPage::chars' => fn () => $text->chars(),
@@ -62,16 +81,26 @@ function refused(string $state, array $calls): void
     }
     echo "$state: ", implode(' | ', array_unique($messages)), "\n";
 }
-$doc = Pdfium\Document::fromString(loop_pdf());
+function held_objects(Pdfium\Page $page): array
+{
+    return [$page->object(0), $page->object(1), $page->object(2), $page->object(3)];
+}
+$doc = Pdfium\Document::fromString(loop_pdf(
+    [form_xobject('0 0 3 3 re f', 10, 10), image_xobject()],
+    '/XObject << /Fm1 11 0 R /Im1 12 0 R >> ',
+    '0 0 5 5 re f /Fm1 Do BT /F1 12 Tf 10 10 Td (A) Tj ET /Im1 Do',
+));
 $gone = $doc->page(4);
-$deleted = calls($gone, $gone->textPage());
+$deleted = calls($gone, $gone->textPage(), ...held_objects($gone));
 $doc->deletePage(4);
 $page = $doc->page(0);
-$lost = calls($page, $page->textPage());
+$lost = calls($page, $page->textPage(), ...held_objects($page));
 $methods = [];
-foreach ([Pdfium\Page::class, Pdfium\TextPage::class] as $class) {
-    foreach (get_class_methods($class) as $method) {
-        $methods[] = substr(strrchr($class, '\\'), 1) . "::$method";
+foreach ([Pdfium\Page::class, Pdfium\TextPage::class, Pdfium\PageObject::class, Pdfium\TextObject::class, Pdfium\ImageObject::class, Pdfium\FormXObject::class] as $class) {
+    foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+        if ($method->getDeclaringClass()->getName() === $class) {
+            $methods[] = substr(strrchr($class, '\\'), 1) . '::' . $method->getName();
+        }
     }
 }
 echo 'not called: ', json_encode(array_values(array_diff($methods, array_keys($deleted)))), "\n";

@@ -139,3 +139,13 @@ void pdfium_color_init(zval *zv, const zend_long *rgba)
 		ZVAL_LONG(pdfium_slot(Z_OBJ_P(zv), i), rgba[i]);
 	}
 }
+
+void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba)
+{
+	zend_long channels[COLOR_SLOTS];
+
+	for (int i = 0; i < COLOR_SLOTS; i++) {
+		channels[i] = rgba[i] > INT_MAX ? 0 : MIN(rgba[i], 255);
+	}
+	pdfium_color_init(zv, channels);
+}

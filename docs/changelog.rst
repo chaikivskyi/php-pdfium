@@ -1,6 +1,15 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+- List a page's objects: text, paths, images, shadings and form XObjects, including nested ones.
+- Read a page object's bounds and transformation matrix.
+- Read a page object's colours, line style and transparency.
+- Read a page object's content marks and their parameters.
+
+
 v0.6.0 (2026-12-12)
 -------------------
 

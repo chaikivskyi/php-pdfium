@@ -54,6 +54,7 @@ typedef struct pdfium_page_handle {
 	pdfium_doc_handle *h;
 	FPDF_PAGE page;
 	bool form_loaded;
+	bool flattened;
 	uint64_t form_changes;
 	uint32_t refs;
 	int index;
@@ -117,6 +118,11 @@ typedef struct {
 } pdfium_annotation;
 typedef struct {
 	pdfium_page_handle *ph;
+	FPDF_PAGEOBJECT obj;
+	zend_object std;
+} pdfium_page_object;
+typedef struct {
+	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
 	uint64_t removals;
 	bool gone;
@@ -142,8 +148,16 @@ extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
 extern zend_class_entry *pdfium_ce_javascript;
+extern zend_class_entry *pdfium_ce_content_mark;
 extern zend_class_entry *pdfium_ce_signature;
 extern zend_class_entry *pdfium_ce_annotation;
+extern zend_class_entry *pdfium_ce_page_object;
+extern zend_class_entry *pdfium_ce_text_object;
+extern zend_class_entry *pdfium_ce_path_object;
+extern zend_class_entry *pdfium_ce_image_object;
+extern zend_class_entry *pdfium_ce_shading_object;
+extern zend_class_entry *pdfium_ce_unknown_object;
+extern zend_class_entry *pdfium_ce_form_x_object;
 extern zend_class_entry *pdfium_ce_form_field;
 extern zend_class_entry *pdfium_ce_form_type;
 extern zend_class_entry *pdfium_ce_form_field_type;
@@ -241,6 +255,11 @@ static inline pdfium_annotation *pdfium_annotation_from_obj(zend_object *obj)
 	return (pdfium_annotation *) ((char *) obj - XtOffsetOf(pdfium_annotation, std));
 }
 
+static inline pdfium_page_object *pdfium_page_object_from_obj(zend_object *obj)
+{
+	return (pdfium_page_object *) ((char *) obj - XtOffsetOf(pdfium_page_object, std));
+}
+
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
 {
 	return (pdfium_form_field *) ((char *) obj - XtOffsetOf(pdfium_form_field, std));
@@ -286,6 +305,8 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
+// A Color from PDFium's unsigned channels: above INT_MAX reads as 0, the rest is capped at 255.
+void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
@@ -293,6 +314,7 @@ bool pdfium_color_slots_match(void);
 bool pdfium_color_scheme_slots_match(void);
 const char *pdfium_matrix_fault(const zval *zv, double *m);
 void pdfium_matrix_init(zval *zv, const double *m);
+void pdfium_matrix_init_fs(zval *zv, const FS_MATRIX *m);
 bool pdfium_doubles_finite(const double *values, int count);
 bool pdfium_result_finite(const double *values, int count);
 void pdfium_matrix_product(const double *first, const double *second, double *out);
@@ -355,6 +377,9 @@ FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation);
 zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot);
 FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
+
+void pdfium_page_object_free_obj(zend_object *obj);
+bool pdfium_page_object_slots_match(void);
 
 void pdfium_form_field_free_obj(zend_object *obj);
 bool pdfium_form_slots_match(void);

@@ -1,10 +1,10 @@
 --TEST--
-Document, Page, PageIterator, Bitmap, Attachment, Annotation and FormField cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
+Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField and PageObject (and its subclasses) cannot be created except through the API; the read-only values (including ContentMark) cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
 --EXTENSIONS--
 pdfium
 --FILE--
 <?php
-foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'Metadata', 'AttachmentMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'Border', 'Rect', 'Point'] as $c) {
+foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageObject', 'TextObject', 'PathObject', 'ImageObject', 'ShadingObject', 'UnknownObject', 'FormXObject', 'Metadata', 'AttachmentMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'ContentMark', 'Border', 'Rect', 'Point'] as $c) {
     $fq = "Pdfium\\$c";
     $r = new ReflectionClass($fq);
     echo $c, ' final=', var_export($r->isFinal(), true), ' cloneable=', var_export($r->isCloneable(), true),
@@ -48,6 +48,34 @@ Annotation final=true cloneable=false instantiable=false abstract=false
   ReflectionException
   Exception
 FormField final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+PageObject final=false cloneable=false instantiable=false abstract=true
+  Error
+  Error
+  Exception
+TextObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+PathObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+ImageObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+ShadingObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+UnknownObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+FormXObject final=true cloneable=false instantiable=false abstract=false
   Error
   ReflectionException
   Exception
@@ -124,6 +152,10 @@ Action final=true cloneable=true instantiable=false abstract=false
   created
   created
 JavaScript final=true cloneable=true instantiable=false abstract=false
+  Error
+  created
+  created
+ContentMark final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created

@@ -472,7 +472,6 @@ ZEND_METHOD(Pdfium_Annotation, flags)
 static void annotation_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTYPE type)
 {
 	unsigned int rgba[COLOR_SLOTS];
-	zend_long channels[COLOR_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
@@ -486,10 +485,7 @@ static void annotation_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTYPE t
 	if (!got) {
 		RETURN_NULL();
 	}
-	for (int i = 0; i < COLOR_SLOTS; i++) {
-		channels[i] = rgba[i] > INT_MAX ? 0 : MIN(rgba[i], 255);
-	}
-	pdfium_color_init(return_value, channels);
+	pdfium_color_init_clamped(return_value, rgba);
 }
 
 ZEND_METHOD(Pdfium_Annotation, color)

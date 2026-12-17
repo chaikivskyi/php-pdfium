@@ -20,6 +20,13 @@ zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_annotation;
+zend_class_entry *pdfium_ce_page_object;
+zend_class_entry *pdfium_ce_text_object;
+zend_class_entry *pdfium_ce_path_object;
+zend_class_entry *pdfium_ce_image_object;
+zend_class_entry *pdfium_ce_shading_object;
+zend_class_entry *pdfium_ce_unknown_object;
+zend_class_entry *pdfium_ce_form_x_object;
 zend_class_entry *pdfium_ce_form_field;
 zend_class_entry *pdfium_ce_form_type;
 zend_class_entry *pdfium_ce_form_field_type;
@@ -44,6 +51,7 @@ zend_class_entry *pdfium_ce_border;
 zend_class_entry *pdfium_ce_destination;
 zend_class_entry *pdfium_ce_action;
 zend_class_entry *pdfium_ce_javascript;
+zend_class_entry *pdfium_ce_content_mark;
 zend_class_entry *pdfium_ce_exception;
 zend_class_entry *pdfium_ce_file_exception;
 zend_class_entry *pdfium_ce_format_exception;
@@ -59,6 +67,7 @@ static zend_object_handlers text_page_handlers;
 static zend_object_handlers bitmap_handlers;
 static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
+static zend_object_handlers page_object_handlers;
 static zend_object_handlers form_field_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
@@ -104,6 +113,11 @@ static zend_object *attachment_create(zend_class_entry *ce)
 static zend_object *annotation_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_annotation), &annotation_handlers);
+}
+
+static zend_object *page_object_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_page_object), &page_object_handlers);
 }
 
 static zend_object *form_field_create(zend_class_entry *ce)
@@ -211,6 +225,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_destination = register_class_Pdfium_Destination();
 	pdfium_ce_action = register_class_Pdfium_Action();
 	pdfium_ce_javascript = register_class_Pdfium_JavaScript();
+	pdfium_ce_content_mark = register_class_Pdfium_ContentMark();
 	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 	pdfium_ce_signature = register_class_Pdfium_Signature();
 
@@ -244,6 +259,16 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&annotation_handlers, XtOffsetOf(pdfium_annotation, std), pdfium_annotation_free_obj);
 	pdfium_ce_annotation = register_class_Pdfium_Annotation();
 	pdfium_ce_annotation->create_object = annotation_create;
+
+	init_handlers(&page_object_handlers, XtOffsetOf(pdfium_page_object, std), pdfium_page_object_free_obj);
+	pdfium_ce_page_object = register_class_Pdfium_PageObject();
+	pdfium_ce_page_object->create_object = page_object_create;
+	pdfium_ce_text_object = register_class_Pdfium_TextObject(pdfium_ce_page_object);
+	pdfium_ce_path_object = register_class_Pdfium_PathObject(pdfium_ce_page_object);
+	pdfium_ce_image_object = register_class_Pdfium_ImageObject(pdfium_ce_page_object);
+	pdfium_ce_shading_object = register_class_Pdfium_ShadingObject(pdfium_ce_page_object);
+	pdfium_ce_unknown_object = register_class_Pdfium_UnknownObject(pdfium_ce_page_object);
+	pdfium_ce_form_x_object = register_class_Pdfium_FormXObject(pdfium_ce_page_object);
 
 	pdfium_ce_form_type = register_class_Pdfium_FormType();
 	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();
@@ -280,6 +305,12 @@ PHP_MINIT_FUNCTION(pdfium)
 	if (!pdfium_javascript_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/javascript.c "
+			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_page_object_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/page_object.c "
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
