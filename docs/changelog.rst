@@ -8,9 +8,16 @@ Unreleased
 - Read a page object's bounds and transformation matrix.
 - Read a page object's colours, line style and transparency.
 - Read a page object's content marks and their parameters.
+- Set a page object's colours, matrix, line style and blend mode, and hide it.
+- Remove a page object and insert it again, to reorder it or move it to another page.
+- Write edited pages back on save, page copies, flatten and n-up; see :ref:`page-write-back`.
 
 .. rubric:: Changes
 
+- ``Page::flatten()`` throws ``PdfiumException`` instead of returning ``false`` when another
+  ``Page`` wrote back or flattened the page since this one was loaded.
+- A ``TextPage`` throws ``PdfiumException`` once a text object or form XObject is removed from its
+  page.
 - ``MemoryException`` messages follow PHP's own wording and give the limit and the size asked for,
   e.g. ``Allowed memory size of 41029632 bytes exhausted reading the content marks (tried to
   allocate 22400056 bytes)``. When the system allocator fails instead, in PDFium, libpng or the

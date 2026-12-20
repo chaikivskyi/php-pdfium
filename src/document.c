@@ -66,6 +66,8 @@ static pdfium_doc_handle *doc_handle_create(zend_string *buffer)
 
 	h->buffer = buffer;
 	h->refs = 1;
+	zend_hash_init(&h->objects, 8, NULL, NULL, 0);
+	zend_hash_init(&h->detached, 8, NULL, NULL, 0);
 	return h;
 }
 
@@ -91,12 +93,21 @@ void pdfium_doc_handle_release(pdfium_doc_handle *h)
 	}
 	if (h->doc) {
 		pdfium_enter_wait();
+		FPDF_PAGEOBJECT obj;
+
+		ZEND_HASH_FOREACH_PTR(&h->detached, obj)
+		{
+			FPDFPageObj_Destroy(obj);
+		}
+		ZEND_HASH_FOREACH_END();
 		if (h->form) {
 			FPDFDOC_ExitFormFillEnvironment(h->form);
 		}
 		FPDF_CloseDocument(h->doc);
 		pdfium_leave();
 	}
+	zend_hash_destroy(&h->detached);
+	zend_hash_destroy(&h->objects);
 	pdfium_local_close(&h->file);
 	if (h->buffer) {
 		zend_string_release(h->buffer);
@@ -110,6 +121,7 @@ static zend_object *new_document(pdfium_doc_handle *h)
 
 	object_init_ex(&zv, pdfium_ce_document);
 	pdfium_document_from_obj(Z_OBJ(zv))->h = h;
+	h->document_alive = true;
 	return Z_OBJ(zv);
 }
 
@@ -634,9 +646,17 @@ ZEND_METHOD(Pdfium_Document, extractPages)
 		}
 		RETURN_THROWS();
 	}
+	if (!pdfium_doc_write_back(h, indexes, n)) {
+		pdfium_leave();
+		pdfium_write_back_fail(h, "");
+		OBJ_RELEASE(obj);
+		efree(indexes);
+		RETURN_THROWS();
+	}
 	assemble_status status = assemble(&h, 1, indexes, n, out);
 
 	pdfium_leave();
+	pdfium_doc_drop_holds(h, false);
 	efree(indexes);
 	if (status != ASSEMBLED) {
 		OBJ_RELEASE(obj);
@@ -646,11 +666,13 @@ ZEND_METHOD(Pdfium_Document, extractPages)
 	RETURN_OBJ(obj);
 }
 
-static void throw_merge_encrypted(HashTable *ht, uint32_t position)
+// Free the result with efree().
+static char *merge_source_name(HashTable *ht, uint32_t position)
 {
 	zend_ulong num = 0;
 	zend_string *key = NULL;
 	uint32_t i = 0;
+	char *name;
 
 	ZEND_HASH_FOREACH_KEY(ht, num, key)
 	{
@@ -660,17 +682,28 @@ static void throw_merge_encrypted(HashTable *ht, uint32_t position)
 	}
 	ZEND_HASH_FOREACH_END();
 	if (key) {
-		zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0,
-			"The document at index \"%s\" is encrypted and "
-			"PDFium cannot encrypt the result; pass "
-			"removeSecurity: true to merge it unencrypted",
-			ZSTR_VAL(key));
+		zend_spprintf(&name, 0, "the document at index \"%s\"", ZSTR_VAL(key));
 	} else {
-		zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0,
-			"The document at index " ZEND_ULONG_FMT " is "
-			"encrypted and PDFium cannot encrypt the result; "
-			"pass removeSecurity: true to merge it unencrypted",
-			num);
+		zend_spprintf(&name, 0, "the document at index " ZEND_ULONG_FMT, num);
+	}
+	return name;
+}
+
+static void throw_merge_encrypted(HashTable *ht, uint32_t position)
+{
+	char *name = merge_source_name(ht, position);
+
+	name[0] = 'T';
+	zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0,
+		"%s is encrypted and PDFium cannot encrypt the result; pass removeSecurity: true to merge it unencrypted",
+		name);
+	efree(name);
+}
+
+static void drop_holds(pdfium_doc_handle **sources, uint32_t n)
+{
+	for (uint32_t i = 0; i < n; i++) {
+		pdfium_doc_drop_holds(sources[i], false);
 	}
 }
 
@@ -726,9 +759,31 @@ ZEND_METHOD(Pdfium_Document, merge)
 		throw_merge_encrypted(ht, encrypted);
 		RETURN_THROWS();
 	}
+	uint32_t failed = n;
+
+	for (uint32_t i = 0; i < n && failed == n; i++) {
+		if (!pdfium_doc_write_back(sources[i], NULL, 0)) {
+			failed = i;
+		}
+	}
+	if (failed < n) {
+		pdfium_leave();
+		drop_holds(sources, failed);
+		char *name = merge_source_name(ht, failed);
+		char *of;
+
+		zend_spprintf(&of, 0, " of %s", name);
+		pdfium_write_back_fail(sources[failed], of);
+		efree(of);
+		efree(name);
+		OBJ_RELEASE(obj);
+		efree(sources);
+		RETURN_THROWS();
+	}
 	assemble_status status = assemble(sources, n, NULL, 0, out);
 
 	pdfium_leave();
+	drop_holds(sources, n);
 	efree(sources);
 	if (status != ASSEMBLED) {
 		OBJ_RELEASE(obj);
@@ -816,6 +871,12 @@ ZEND_METHOD(Pdfium_Document, nUp)
 			0);
 		RETURN_THROWS();
 	}
+	if (!pdfium_doc_write_back(h, NULL, 0)) {
+		pdfium_leave();
+		pdfium_write_back_fail(h, "");
+		OBJ_RELEASE(obj);
+		RETURN_THROWS();
+	}
 	out->doc = FPDF_ImportNPagesToOne(h->doc, sides[0], sides[1], (size_t) columns, (size_t) rows);
 	bool unread = h->file.read_failed;
 
@@ -824,6 +885,7 @@ ZEND_METHOD(Pdfium_Document, nUp)
 		out->doc = NULL;
 	}
 	pdfium_leave();
+	pdfium_doc_drop_holds(h, false);
 	if (!out->doc) {
 		OBJ_RELEASE(obj);
 		if (unread) {
@@ -865,10 +927,17 @@ static zend_string *serialise(pdfium_doc_handle *h, bool remove_security, bool i
 	if (!pdfium_enter()) {
 		return NULL;
 	}
-	bool saved =
-		has_version ? FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) version) : FPDF_SaveAsCopy(h->doc, &w.fw, flags);
+	bool written = pdfium_doc_write_back(h, NULL, 0);
+	bool saved = written &&
+		(has_version ? FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) version)
+					 : FPDF_SaveAsCopy(h->doc, &w.fw, flags));
 
 	pdfium_leave();
+	if (!written) {
+		pdfium_write_back_fail(h, "");
+		return NULL;
+	}
+	pdfium_doc_drop_holds(h, false);
 	if (!w.out.oom && h->file.read_failed) {
 		smart_str_free(&w.out.s);
 		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
@@ -936,6 +1005,8 @@ void pdfium_document_free_obj(zend_object *obj)
 	pdfium_document *d = pdfium_document_from_obj(obj);
 
 	if (d->h) {
+		d->h->document_alive = false;
+		pdfium_doc_drop_holds(d->h, true);
 		pdfium_doc_handle_release(d->h);
 	}
 	zend_object_std_dtor(obj);

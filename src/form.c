@@ -192,8 +192,8 @@ static void alloc_throw(alloc_status fail, const char *what)
 	}
 }
 
-static unsigned short *units_take(
-	pdfium_utf16le_getter get, void *source, size_t *count, size_t *used, alloc_status *fail)
+static unsigned short *units_take(pdfium_utf16le_getter get, void *source, size_t *count, size_t *used,
+	alloc_status *fail)
 {
 	unsigned long bytes = get(source, NULL, 0);
 	unsigned short *units = NULL;
@@ -367,6 +367,16 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	}
 	pdfium_page_handle *ph = p->ph;
 
+	if (pdfium_page_edit_refused(ph)) {
+		pdfium_leave();
+		pdfium_page_edit_refused_throw(ph);
+		RETURN_THROWS();
+	}
+	if (!pdfium_page_write_back(ph)) {
+		pdfium_leave();
+		pdfium_write_back_fail(ph->h, "");
+		RETURN_THROWS();
+	}
 	if (FPDF_GetFormType(ph->h->doc) != FORMTYPE_NONE) {
 		pdfium_page_form(ph);
 	}
@@ -378,9 +388,13 @@ ZEND_METHOD(Pdfium_Page, flatten)
 
 	if (result == FLATTEN_SUCCESS) {
 		ph->h->annotation_removals++;
+		// Pages sharing this copy keep the old content; this Page moves to a fresh one.
+		pdfium_page_outdate_others(ph);
+		ph->outdated = true;
 		fresh = FPDF_LoadPage(ph->h->doc, ph->index);
 	}
 	pdfium_leave();
+	pdfium_doc_drop_holds(ph->h, false);
 	if (result == FLATTEN_NOTHINGTODO) {
 		RETURN_FALSE;
 	}

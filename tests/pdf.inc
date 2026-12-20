@@ -369,3 +369,54 @@ function every_object_pdf(string $formContent = '0 0 1 rg 0 0 10 10 re f'): stri
         . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
     return objects_pdf($content, ['Fm1' => [$formContent, ''], 'Im1' => image_xobject()], $shading);
 }
+
+// Each object of $parent, nested form XObjects indented under theirs: class and bottom-left corner.
+function types(Pdfium\Page|Pdfium\FormXObject $parent, string $indent = ''): string
+{
+    $out = '';
+    foreach ($parent->objects() as $o) {
+        $b = $o->bounds();
+        $out .= sprintf("%s%s %g %g\n", $indent, (new ReflectionClass($o))->getShortName(), $b->left, $b->bottom);
+        if ($o instanceof Pdfium\FormXObject) {
+            $out .= types($o, "$indent  ");
+        }
+    }
+    return $out;
+}
+
+function lefts(Pdfium\Page $page): string
+{
+    return implode(',', array_map(fn($o) => $o->bounds()->left, $page->objects()));
+}
+
+// The decoded stream of the first page's /Contents, when it is a single stream.
+function page_stream(string $pdf): string
+{
+    preg_match('/\/Contents (\d+) 0 R/', $pdf, $ref);
+    preg_match('/(?:^|\n)' . $ref[1] . ' 0 obj\s*<<.*?>>\s*stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
+    $plain = @gzuncompress($m[1]);
+    return $plain === false ? $m[1] : $plain;
+}
+
+function edit_and_save(string $pdf): string
+{
+    $doc = Pdfium\Document::fromString($pdf);
+    $doc->page(0)->object(0)->setFillColor(new Pdfium\Color(0, 255, 0));
+    return $doc->toString();
+}
+
+// toString() twice: a refused write-back leaves the page edited.
+function try_every_write_back(Pdfium\Document $doc, Pdfium\Page $page, string $tmp): void
+{
+    $page->object(0)->setFillColor(new Pdfium\Color(0, 255, 0));
+    echo_outcome(fn() => $doc->toString());
+    echo_outcome(fn() => $doc->toString());
+    echo_outcome(fn() => $doc->save($tmp));
+    var_dump(file_exists($tmp));
+    echo_outcome(fn() => $doc->extractPages([0]));
+    echo_outcome(fn() => $doc->nUp(612, 792, 2, 1));
+    echo_outcome(fn() => Pdfium\Document::merge([$doc]));
+    echo_outcome(fn() => Pdfium\Document::create()->insertPages($doc));
+    echo_outcome(fn() => $page->flatten());
+    echo 'still edited: ', color($page->object(0)->fillColor()), "\n";
+}

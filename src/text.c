@@ -512,7 +512,18 @@ static FPDF_TEXTPAGE this_text_page(zval *self)
 
 static bool text_page_live(zval *self)
 {
-	return pdfium_page_live(pdfium_text_page_from_obj(Z_OBJ_P(self))->ph);
+	pdfium_text_page *t = pdfium_text_page_from_obj(Z_OBJ_P(self));
+
+	if (!pdfium_page_live(t->ph)) {
+		return false;
+	}
+	// FPDFPage_RemoveObject() invalidates text pages when it removes a text or form object.
+	if (t->text_removals != t->ph->text_removals) {
+		zend_throw_exception(pdfium_ce_exception,
+			"The text page is out of date: a text object or form XObject was removed; call textPage() again", 0);
+		return false;
+	}
+	return true;
 }
 
 static const char *text_of(FPDF_TEXTPAGE tp, zval *return_value)
@@ -1261,6 +1272,7 @@ ZEND_METHOD(Pdfium_Page, textPage)
 
 	t->ph = ph;
 	pdfium_page_handle_addref(ph);
+	t->text_removals = ph->text_removals;
 	t->tp = enter_text_page(ZEND_THIS);
 	if (!t->tp) {
 		zval_ptr_dtor(return_value);

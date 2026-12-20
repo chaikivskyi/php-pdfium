@@ -63,7 +63,9 @@ var_dump($a->render(dpi: 72)->toPng() === $aBefore, $a->render(dpi: 72, annotati
 var_dump($c->render(dpi: 72)->toPng() === $aBefore, $c->render(dpi: 72, annotations: false)->toPng() === $aBare, $c->render(dpi: 72)->toPng() === $aBare);
 $bBare = $b->render(dpi: 72, annotations: false)->toPng();
 var_dump($bBare !== $aBare, $bBare !== $a->render(dpi: 72, annotations: false)->toPng(), $bBare !== $c->render(dpi: 72, annotations: false)->toPng());
-var_dump(str_contains($a->text(), 'Jane'), str_contains($atp->text(), 'Jane'), $a->flatten());
+var_dump(str_contains($a->text(), 'Jane'), str_contains($atp->text(), 'Jane'));
+// $b's flatten wrote the page, so $a's copy is out of date.
+attempt('flatten', fn() => $a->flatten());
 var_dump(str_contains($doc->page(0)->text(), 'Jane'), str_contains($b->text(), 'Jane'));
 
 echo "-- a field repeated on another page\n";
@@ -143,7 +145,7 @@ bool(true)
 bool(true)
 bool(false)
 bool(false)
-bool(false)
+flatten: Pdfium\PdfiumException: Page 0 was written through another Page since this one was loaded: call Document::page() again
 bool(true)
 bool(true)
 -- a field repeated on another page

@@ -25,7 +25,8 @@ What it does
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with their
-  bounds, matrices, colours, line style and content marks.
+  bounds, matrices, colours, line style and content marks, and restyle, transform, hide, remove,
+  reorder and move them.
 - Edit pages: delete, add, copy in from another document, move, rotate and set their boxes.
 - Split, merge and create documents, lay out several pages on one sheet, and save (full or
   incremental).
@@ -252,6 +253,25 @@ Edit pages
 
 A ``Page`` you hold follows its page through the edits, and throws once you delete its page. See
 :ref:`page-editing`.
+
+Page objects
+~~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Color;
+   use Pdfium\PathObject;
+
+   $page = $doc->page(0);
+   foreach ($page->objects() as $o) {
+       if ($o instanceof PathObject) {
+           $o->setFillColor(new Color(200, 0, 0));
+       }
+   }
+   $page->insertObject($page->removeObject(0));   // draw the first object on top
+   $doc->save('/tmp/recoloured.pdf');
+
+Saving can refuse or lose some content of edited pages; see :ref:`page-write-back`.
 
 Embedded files
 ~~~~~~~~~~~~~~

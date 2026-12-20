@@ -361,6 +361,8 @@ final class Document implements \Countable, \IteratorAggregate
     public function formType(): FormType {}
 
     /**
+     * The page at $index, with its unwritten edits if it has any.
+     *
      * @throws \ValueError when $index is outside 0..pageCount()-1
      * @throws FormatException when PDFium cannot load the page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -413,13 +415,14 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws \ValueError when $source has no pages, $indexes is empty or holds an index outside
      *         $source's pages, or $index is outside 0..pageCount()
      * @throws \TypeError when an element of $indexes is not an int
-     * @throws UnsupportedException when $source is another, encrypted document and $removeSecurity is false
+     * @throws UnsupportedException when $source is another, encrypted document and $removeSecurity
+     *         is false, or an edited page it copies cannot be written back
      * @throws FormatException when $source or this document was opened lazily and its file could not
      *         be read in full; a target that was not is left as it was
      * @throws MemoryException when the indexes would not fit under memory_limit, or PDFium cannot make the
      *         temporary copy that copying within this document needs
-     * @throws PdfiumException when PDFium cannot copy the pages; held pages may then throw, see
-     *         "Failed edits" in the behaviour documentation
+     * @throws PdfiumException when PDFium cannot write an edited page it copies, or cannot copy the
+     *         pages; held pages may then throw, see "Failed edits" in the behaviour documentation
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function insertPages(Document $source, ?array $indexes = null, ?int $index = null, bool $removeSecurity = false): void {}
@@ -465,11 +468,12 @@ final class Document implements \Countable, \IteratorAggregate
      *        PDFium cannot encrypt the result
      * @throws \ValueError when $indexes is empty or an index is outside 0..pageCount()-1
      * @throws \TypeError when an element is not an int
-     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false
+     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false, or
+     *         an edited page it copies cannot be written back
      * @throws FormatException when this document was opened lazily and its file could not be read in full
      * @throws MemoryException when the indexes would not fit under memory_limit, or PDFium cannot create
      *         the new document
-     * @throws PdfiumException when PDFium cannot import the pages
+     * @throws PdfiumException when PDFium cannot import the pages or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function extractPages(array $indexes, bool $removeSecurity = false): Document {}
@@ -487,11 +491,12 @@ final class Document implements \Countable, \IteratorAggregate
      *        encrypt the result
      * @throws \ValueError when a size is not finite or not above 0 once rounded to a float, or a count
      *         is below 1
-     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false
+     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false, or
+     *         an edited page cannot be written back
      * @throws FormatException when this document was opened lazily and its file could not be read in
      *         full
      * @throws PdfiumException when this document has no pages, or $columns and $rows are too large to
-     *         lay out
+     *         lay out, or PDFium cannot write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function nUp(float $width, float $height, int $columns, int $rows, bool $removeSecurity = false): Document {}
@@ -507,9 +512,10 @@ final class Document implements \Countable, \IteratorAggregate
      *        encrypt the result
      * @throws \ValueError when $documents is empty
      * @throws \TypeError when an element is not a Document
-     * @throws UnsupportedException when a document is encrypted and $removeSecurity is false
+     * @throws UnsupportedException when a document is encrypted and $removeSecurity is false, or an
+     *         edited page cannot be written back
      * @throws FormatException when a document was opened lazily and its file could not be read in full
-     * @throws PdfiumException when PDFium cannot import the pages
+     * @throws PdfiumException when PDFium cannot import the pages or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public static function merge(array $documents, bool $removeSecurity = false): Document {}
@@ -531,7 +537,8 @@ final class Document implements \Countable, \IteratorAggregate
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the serialised document would not fit under memory_limit
      * @throws FormatException when the document was opened lazily and its file could not be read in full
-     * @throws PdfiumException when PDFium cannot serialise the document
+     * @throws UnsupportedException when an edited page cannot be written back
+     * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null): void {}
@@ -550,7 +557,8 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws \ValueError when $version does not fit a 32-bit integer
      * @throws MemoryException when the serialised document would not fit under memory_limit
      * @throws FormatException when the document was opened lazily and its file could not be read in full
-     * @throws PdfiumException when PDFium cannot serialise the document
+     * @throws UnsupportedException when an edited page cannot be written back
+     * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null): string {}
@@ -1216,6 +1224,9 @@ final readonly class ContentMark
  * position unknown, every method throws PdfiumException saying so; after a failed edit, load the
  * document again.
  *
+ * Only one of several Pages for a page can edit its objects, and listing them throws once another
+ * flattens the page; see "Several Pages for one page" in the behaviour documentation.
+ *
  * @strict-properties
  * @not-serializable
  */
@@ -1662,9 +1673,35 @@ final class Page
      * @throws \ValueError when $index is outside 0..objectCount()-1
      * @throws FormatException when the page's object list or the object cannot be read
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws MemoryException when the object would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function object(int $index): PageObject {}
+
+    /**
+     * Removes the object at $index and returns it, detached, as PageObject::remove() does.
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when the page's object list or the object cannot be read
+     * @throws MemoryException when the detached object could not be kept under memory_limit
+     * @throws PdfiumException when the page was deleted or its position is unknown, another Page
+     *         refuses the edit, or PDFium cannot remove the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeObject(int $index): PageObject {}
+
+    /**
+     * Puts a removed object, from any page of this document, on this page at $index in drawing
+     * order, or on top when $index is null. Later objects move up one index.
+     *
+     * @throws \ValueError when $object is not detached or is gone, belongs to another document, or
+     *         $index is outside 0..objectCount()
+     * @throws FormatException when the page's object list cannot be read
+     * @throws PdfiumException when the page was deleted or its position is unknown, another Page
+     *         refuses the edit, or PDFium cannot insert the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function insertObject(PageObject $object, ?int $index = null): void {}
 
     /**
      * Adds an annotation of a type such as "Highlight" at the end of the page's list, in place. It
@@ -1717,7 +1754,9 @@ final class Page
      * Page, then throw. Other Page instances for this page lack the new content, so fetch them
      * again.
      *
-     * @throws PdfiumException when PDFium cannot flatten the page
+     * @throws UnsupportedException when the page was edited and cannot be written back
+     * @throws PdfiumException when PDFium cannot flatten the page or write its edits, another Page
+     *         refuses the edit, or the page was deleted or its position is unknown
      * @throws FormatException when PDFium cannot load the flattened page again; the Page then throws
      *         FormatException from every method except index(); fetch it again with Document::page()
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -2509,7 +2548,8 @@ final class FormField
 
 /**
  * The page's text as PDFium read it once. It keeps its page and document alive, and its methods
- * throw as the Page's do once the page is deleted or its position unknown.
+ * throw as the Page's do once the page is deleted or its position unknown. They also throw once a
+ * text object or form XObject is removed through its Page or one sharing its copy.
  *
  * @strict-properties
  * @not-serializable
@@ -2793,15 +2833,43 @@ final class Bitmap
 }
 
 /**
- * An object in a page's content: text, a path, an image, a shading or a form XObject. Read-only.
- * Objects come from Page::objects(), Page::object(), FormXObject::objects() and
+ * A blend mode for PageObject::setBlendMode(). Each value is the PDF name.
+ */
+enum BlendMode: string
+{
+    case Normal = 'Normal';
+    case Multiply = 'Multiply';
+    case Screen = 'Screen';
+    case Overlay = 'Overlay';
+    case Darken = 'Darken';
+    case Lighten = 'Lighten';
+    case ColorDodge = 'ColorDodge';
+    case ColorBurn = 'ColorBurn';
+    case HardLight = 'HardLight';
+    case SoftLight = 'SoftLight';
+    case Difference = 'Difference';
+    case Exclusion = 'Exclusion';
+    case Hue = 'Hue';
+    case Saturation = 'Saturation';
+    case Color = 'Color';
+    case Luminosity = 'Luminosity';
+}
+
+/**
+ * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
+ * from Page::objects(), Page::object(), Page::removeObject(), FormXObject::objects() and
  * FormXObject::object(); they cannot be created with new. An object keeps its page and document
  * alive. Each listing returns new objects, so two for the same content are not ==; compare what
  * they read, such as bounds().
  *
- * Once the object is gone, every method throws PdfiumException. It is gone when its page is
- * deleted, its position is unknown after a failed edit, or the page is flattened through the Page
- * that listed it. It follows its page when pages are moved, added or deleted.
+ * Edits reach the file when the page is written back, which can lose content or convert colours.
+ * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
+ * holds edits to the page, or once another Page wrote or flattened it.
+ *
+ * It follows its page when pages are moved, added or deleted. Once the object is gone, every
+ * method throws PdfiumException. It is gone when its page is deleted, its position is unknown after
+ * a failed edit, its page is flattened through the Page that listed it (or one sharing its copy),
+ * or PDFium failed to insert it.
  *
  * @strict-properties
  * @not-serializable
@@ -2859,7 +2927,31 @@ abstract class PageObject
     public function matrix(): Matrix {}
 
     /**
-     * The fill colour, or null when PDFium reports none, as it does for image and shading objects.
+     * Replaces the object's transformation matrix.
+     *
+     * @throws \ValueError when a value of $matrix is unset, not finite or outside 32-bit float
+     *         range
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium (as on a ShadingObject) or another
+     *         Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setMatrix(Matrix $matrix): void {}
+
+    /**
+     * Applies $matrix after the object's current matrix.
+     *
+     * @throws \ValueError when a value of $matrix or of the result is unset, not finite or outside
+     *         32-bit float range
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function transform(Matrix $matrix): void {}
+
+    /**
+     * The fill colour, or null when PDFium reports none, as it does for shading objects and images
+     * other than image masks.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -2867,12 +2959,34 @@ abstract class PageObject
     public function fillColor(): ?Color {}
 
     /**
-     * The stroke colour, or null when PDFium reports none, as it does for image and shading objects.
+     * Sets the fill colour, alpha included. It replaces a pattern fill.
+     *
+     * @throws \ValueError when a component of $color is unset or outside 0..255
+     * @throws UnsupportedException when the object is inside a form XObject, or fillColor() is null
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFillColor(Color $color): void {}
+
+    /**
+     * The stroke colour, or null when PDFium reports none, as it does for shading objects and
+     * images other than image masks.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function strokeColor(): ?Color {}
+
+    /**
+     * Sets the stroke colour, alpha included. It replaces a pattern stroke.
+     *
+     * @throws \ValueError when a component of $color is unset or outside 0..255
+     * @throws UnsupportedException when the object is inside a form XObject, or strokeColor() is
+     *         null
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setStrokeColor(Color $color): void {}
 
     /**
      * The stroke width; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading
@@ -2884,6 +2998,16 @@ abstract class PageObject
     public function strokeWidth(): float {}
 
     /**
+     * Sets the stroke width, clamped to 32-bit float range.
+     *
+     * @throws \ValueError when $width is negative or not finite
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setStrokeWidth(float $width): void {}
+
+    /**
      * The line join, one of the LINE_JOIN_* constants; 0 when PDFium reports none.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
@@ -2892,12 +3016,32 @@ abstract class PageObject
     public function lineJoin(): int {}
 
     /**
+     * Sets the line join, one of the LINE_JOIN_* constants.
+     *
+     * @throws \ValueError when $join is not 0, 1 or 2
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setLineJoin(int $join): void {}
+
+    /**
      * The line cap, one of the LINE_CAP_* constants; 0 when PDFium reports none.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function lineCap(): int {}
+
+    /**
+     * Sets the line cap, one of the LINE_CAP_* constants.
+     *
+     * @throws \ValueError when $cap is not 0, 1 or 2
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setLineCap(int $cap): void {}
 
     /**
      * The dash phase; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading objects.
@@ -2918,12 +3062,72 @@ abstract class PageObject
     public function dashArray(): array {}
 
     /**
+     * Sets the dash lengths (ints or floats) and phase together, clamped to 32-bit float range; an
+     * empty array makes the line solid.
+     *
+     * @throws \TypeError when an element of $lengths is not an int or float
+     * @throws \ValueError when a length is negative or not finite, every length rounds to 0, or
+     *         $phase is not finite
+     * @throws MemoryException when the lengths would not fit under memory_limit
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setDashPattern(array $lengths, float $phase = 0.0): void {}
+
+    /**
      * Whether the object contains transparency.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function hasTransparency(): bool {}
+
+    /**
+     * Sets the blend mode. There is no getter for it.
+     *
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBlendMode(BlendMode $mode): void {}
+
+    /**
+     * Whether the object is shown; false when it is hidden with setActive(false).
+     *
+     * @throws PdfiumException when the object is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isActive(): bool {}
+
+    /**
+     * Shows or hides the object. A hidden object is not drawn and is left out of the saved file.
+     *
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setActive(bool $active = true): void {}
+
+    /**
+     * Whether the object was removed (remove(), Page::removeObject()) and not inserted again.
+     *
+     * @throws PdfiumException when the object is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isDetached(): bool {}
+
+    /**
+     * Takes the object off its page and leaves it detached; Page::insertObject() puts it back.
+     * Later objects move down one index.
+     *
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws MemoryException when the detached object could not be kept under memory_limit
+     * @throws PdfiumException when the object is detached or gone, or PDFium or another Page
+     *         refuses the removal
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function remove(): void {}
 
     /**
      * The content marks (marked-content sequences) the object sits in, outermost first; empty when
@@ -2965,8 +3169,8 @@ final class TextObject extends PageObject
 final class PathObject extends PageObject {}
 
 /**
- * An image object. The extension does not expose its pixels; PDFium reports no fill or stroke
- * colour for it.
+ * An image object. The extension does not expose its pixels. PDFium reports no fill or stroke
+ * colour for it, unless it is an image mask, which paints with the fill colour.
  *
  * @strict-properties
  * @not-serializable
@@ -2987,7 +3191,7 @@ final class ImageObject extends PageObject
 
 /**
  * A shading (gradient) object. PDFium reports no fill or stroke colour and no matrix for it, so
- * matrix() throws FormatException.
+ * matrix() throws FormatException. setMatrix() throws on it; use transform().
  *
  * @strict-properties
  * @not-serializable
@@ -3032,7 +3236,19 @@ final class FormXObject extends PageObject
      * @throws \ValueError when $index is outside 0..objectCount()-1
      * @throws FormatException when PDFium cannot read the object
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws MemoryException when the object would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function object(int $index): PageObject {}
+
+    /**
+     * Always throws: objects inside a form XObject cannot be removed.
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when PDFium cannot read the object
+     * @throws UnsupportedException when $index is valid
+     * @throws PdfiumException when the object is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeObject(int $index): PageObject {}
 }
