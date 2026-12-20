@@ -28,26 +28,16 @@ Unreleased
 v0.6.0 (2026-12-12)
 -------------------
 
-.. rubric:: Features
-
-- Construct ``Color`` with ``new Color(int $red, int $green, int $blue, int $alpha = 255)``.
-- Enum ``BitmapFormat`` (``Gray``, ``Bgr``, ``Bgrx``, ``Bgra``), ``Bitmap::create()``,
-  ``fromPixels()``, ``format()``, ``stride()``, ``pixels()`` and ``fillRect()`` for creating,
-  inspecting and editing bitmaps.
-- ``Bitmap::toPage()`` and ``toPixel()``: convert between bitmap pixel coordinates and unrotated
-  PDF page points from a render-time transform snapshot.
-- Enum ``RenderTarget`` (``Screen``, ``Print``) and ``ColorScheme`` value class for path and text
-  recolouring.
-- ``Page::render()`` takes fractional ``float $dpi`` (``> 0`` to ``2400``) and an extra
-  clockwise ``int $rotation`` (``0``, ``90``, ``180`` or ``270``).
-- New ``Page::render()`` options: ``?Color $background`` (alpha below ``255`` returns
-  ``BitmapFormat::Bgra``), ``?ColorScheme $colorScheme`` with ``bool $fillToStroke``,
-  ``RenderTarget $target``, the smoothing flags ``bool $smoothText``, ``bool $smoothImages`` and
-  ``bool $smoothPaths``, ``bool $forceHalftone``, ``bool $limitImageCache``, ``?bool $forms``
-  (separating form widgets from non-widget annotations) and explicit ``?BitmapFormat $format``.
-- ``Page::renderWithMatrix()``: render a page into an explicit ``$width`` × ``$height`` bitmap
-  through an invertible ``Matrix`` transform (it draws no form widgets and takes no colour scheme)
-  with shared render options and ``Bitmap::toPage()`` / ``toPixel()`` coordinate mapping.
+- Create colours from RGBA values.
+- Create blank bitmaps or build them from raw pixels, read their format, stride and pixel bytes,
+  and fill rectangles.
+- Map between bitmap pixel coordinates and PDF page points.
+- Render pages at fractional DPI up to 2400, with extra rotation, a custom background colour or an
+  explicit pixel format.
+- Recolour rendered paths and text with a colour scheme (or stroke filled paths), and control
+  screen or print targeting, smoothing, halftoning, image caching and form widgets; see
+  :ref:`rendering`.
+- Render a page into a fixed-size bitmap through an affine transformation matrix.
 
 .. rubric:: Changes
 
@@ -61,32 +51,19 @@ v0.6.0 (2026-12-12)
 v0.5.0 (2026-12-06)
 -------------------
 
-.. rubric:: Features
-
-- ``Document::version()``, ``hasValidCrossReferenceTable()`` and ``trailerEnds()``: read the file's
-  PDF version, whether PDFium read its cross-reference table without rebuilding it, and where each
-  trailer ends.
-- ``Document::effectivePermissions()``: read permissions for the password used (everything allowed
-  when opened with the owner password).
-- ``Document::pageLabel()``, ``pageSize()`` and ``pageMode()``: read a page's label, a page's size
-  without loading it, and how the document asks to be shown; adds value class ``Size`` and enum
-  ``PageMode``.
-- ``Document::isLinearized()``: check whether the file was saved for fast web view.
-- ``Document::findBookmark()``: find the first outline entry matching a title, ignoring case.
-- ``Page::boundingBox()`` and ``hasTransparency()``: read the visible page area, and check whether
-  rendering needs an alpha channel (such as for a ``Screen`` blend mode).
-- ``Page::linkZOrderAt()`` and ``linkAnnotationAt()``: get the annotation index or ``Annotation``
-  of the topmost link at a point.
-- ``Attachment::setContents()`` and ``setDescription()``: replace an attachment's bytes or
-  description in place, keeping its index and name (``setContents()`` drops MIME subtype and
-  ``ModDate``; see :ref:`attachments`).
-- ``Attachment::hasKey()``, ``valueType()``, ``stringValue()`` and ``setStringValue()``: read and
-  write an embedded file's ``/Params`` dictionary by key, such as ``ModDate``.
-- Construct ``Matrix`` with ``new`` (identity by default) or ``Matrix::identity()``, and transform
-  with ``multiply()``, ``translate()``, ``scale()``, ``rotate()``, ``mirror()``, ``skew()``,
-  ``apply()``, ``applyToRect()`` and ``invert()``.
-- Constants ``Pdfium\PDFIUM_BUILD`` and ``Pdfium\VERSION``: the compiled PDFium build number and
-  the extension version.
+- Read a document's PDF version, whether it is linearised for fast web view, whether its
+  cross-reference table is valid, and where each trailer ends.
+- Read effective permissions for the password used, page labels, page sizes without loading pages,
+  and the document's initial page mode.
+- Find the first bookmark matching a title, ignoring case.
+- Read a page's visible bounding box and check whether it uses transparency.
+- Look up the topmost link annotation and its z-order index at a point on a page.
+- Replace an attachment's contents or description in place, and read or write keys in its
+  ``/Params`` dictionary; see :ref:`attachments`.
+- Build, combine and invert 2D transformation matrices (translate, scale, rotate, mirror and skew),
+  and apply them to points and rectangles.
+- Read the compiled PDFium build number and extension version from ``Pdfium\PDFIUM_BUILD`` and
+  ``Pdfium\VERSION``.
 
 .. rubric:: Changes
 
@@ -106,30 +83,22 @@ v0.5.0 (2026-12-06)
 v0.4.0 (2026-11-28)
 -------------------
 
-.. rubric:: Features
-
-- Forms: ``Document::formType()``, ``Page::formFields()``, ``Page::formFieldAt()``,
-  ``FormField::setValue()``, ``setChecked()``, ``select()``, ``Page::flatten()``, value classes
-  ``FormFieldOption`` and ``FormFieldFlags``, and enums ``FormType`` and ``FormFieldType``.
-- Annotations (reading): ``Page::annotationCount()``, ``annotations()``, ``annotation()``,
-  ``Annotation`` methods for type, index, rectangle, flags (``Annotation::FLAG_*``), colours,
-  border, quad points, vertices, line, ink strokes, dictionary keys, appearance streams
-  (``Annotation::APPEARANCE_*``), ``linkedAnnotation()``, ``link()`` and ``attachment()``, plus
-  value classes ``Point`` and ``Border`` (``Point`` and ``Quad`` constructible with ``new``).
-- Annotations (editing): ``Page::addAnnotation()`` (13 types), ``Page::removeAnnotation()``,
-  ``Annotation::remove()``, setters for rectangle, flags, colours, border, quad points, ink
-  strokes, string values, appearance streams (``setAppearance()``, ``clearAppearance()``), link
-  URIs (``setUri()``) and file attachments (``setAttachment()``). See :ref:`annotations`.
-- Page editing: ``Document::create()``, ``addPage()``, ``deletePage()``, ``insertPages()``,
-  ``movePages()``, ``nUp()``, ``Page::setRotation()``, and getters/setters for ``mediaBox()``,
-  ``cropBox()``, ``bleedBox()``, ``trimBox()`` and ``artBox()``.
-- ``Document::javaScripts()``: list scripts in the document's ``/JavaScript`` name tree as
-  ``JavaScript`` values, without running them.
-- ``Document::save()`` and ``toString()`` options ``incremental: true`` (append changes to the
-  original file) and ``version`` (PDF version in the file header).
-- ``Document::fromFile()`` option ``lazy: true``: read a local file on demand instead of loading it
-  whole into memory.
-- Ini setting ``pdfium.font_paths``: directories PDFium scans for fonts not embedded in a PDF.
+- Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes),
+  check the document's form type, and flatten a page's annotations and fields into page content;
+  see :ref:`forms`.
+- List and read annotations: rectangle, flags, colours, border, quad points, vertices, lines, ink
+  strokes, dictionary keys, appearance streams, linked annotations, links and attachments.
+- Add 13 types of annotations, and edit or remove annotations, including appearance streams, link
+  URIs and file attachments; see :ref:`annotations`.
+- Create blank documents, add, delete, import and move pages, lay out several pages on one sheet
+  (n-up), rotate pages, and read or set media, crop, bleed, trim and art boxes; see
+  :ref:`page-editing`.
+- List scripts in the document's JavaScript name tree without running them.
+- Save incrementally (appending changes to the original file) or with a specific PDF header
+  version.
+- Open local files lazily, reading them on demand instead of loading them whole into memory; see
+  :ref:`large-files`.
+- Configure search directories for non-embedded fonts with ``pdfium.font_paths``; see :ref:`fonts`.
 
 .. rubric:: Changes
 
@@ -152,29 +121,24 @@ v0.4.0 (2026-11-28)
 v0.3.0 (2026-11-21)
 -------------------
 
-.. rubric:: Features
-
-- ``Page::render()`` options ``region`` (render a ``Rect`` in points), ``annotations: false`` (skip
-  annotations and form fields), ``transparent: true`` (alpha in PNG; white in JPEG) and
-  ``grayscale: true`` (single-channel grey, or grey + alpha in transparent PNG).
-- ``Document::permanentId()`` and ``changingId()``: read the file's ``/ID`` identifiers.
-- Navigation: ``Document::bookmarks()``, ``Page::openAction()``, ``closeAction()``, ``links()``,
-  ``linkAt()``, and value classes ``Bookmark``, ``Link``, ``Quad``, ``Destination`` and ``Action``.
-- Attachments: ``Document::attachmentCount()``, ``attachments()``, ``attachment()``,
-  ``addAttachment()``, ``deleteAttachment()``, ``Attachment`` and ``AttachmentMetadata``.
-- Signatures: ``Document::signatureCount()``, ``signatures()`` and ``Signature``.
-- Accessibility: ``Document::isTagged()``, ``language()`` and ``setLanguage()``.
+- Render part of a page, skip annotations and form fields, render on a transparent background, or
+  render in grey.
+- Read the file's permanent and changing identifiers.
+- Read bookmarks, page open and close actions, and page links with their destinations and actions.
+- List, read, add and delete embedded files (attachments) and their metadata.
+- List digital signatures and read their details.
+- Check whether a document is tagged, and read or set its language.
 
 
 v0.2.0 (2026-11-15)
 -------------------
 
-.. rubric:: Features
-
-- ``Page::textPage()`` returning ``TextPage`` (reads page text once) with ``text()``,
-  ``charCount()``, ``chars()``, ``charIndexAt()``, ``textIn()``, ``textInEach()``, ``search()`` and
-  ``webLinks()``.
-- Value classes ``Rect``, ``Char``, ``Color``, ``Matrix``, ``TextMatch`` and ``WebLink``.
+- Read a page's text once and query it repeatedly.
+- Inspect characters on a page (or look up the character at a point), with their bounds, origin,
+  font, colours, angle and text matrix.
+- Extract text inside one or more rectangles; see :ref:`text-positions`.
+- Search page text with each match's character range, text and rectangles.
+- List URLs and email addresses written in page text.
 
 .. rubric:: Changes
 
@@ -186,8 +150,6 @@ v0.1.0 (2026-11-07)
 -------------------
 
 First release, built against PDFium ``chromium/8125``.
-
-.. rubric:: Features
 
 - Open PDFs from a file or string, with an optional password.
 - Read page count, metadata, permissions, page sizes, rotation and text.
