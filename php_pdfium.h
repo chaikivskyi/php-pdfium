@@ -383,6 +383,7 @@ void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
+void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what);
 
 void pdfium_attachment_free_obj(zend_object *obj);
 bool pdfium_attachment_slots_match(void);

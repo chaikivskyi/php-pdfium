@@ -438,6 +438,39 @@ ZEND_METHOD(Pdfium_PageObject, strokeColor)
 	color_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetStrokeColor);
 }
 
+typedef FPDF_BITMAP (*pattern_getter)(FPDF_DOCUMENT doc, FPDF_PAGEOBJECT obj);
+
+static void pattern_return(INTERNAL_FUNCTION_PARAMETERS, pattern_getter get, const char *what)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (!r->h) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	FPDF_BITMAP bmp = get(r->h->doc, r->obj);
+
+	if (!bmp) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	pdfium_bitmap_from_fpdf(return_value, bmp, what);
+}
+
+ZEND_METHOD(Pdfium_PageObject, fillPattern)
+{
+	pattern_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetRenderedFillPattern, "the fill pattern");
+}
+
+ZEND_METHOD(Pdfium_PageObject, strokePattern)
+{
+	pattern_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetRenderedStrokePattern, "the stroke pattern");
+}
+
 static void form_edit_throw(void)
 {
 	zend_throw_exception(pdfium_ce_unsupported_exception, "PDFium cannot save edits inside a form XObject", 0);

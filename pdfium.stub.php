@@ -2984,6 +2984,28 @@ abstract class PageObject
     public function setStrokeColor(Color $color): void {}
 
     /**
+     * The rendered fill tiling pattern as a Bitmap, or null when the object has none or PDFium
+     * cannot render it.
+     *
+     * @throws FormatException when PDFium returns an unreadable pattern bitmap
+     * @throws MemoryException when the pattern bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fillPattern(): ?Bitmap {}
+
+    /**
+     * The rendered stroke tiling pattern as a Bitmap, or null when the object has none or PDFium
+     * cannot render it.
+     *
+     * @throws FormatException when PDFium returns an unreadable pattern bitmap
+     * @throws MemoryException when the pattern bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function strokePattern(): ?Bitmap {}
+
+    /**
      * The stroke width; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading
      * objects.
      *

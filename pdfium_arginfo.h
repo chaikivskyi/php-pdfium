@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: f24f364083612af7fbab2d3b9147670e840a23f8 */
+ * Stub hash: 9152275a948048491f470ca46c33b7757ed0ddec */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -743,6 +743,11 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_setStrokeColor arginfo_class_Pdfium_PageObject_setFillColor
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageObject_fillPattern, 0, 0, Pdfium\\Bitmap, 1)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageObject_strokePattern arginfo_class_Pdfium_PageObject_fillPattern
+
 #define arginfo_class_Pdfium_PageObject_strokeWidth arginfo_class_Pdfium_Page_width
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setStrokeWidth, 0, 1, IS_VOID, 0)
@@ -1023,6 +1028,8 @@ ZEND_METHOD(Pdfium_PageObject, fillColor);
 ZEND_METHOD(Pdfium_PageObject, setFillColor);
 ZEND_METHOD(Pdfium_PageObject, strokeColor);
 ZEND_METHOD(Pdfium_PageObject, setStrokeColor);
+ZEND_METHOD(Pdfium_PageObject, fillPattern);
+ZEND_METHOD(Pdfium_PageObject, strokePattern);
 ZEND_METHOD(Pdfium_PageObject, strokeWidth);
 ZEND_METHOD(Pdfium_PageObject, setStrokeWidth);
 ZEND_METHOD(Pdfium_PageObject, lineJoin);
@@ -1397,6 +1404,8 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, setFillColor, arginfo_class_Pdfium_PageObject_setFillColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, strokeColor, arginfo_class_Pdfium_PageObject_strokeColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setStrokeColor, arginfo_class_Pdfium_PageObject_setStrokeColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, fillPattern, arginfo_class_Pdfium_PageObject_fillPattern, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, strokePattern, arginfo_class_Pdfium_PageObject_strokePattern, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, strokeWidth, arginfo_class_Pdfium_PageObject_strokeWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setStrokeWidth, arginfo_class_Pdfium_PageObject_setStrokeWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, lineJoin, arginfo_class_Pdfium_PageObject_lineJoin, ZEND_ACC_PUBLIC)
