@@ -1215,13 +1215,13 @@ Forms
 
    - a ``FormField`` throws "The form field is gone: its widget was removed or its page flattened";
    - an ``Annotation`` throws "The annotation was removed from its page";
-   - a ``PageObject`` listed through that ``Page`` throws "The page object is gone: its page was
-     flattened; list the objects again";
+   - a ``PageObject`` listed through that ``Page`` (or one sharing its copy) throws "The page object
+     is gone: its page was flattened; list the objects again";
    - a ``TextPage`` keeps the old text;
    - another ``Page`` for the same page lacks the flattened content: it renders the old fields or
      none, its ``text()`` and ``objects()`` lack the flattened content, its ``formFields()`` and
-     ``links()`` are empty, and its ``flatten()`` returns ``false``. Fetch the page again with
-     ``Document::page()``.
+     ``links()`` are empty, and it cannot edit its objects (see :ref:`page-copies`). Fetch the page
+     again with ``Document::page()``.
 
    A field repeated on other pages keeps its widgets there: they still read, fill and save. Until
    you reopen the saved document, their ``controlCount()`` and ``controlIndex()`` still count the
@@ -1247,8 +1247,8 @@ Page objects
 ------------
 
 :php:meth:`Page::objects <Pdfium\\Page::objects>` lists what a page's content draws: text, paths,
-images, shadings and form XObjects. The objects are read-only. They give a bounding box, a
-transformation matrix, colours, line style, transparency and the content marks they sit in.
+images, shadings and form XObjects. They give a bounding box, a transformation matrix, colours,
+line style, transparency and the content marks they sit in, and can be edited.
 
 **Coordinates.**
    An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
@@ -1271,17 +1271,33 @@ transformation matrix, colours, line style, transparency and the content marks t
    ``objects()`` is keyed by the index that ``object()`` takes, in drawing order (back to front).
    An entry PDFium cannot read is left out, so keys can skip numbers. Each call returns new
    objects, so two objects for the same content are not ``===`` or ``==``; compare what they read,
-   such as ``bounds()``. A form lists its own objects the same way.
+   such as ``bounds()``. Objects listed through ``Page``\ s on one copy share their state (see
+   :ref:`page-copies`). A form lists its own objects the same way.
 
 **Style.**
    The style methods read what PDFium reports, so some objects have no value:
 
-   - Image and shading objects have no fill or stroke colour (``null``). PDFium gives them a stroke
-     width and dash phase of ``1.0``.
+   - Image and shading objects have no fill or stroke colour (``null``), except an image mask,
+     which paints with the fill colour. PDFium gives image and shading objects a stroke width and
+     dash phase of ``1.0``.
    - Text and path objects default to black when no colour is set; a form object reports the
      colour state active where it was drawn, not the colours of its children.
    - When PDFium reports none, ``strokeWidth()`` and ``dashPhase()`` read ``0.0``, and
      ``lineJoin()`` and ``lineCap()`` read ``0``.
+
+**Editing.**
+   The setters change an object in place: ``render()`` and the getters show the change at once, and
+   the file gets it when the page is written back (see :ref:`page-write-back`). Objects inside a
+   :php:class:`FormXObject <Pdfium\\FormXObject>` cannot be edited, but the form object itself can.
+
+**Removing and moving.**
+   ``PageObject::remove()`` and ``Page::removeObject()`` take an object off its page and leave it
+   detached. ``Page::insertObject()`` puts it back, on any page of the same document. See the
+   example at :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
+
+   - After a remove or an insert, the indexes of later objects shift by one, while a list taken
+     before keeps its old keys. Work with the objects, not the indexes.
+   - Removing a text object or a form XObject puts the page's text pages out of date.
 
 **Lifetime.**
    An object keeps its page and document alive. It follows its page through page edits, as the
@@ -1290,9 +1306,8 @@ transformation matrix, colours, line style, transparency and the content marks t
    - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
      ``PdfiumException`` with the :php:class:`Page <Pdfium\\Page>`'s own message (see
      :ref:`page-editing`).
-   - Once ``flatten()`` changes a page, objects listed through that ``Page`` throw "The page object
-     is gone: its page was flattened; list the objects again". Objects listed through another
-     ``Page`` for the same page keep reading that ``Page``'s old content, as PDFium loaded it.
+   - Once ``flatten()`` changes a page, objects listed through that ``Page``, or a ``Page`` sharing
+     its copy, throw; see :ref:`forms`.
 
 **Content marks.**
    ``marks()`` returns the marked-content sequences around an object, outermost first. PDFium has
@@ -1327,9 +1342,91 @@ transformation matrix, colours, line style, transparency and the content marks t
 
 **Not covered.**
    - The extension does not list the page objects inside an annotation.
-   - It does not edit page objects: there is no way to add, remove, move or restyle one.
+   - It does not create page objects, move objects to another document or edit content marks.
    - It has no per-type readers: no text string, font or size for a text object, no path segments,
      no image pixels or filters, and no shading definition.
+
+
+.. _page-copies:
+
+Several Pages for one page
+--------------------------
+
+Each ``Page`` works on its own copy of the page's content and objects; annotations are shared.
+While a page has edits not yet written back, ``Document::page()`` and ``pages()`` return a
+``Page`` on the edited copy, which shares those edits. Otherwise they load a new copy.
+
+Only one copy of a page can hold object edits: a ``PageObject`` setter, ``remove()``,
+``Page::removeObject()``, ``Page::insertObject()`` or ``Page::flatten()``. Through any other copy,
+these throw ``PdfiumException``:
+
+- while another copy has edits not yet written back: edit through that ``Page``, or save first;
+- once another copy was written back or flattened: call ``Document::page()`` again. After a
+  flatten through another ``Page``, listing objects throws too.
+
+Rotation, boxes, annotations and form fields can still be changed through any copy, and reading
+an out-of-date copy shows the content as it was loaded.
+
+
+.. _page-write-back:
+
+Writing back edited pages
+-------------------------
+
+PDFium cannot write everything on a page back. The extension refuses to write an edited page when
+it can detect a loss; other losses happen without an error. A page that was not edited is never
+rewritten.
+
+**When pages are written.**
+   Edits stay in memory until one of these calls writes the edited pages it needs:
+
+   - ``Document::save()`` and ``toString()``: every edited page;
+   - ``Page::flatten()``: that page;
+   - ``nUp()`` and ``merge()``: every edited page of the documents they read;
+   - ``insertPages()`` and ``extractPages()``: the edited pages they copy.
+
+   Dropping the ``Page`` keeps its edits. Freeing the ``Document``, deleting the page, or a
+   :ref:`failed edit <failed-edits>` that leaves its position unknown drops them. When writing
+   fails, the call does nothing and the page stays edited.
+
+   Only the page's own objects are rewritten. Everything inside a form XObject is kept.
+
+**Refused content.**
+   An edited page is not written when its own objects include:
+
+   - shading objects (``sh``);
+   - text in a Type 3 font;
+   - clipping text (render modes 4 to 7);
+   - a tiling pattern colour that a path, text or image mask paints with.
+
+   The call throws ``UnsupportedException`` naming the page and the content. Hidden objects do not
+   count. Remove or hide those objects, or replace a pattern with ``setFillColor()`` or
+   ``setStrokeColor()``.
+
+**Converted colours.**
+   Every fill and stroke colour of an edited page's own objects is written as RGB, with 8-bit
+   precision. The page looks the same, but CMYK, grey, spot, ICCBased, Lab, Indexed and CalRGB
+   colours all become RGB. Colours set inside a form XObject are kept.
+
+**Lost content.**
+   These are lost without an error when an edited page is written back:
+
+   - inline images (``BI`` … ``EI``) among the page's own objects;
+   - soft masks, overprint and other graphics state, apart from opacity and blend mode;
+   - shading pattern colours (written as white) and tiling patterns PDFium cannot draw (grey);
+   - character and word spacing (``Tc``, ``Tw``), the miter limit, the rendering intent and
+     flatness;
+   - inline font dictionaries in the page's resources: their text falls back to a standard or
+     substitute font;
+   - pattern colours, font, spacing and render mode that a form XObject inherits from the page.
+
+   To keep such content, do not edit its page.
+
+**Pages with several content streams.**
+   Every stream of an edited page is rewritten, so all of them lose the content above. Each object
+   goes back into the stream it came from, so a change in drawing order across streams is lost. An
+   object moved in from another page can end up on top of the page even when inserted at index
+   ``0``.
 
 
 .. _page-editing:
@@ -1469,6 +1566,7 @@ producer (see ``insertPages()`` in :doc:`php_api`).
      copying one throws.
    - **Duplicate pages:** a page listed at two indexes is changed at both by ``setRotation()`` and
      box setters, while a ``Page`` held at the other index keeps its old size (as after a move).
+     Edit its objects through one index only: edits through the other are lost without an error.
    - **Looping page tree:** moving pages, ``addPage()`` and ``insertPages()`` can throw when the
      page tree points back into itself.
 
@@ -1547,7 +1645,7 @@ Rough memory needed:
    * - ``FormField::options()``
      - About 150 bytes per option and 5 bytes per character of the labels.
    * - ``Page::objects()``, ``FormXObject::objects()``
-     - About 100 bytes per object.
+     - About 200 bytes per object.
    * - ``PageObject::dashArray()``
      - About 36 bytes per dash length.
    * - ``PageObject::marks()``
@@ -1571,7 +1669,8 @@ PDFium builds some data in its own memory outside ``memory_limit``: a ``TextPage
 inside PDFium until you ``unset()`` it, and form field values (and text passed to ``setValue()``)
 are built in PDFium's memory, so a value of hundreds of megabytes can exhaust process memory before
 the extension can throw ``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
-and ``select()``, PDFium also loads every page holding a widget of that field.
+and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages, and
+detached page objects until the document is freed, stay in PDFium's memory too.
 
 .. note::
 

@@ -14,6 +14,7 @@ static void edit_failed_as(pdfium_doc_handle *h, bool order_lost, zend_class_ent
 		zend_throw_exception(ce, failure, 0);
 	} else {
 		pdfium_pages_lost(h);
+		pdfium_doc_drop_holds(h, false);
 		zend_throw_exception_ex(ce, 0,
 			"%s: the document's page order is now undefined; "
 			"load the document again",
@@ -50,6 +51,7 @@ ZEND_METHOD(Pdfium_Document, deletePage)
 	pdfium_leave();
 	if (after == before - 1) {
 		pdfium_pages_deleted(h, (int) index);
+		pdfium_doc_drop_holds(h, false);
 		return;
 	}
 	char failure[64];
@@ -170,6 +172,12 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 		}
 		RETURN_THROWS();
 	}
+	if (!pdfium_doc_write_back(src, indexes, n)) {
+		pdfium_leave();
+		pdfium_write_back_fail(src, src != h ? " of the source document" : "");
+		efree(indexes);
+		RETURN_THROWS();
+	}
 	bool imported, no_temporary = false;
 
 	if (src != h) {
@@ -195,6 +203,7 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 		after = FPDF_GetPageCount(h->doc);
 	}
 	pdfium_leave();
+	pdfium_doc_drop_holds(src, false);
 	efree(indexes);
 	if (no_temporary) {
 		pdfium_out_of_memory_throw("creating the temporary document for copying pages within this document");

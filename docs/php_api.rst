@@ -37,14 +37,16 @@ others as follows:
        :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
-       :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or read it from text,
-       bookmarks, annotations and page objects.
+       :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
+       :php:meth:`PageObject::setFillColor` or :php:meth:`PageObject::setStrokeColor`, or read it
+       from text, bookmarks, annotations and page objects.
    * - :php:class:`ColorScheme`
      - Create it with ``new`` from four :php:class:`Color` values and pass it to
        :php:meth:`Page::render`.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity` to pass to
-       :php:meth:`Page::renderWithMatrix`, or read :php:attr:`Char::matrix <Char::$matrix>` or
+       :php:meth:`Page::renderWithMatrix`, :php:meth:`PageObject::setMatrix` or
+       :php:meth:`PageObject::transform`, or read :php:attr:`Char::matrix <Char::$matrix>` or
        :php:meth:`PageObject::matrix`.
    * - Everything else
      - Get it from the document.
@@ -523,7 +525,7 @@ Documents
 
    .. php:method:: page(int $index) -> Page
 
-      Loads one page.
+      Loads one page. A page with unwritten edits comes with them; see :ref:`page-copies`.
 
       :param int $index: Page number, starting at 0.
       :rtype: Page
@@ -596,14 +598,16 @@ Documents
          outside ``$source``'s pages, or ``$index`` is out of range.
       :throws \\TypeError: An element of ``$indexes`` is not an int.
       :throws UnsupportedException: ``$source`` is another, encrypted document and
-         ``$removeSecurity`` is false.
+         ``$removeSecurity`` is false, or an edited page it copies holds
+         :ref:`refused content <page-write-back>`.
       :throws FormatException: ``$source`` or this document was opened with ``lazy: true`` and its
          file could not be read in full; a target that was not is left as it was. See
          :ref:`large-files`.
       :throws MemoryException: The indexes would not fit under ``memory_limit``, or PDFium cannot
          make the temporary copy that copying within this document needs.
-      :throws PdfiumException: PDFium cannot copy the pages, as can happen on a :ref:`damaged page
-         tree <damaged-page-trees>`; held pages may then throw, see
+      :throws PdfiumException: PDFium cannot write an edited page it copies, or cannot copy the
+         pages, as can happen on a :ref:`damaged page tree <damaged-page-trees>`; held pages may
+         then throw, see
          :ref:`failed edits <failed-edits>`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -654,12 +658,13 @@ Documents
       :rtype: Document
       :throws \\ValueError: The list is empty, or an index is out of range.
       :throws \\TypeError: An element is not an ``int``.
-      :throws UnsupportedException: This document is encrypted and ``$removeSecurity`` is ``false``.
+      :throws UnsupportedException: This document is encrypted and ``$removeSecurity`` is ``false``,
+         or an edited page it copies holds :ref:`refused content <page-write-back>`.
       :throws FormatException: This document was opened with ``lazy: true`` and its file could not
          be read in full; see :ref:`large-files`.
       :throws MemoryException: The indexes would not fit under ``memory_limit``, or PDFium cannot
          create the new document.
-      :throws PdfiumException: PDFium cannot copy the pages.
+      :throws PdfiumException: PDFium cannot copy the pages, or write an edited page it copies.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: nUp(float $width, float $height, int $columns, int $rows, bool $removeSecurity = false) -> Document
@@ -686,11 +691,12 @@ Documents
       :rtype: Document
       :throws \\ValueError: A size is not finite or not above 0 once rounded to a float, or a count
          is below 1.
-      :throws UnsupportedException: This document is encrypted and ``$removeSecurity`` is ``false``.
+      :throws UnsupportedException: This document is encrypted and ``$removeSecurity`` is ``false``,
+         or an edited page holds :ref:`refused content <page-write-back>`.
       :throws FormatException: This document was opened with ``lazy: true`` and its file could not
          be read in full; see :ref:`large-files`.
       :throws PdfiumException: This document has no pages, or ``$columns`` and ``$rows`` are too
-         large to lay out.
+         large to lay out, or PDFium cannot write an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:staticmethod:: merge(array $documents, bool $removeSecurity = false) -> Document
@@ -706,11 +712,12 @@ Documents
       :rtype: Document
       :throws \\ValueError: The list is empty.
       :throws \\TypeError: An element is not a ``Document``.
-      :throws UnsupportedException: A document is encrypted and ``$removeSecurity`` is ``false``.
+      :throws UnsupportedException: A document is encrypted and ``$removeSecurity`` is ``false``, or
+         an edited page holds :ref:`refused content <page-write-back>`.
       :throws FormatException: A document was opened with ``lazy: true`` and its file could not be
          read in full; see :ref:`large-files`.
       :throws MemoryException: PDFium cannot create the new document.
-      :throws PdfiumException: PDFium cannot copy the pages.
+      :throws PdfiumException: PDFium cannot copy the pages, or write an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null) -> string
@@ -731,7 +738,8 @@ Documents
       :throws MemoryException: The result would not fit under ``memory_limit``.
       :throws FormatException: The document was opened with ``lazy: true`` and its file could not
          be read in full; see :ref:`large-files`.
-      :throws PdfiumException: PDFium cannot write the document.
+      :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
+      :throws PdfiumException: PDFium cannot write the document or an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null) -> void
@@ -753,7 +761,8 @@ Documents
       :throws MemoryException: The result would not fit under ``memory_limit``.
       :throws FormatException: The document was opened with ``lazy: true`` and its file could not
          be read in full; see :ref:`large-files`.
-      :throws PdfiumException: PDFium cannot write the document.
+      :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
+      :throws PdfiumException: PDFium cannot write the document or an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
@@ -938,6 +947,9 @@ Pages
 
    Once its page is deleted, or a failed edit leaves its position unknown, every method throws
    :php:exc:`PdfiumException`; see :ref:`page-editing`.
+
+   Only one of several ``Page``\ s for a page can edit its objects, and listing them throws once
+   another flattens the page; see :ref:`page-copies`.
 
    .. php:method:: index() -> int
 
@@ -1407,6 +1419,41 @@ Pages
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the page's object list or the object.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws MemoryException: The object would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: removeObject(int $index) -> PageObject
+
+      Removes the object at ``$index`` and returns it, detached, as :php:meth:`PageObject::remove`
+      does.
+
+      .. code-block:: php
+
+         $o = $page->removeObject(2);
+         $page->insertObject($o, 0); // now drawn first, under the others
+
+      :param int $index: Object number, starting at 0.
+      :rtype: PageObject
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the page's object list or the object.
+      :throws MemoryException: The detached object could not be kept under ``memory_limit``.
+      :throws PdfiumException: The page is deleted or its position unknown, another ``Page``
+         refuses the edit (see :ref:`page-copies`), or PDFium cannot remove the object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: insertObject(PageObject $object, ?int $index = null) -> void
+
+      Puts a removed object, from any page of this document, on this page at ``$index`` in drawing
+      order. Later objects move up one index.
+
+      :param PageObject $object: A removed object: :php:meth:`PageObject::isDetached` is ``true``.
+      :param ?int $index: Where to insert it, from 0 to :php:meth:`objectCount`; ``null`` puts it
+         on top (drawn last).
+      :throws \\ValueError: The object is not detached or is gone, belongs to another document, or
+         the index is out of range.
+      :throws FormatException: PDFium cannot read the page's object list.
+      :throws PdfiumException: The page is deleted or its position unknown, another ``Page``
+         refuses the edit (see :ref:`page-copies`), or PDFium cannot insert the object.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Forms
@@ -1461,8 +1508,10 @@ Pages
       :param bool $forPrint: Keep only annotations flagged for printing.
       :returns: ``false`` when the page has nothing to flatten.
       :rtype: bool
-      :throws PdfiumException: PDFium cannot flatten the page, or the page was deleted or its
-         position is unknown after a failed edit.
+      :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
+      :throws PdfiumException: PDFium cannot flatten the page or write its edits, the page is
+         deleted or its position unknown, or another ``Page`` refuses the edit (see
+         :ref:`page-copies`).
       :throws FormatException: PDFium cannot load the flattened page again; every later call on this
          ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
          :php:meth:`Document::page`.
@@ -1522,17 +1571,21 @@ Page objects
 .. php:class:: PageObject
 
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
-   :php:meth:`FormXObject::objects` or :php:meth:`FormXObject::object`. It is read-only and
-   abstract: ``new`` does not work, and an object is one of the six subclasses below. It keeps its
-   page and document alive.
+   :php:meth:`Page::removeObject`, :php:meth:`FormXObject::objects` or
+   :php:meth:`FormXObject::object`. It is abstract: ``new`` does not work, and an object is one of
+   the six subclasses below. It keeps its page and document alive.
 
    Each call that lists objects returns new ones, so two objects for the same content are not
    ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
 
-   Once the object is gone, every method throws :php:exc:`PdfiumException`. It is gone when its
-   page is deleted, its position is unknown after a failed edit, or the page is flattened with
-   :php:meth:`Page::flatten` through the :php:class:`Page` that listed it. It follows its page when
-   pages are moved, added or deleted. See :ref:`page-objects`.
+   Edits reach the file when the page is written back, which can lose content or convert colours;
+   see :ref:`page-write-back`. An edit throws :php:exc:`PdfiumException` while another ``Page``
+   holds edits to the page, or once another ``Page`` wrote or flattened it; see :ref:`page-copies`.
+
+   It follows its page when pages are moved, added or deleted. Once the object is gone, every
+   method throws :php:exc:`PdfiumException`. It is gone when its page is deleted, its position is
+   unknown after a failed edit, its page is flattened through the :php:class:`Page` that listed it
+   (or one sharing its copy), or PDFium failed to insert it. See :ref:`page-objects`.
 
    The values of :php:meth:`lineJoin`:
 
@@ -1596,24 +1649,69 @@ Page objects
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setMatrix(Matrix $matrix) -> void
+
+      Replaces the object's transformation matrix.
+
+      :param Matrix $matrix: The new matrix.
+      :throws \\ValueError: A value of ``$matrix`` is unset, not finite or outside 32-bit float
+         range.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium (as on a :php:class:`ShadingObject`)
+         or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: transform(Matrix $matrix) -> void
+
+      Applies ``$matrix`` after the object's current matrix.
+
+      :param Matrix $matrix: The matrix to apply.
+      :throws \\ValueError: A value of ``$matrix`` or of the result is unset, not finite or
+         outside 32-bit float range.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. rubric:: Style
 
    .. php:method:: fillColor() -> ?Color
 
-      Returns the fill colour, or ``null`` when PDFium reports none, as it does for image and
-      shading objects.
+      Returns the fill colour, or ``null`` when PDFium reports none, as it does for shading objects
+      and images other than image masks.
 
       :rtype: ?Color
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setFillColor(Color $color) -> void
+
+      Sets the fill colour, alpha included. It replaces a pattern fill.
+
+      :param Color $color: The new fill colour.
+      :throws \\ValueError: A component of ``$color`` is unset or outside 0..255.
+      :throws UnsupportedException: The object is inside a form XObject, or :php:meth:`fillColor`
+         is ``null``.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: strokeColor() -> ?Color
 
-      Returns the stroke colour, or ``null`` when PDFium reports none, as it does for image and
-      shading objects.
+      Returns the stroke colour, or ``null`` when PDFium reports none, as it does for shading
+      objects and images other than image masks.
 
       :rtype: ?Color
       :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setStrokeColor(Color $color) -> void
+
+      Sets the stroke colour, alpha included. It replaces a pattern stroke.
+
+      :param Color $color: The new stroke colour.
+      :throws \\ValueError: A component of ``$color`` is unset or outside 0..255.
+      :throws UnsupportedException: The object is inside a form XObject, or
+         :php:meth:`strokeColor` is ``null``.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: strokeWidth() -> float
@@ -1625,6 +1723,16 @@ Page objects
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setStrokeWidth(float $width) -> void
+
+      Sets the stroke width. A width beyond 32-bit float range is clamped to it.
+
+      :param float $width: The new width.
+      :throws \\ValueError: ``$width`` is negative or not finite.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: lineJoin() -> int
 
       Returns the line join, one of the ``LINE_JOIN_*`` constants, or ``0`` when PDFium reports
@@ -1634,12 +1742,32 @@ Page objects
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setLineJoin(int $join) -> void
+
+      Sets the line join.
+
+      :param int $join: One of the ``LINE_JOIN_*`` constants.
+      :throws \\ValueError: ``$join`` is not 0, 1 or 2.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: lineCap() -> int
 
       Returns the line cap, one of the ``LINE_CAP_*`` constants, or ``0`` when PDFium reports none.
 
       :rtype: int
       :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setLineCap(int $cap) -> void
+
+      Sets the line cap.
+
+      :param int $cap: One of the ``LINE_CAP_*`` constants.
+      :throws \\ValueError: ``$cap`` is not 0, 1 or 2.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: dashPhase() -> float
@@ -1660,12 +1788,74 @@ Page objects
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setDashPattern(array $lengths, float $phase = 0.0) -> void
+
+      Sets the dash lengths and phase together; an empty array makes the line solid. Values beyond
+      32-bit float range are clamped to it.
+
+      :param float[] $lengths: The dash and gap lengths, as ints or floats.
+      :param float $phase: Where in the pattern the line starts; it may be negative.
+      :throws \\TypeError: An element of ``$lengths`` is not an int or float.
+      :throws \\ValueError: A length is negative or not finite, every length rounds to 0, or
+         ``$phase`` is not finite.
+      :throws MemoryException: The lengths would not fit under ``memory_limit``.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: hasTransparency() -> bool
 
       Returns whether the object contains transparency.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setBlendMode(BlendMode $mode) -> void
+
+      Sets the blend mode. There is no getter for it.
+
+      :param BlendMode $mode: The new blend mode.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. rubric:: Visibility and removal
+
+   .. php:method:: isActive() -> bool
+
+      Returns whether the object is shown: ``false`` when it is hidden with :php:meth:`setActive`.
+
+      :rtype: bool
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setActive(bool $active = true) -> void
+
+      Shows or hides the object. A hidden object is not drawn and is left out of the saved file.
+
+      :param bool $active: ``true`` to show the object, ``false`` to hide it.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: isDetached() -> bool
+
+      Returns whether the object was removed and not inserted again.
+
+      :rtype: bool
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: remove() -> void
+
+      Takes the object off its page and leaves it detached; :php:meth:`Page::insertObject` puts it
+      back. Later objects move down one index. See :ref:`page-objects`.
+
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws MemoryException: The detached object could not be kept under ``memory_limit``.
+      :throws PdfiumException: The object is detached or gone, or PDFium or another ``Page`` refuses
+         the removal.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Content marks
@@ -1712,7 +1902,8 @@ Page objects
 .. php:class:: ImageObject
 
    An image object. Extends :php:class:`PageObject`; the extension does not expose its pixels.
-   PDFium reports no fill or stroke colour for it.
+   PDFium reports no fill or stroke colour for it, unless it is an image mask, which paints with
+   the fill colour.
 
    .. php:method:: rotatedBounds() -> Quad
 
@@ -1728,8 +1919,9 @@ Page objects
 .. php:class:: ShadingObject
 
    A shading (gradient) object. Extends :php:class:`PageObject`, with no methods of its own. PDFium
-   reports no fill or stroke colour and no matrix for it (:php:meth:`~PageObject::matrix` throws
-   :php:exc:`FormatException`).
+   reports no fill or stroke colour for it, and no matrix: :php:meth:`~PageObject::matrix` throws
+   :php:exc:`FormatException`. :php:meth:`~PageObject::setMatrix` throws on it; use
+   :php:meth:`~PageObject::transform`.
 
 
 .. php:class:: UnknownObject
@@ -1784,7 +1976,28 @@ Page objects
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the object.
       :throws PdfiumException: The object is gone.
+      :throws MemoryException: The object would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: removeObject(int $index) -> PageObject
+
+      Always throws: objects inside a form XObject cannot be removed.
+
+      :param int $index: Object number, starting at 0.
+      :rtype: PageObject
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the object.
+      :throws UnsupportedException: The index is valid.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: BlendMode
+
+   A string-backed enum of blend modes for :php:meth:`PageObject::setBlendMode`. Each value is the
+   PDF name: ``Normal``, ``Multiply``, ``Screen``, ``Overlay``, ``Darken``, ``Lighten``,
+   ``ColorDodge``, ``ColorBurn``, ``HardLight``, ``SoftLight``, ``Difference``, ``Exclusion``,
+   ``Hue``, ``Saturation``, ``Color`` and ``Luminosity``.
 
 
 .. php:class:: ContentMark
@@ -1816,6 +2029,10 @@ Text
    Once :php:meth:`Document::deletePage` removes its page, or a failed edit leaves the page's
    position unknown, every method throws :php:exc:`PdfiumException` with the same message as the
    :php:class:`Page`'s methods. See :ref:`text-positions`.
+
+   Once a text object or form XObject is removed through its :php:class:`Page` or one sharing its
+   copy, the text page is out of date: every method throws :php:exc:`PdfiumException`. Call
+   :php:meth:`Page::textPage` again.
 
    .. php:method:: text() -> string
 

@@ -46,6 +46,11 @@ typedef struct pdfium_doc_handle {
 	struct pdfium_page_handle *pages;
 	uint64_t annotation_removals;
 	uint64_t form_changes;
+	// pdfium_object_record per wrapped FPDF_PAGEOBJECT.
+	HashTable objects;
+	// Objects removed from their page, owned by us until reinserted or the document is freed.
+	HashTable detached;
+	bool document_alive;
 } pdfium_doc_handle;
 
 typedef enum { PDFIUM_PAGE_PLACED, PDFIUM_PAGE_DELETED, PDFIUM_PAGE_LOST } pdfium_page_state;
@@ -59,6 +64,12 @@ typedef struct pdfium_page_handle {
 	uint32_t refs;
 	int index;
 	pdfium_page_state state;
+	// held: the Document holds a ref on this handle until its edits are written back.
+	bool dirty, held;
+	// Another copy of the page was written since this one loaded; writing this one would undo that.
+	bool outdated;
+	// Text and form objects removed; a text page made before a removal is out of date.
+	uint64_t text_removals;
 	struct pdfium_page_handle *prev, *next;
 } pdfium_page_handle;
 
@@ -99,6 +110,7 @@ typedef struct {
 typedef struct {
 	pdfium_page_handle *ph;
 	FPDF_TEXTPAGE tp;
+	uint64_t text_removals;
 	zend_object std;
 } pdfium_text_page;
 typedef struct {
@@ -116,9 +128,23 @@ typedef struct {
 	bool removed;
 	zend_object std;
 } pdfium_annotation;
-typedef struct {
-	pdfium_page_handle *ph;
+// On a page (ph), inside a form XObject (parent), or detached (neither). Each pointer holds a ref.
+typedef struct pdfium_object_record {
+	// NULL once PDFium freed it.
 	FPDF_PAGEOBJECT obj;
+	pdfium_doc_handle *h;
+	pdfium_page_handle *ph;
+	struct pdfium_object_record *parent;
+	uint32_t refs;
+} pdfium_object_record;
+
+static inline bool pdfium_object_record_detached(const pdfium_object_record *r)
+{
+	return !r->ph && !r->parent;
+}
+
+typedef struct {
+	pdfium_object_record *rec;
 	zend_object std;
 } pdfium_page_object;
 typedef struct {
@@ -144,6 +170,7 @@ extern zend_class_entry *pdfium_ce_page_iterator;
 extern zend_class_entry *pdfium_ce_text_page;
 extern zend_class_entry *pdfium_ce_bitmap;
 extern zend_class_entry *pdfium_ce_bitmap_format;
+extern zend_class_entry *pdfium_ce_blend_mode;
 extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
 extern zend_class_entry *pdfium_ce_attachment_metadata;
@@ -379,7 +406,26 @@ FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
+pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
+	pdfium_object_record *parent);
+void pdfium_object_record_release(pdfium_object_record *r);
+pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
+bool pdfium_object_record_reserve(pdfium_doc_handle *h);
+void pdfium_object_record_detach(pdfium_object_record *r);
+void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
+void pdfium_object_record_forget(pdfium_object_record *r);
 bool pdfium_page_object_slots_match(void);
+
+bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
+pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index);
+bool pdfium_page_edit_refused(const pdfium_page_handle *ph);
+void pdfium_page_edit_refused_throw(const pdfium_page_handle *ph);
+void pdfium_page_outdate_others(pdfium_page_handle *ph);
+void pdfium_page_mark_dirty(pdfium_page_handle *ph);
+bool pdfium_page_write_back(pdfium_page_handle *ph);
+bool pdfium_doc_write_back(pdfium_doc_handle *h, const int *indexes, uint32_t n);
+void pdfium_write_back_fail(pdfium_doc_handle *h, const char *of);
+void pdfium_doc_drop_holds(pdfium_doc_handle *h, bool dirty_too);
 
 void pdfium_form_field_free_obj(zend_object *obj);
 bool pdfium_form_slots_match(void);

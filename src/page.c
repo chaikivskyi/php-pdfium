@@ -71,7 +71,7 @@ int pdfium_page_rotation(FPDF_PAGE page)
 	return rotation < 0 || rotation > 3 ? 0 : rotation;
 }
 
-static bool placed_at(const pdfium_page_handle *ph, int index)
+bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index)
 {
 	return ph->state == PDFIUM_PAGE_PLACED && ph->index == index;
 }
@@ -209,7 +209,7 @@ static void page_box_set(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
 		RETURN_THROWS();
 	}
 	for (pdfium_page_handle *other = ph->h->pages; other; other = other->next) {
-		if (placed_at(other, ph->index)) {
+		if (pdfium_page_placed_at(other, ph->index)) {
 			kind->set(other->page, box[RECT_LEFT], box[RECT_BOTTOM], box[RECT_RIGHT], box[RECT_TOP]);
 		}
 	}
@@ -235,7 +235,7 @@ ZEND_METHOD(Pdfium_Page, setRotation)
 		RETURN_THROWS();
 	}
 	for (pdfium_page_handle *other = ph->h->pages; other; other = other->next) {
-		if (placed_at(other, ph->index)) {
+		if (pdfium_page_placed_at(other, ph->index)) {
 			FPDFPage_SetRotation(other->page, (int) (degrees / 90));
 		}
 	}
@@ -335,6 +335,18 @@ zend_object *pdfium_page_attach(zend_object *obj, FPDF_PAGE page, int index)
 	return obj;
 }
 
+// A new Page shares this copy so it sees the unwritten edits. There is at most one: edits through
+// another copy are refused.
+pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index)
+{
+	for (pdfium_page_handle *ph = h->pages; ph; ph = ph->next) {
+		if (ph->dirty && pdfium_page_placed_at(ph, index)) {
+			return ph;
+		}
+	}
+	return NULL;
+}
+
 zend_object *pdfium_page_load(pdfium_doc_handle *h, zend_long index, int *page_count)
 {
 	zend_object *obj = pdfium_page_new(h);
@@ -345,9 +357,19 @@ zend_object *pdfium_page_load(pdfium_doc_handle *h, zend_long index, int *page_c
 	}
 	*page_count = FPDF_GetPageCount(h->doc);
 	bool in_range = index >= 0 && index < *page_count;
-	FPDF_PAGE page = in_range ? FPDF_LoadPage(h->doc, (int) index) : NULL;
+	pdfium_page_handle *edited = in_range ? pdfium_page_edited_copy(h, (int) index) : NULL;
+	FPDF_PAGE page = in_range && !edited ? FPDF_LoadPage(h->doc, (int) index) : NULL;
 
 	pdfium_leave();
+	if (edited) {
+		pdfium_page *p = pdfium_page_from_obj(obj);
+
+		// The unused handle has no page, so releasing it does not enter PDFium.
+		pdfium_page_handle_release(p->ph);
+		p->ph = edited;
+		pdfium_page_handle_addref(edited);
+		return obj;
+	}
 	if (!page) {
 		OBJ_RELEASE(obj);
 		if (in_range) {
@@ -365,7 +387,9 @@ void pdfium_pages_deleted(pdfium_doc_handle *h, int index)
 			continue;
 		}
 		if (ph->index == index) {
+			// The caller drops the Document's hold.
 			ph->state = PDFIUM_PAGE_DELETED;
+			ph->dirty = false;
 		} else if (ph->index > index) {
 			ph->index--;
 		}
@@ -412,7 +436,9 @@ void pdfium_pages_lost(pdfium_doc_handle *h)
 {
 	for (pdfium_page_handle *ph = h->pages; ph; ph = ph->next) {
 		if (ph->state == PDFIUM_PAGE_PLACED) {
+			// The caller drops the Document's hold.
 			ph->state = PDFIUM_PAGE_LOST;
+			ph->dirty = false;
 		}
 	}
 }
@@ -535,7 +561,7 @@ ZEND_METHOD(Pdfium_PageIterator, current)
 	if (!Z_ISUNDEF(it->current)) {
 		pdfium_page_handle *ph = pdfium_page_from_obj(Z_OBJ(it->current))->ph;
 
-		if (placed_at(ph, it->index)) {
+		if (pdfium_page_placed_at(ph, it->index)) {
 			RETURN_COPY(&it->current);
 		}
 		iterator_drop_current(it);
