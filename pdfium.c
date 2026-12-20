@@ -15,6 +15,8 @@ zend_class_entry *pdfium_ce_page_iterator;
 zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
 zend_class_entry *pdfium_ce_bitmap_format;
+zend_class_entry *pdfium_ce_line_join;
+zend_class_entry *pdfium_ce_line_cap;
 zend_class_entry *pdfium_ce_blend_mode;
 zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
@@ -249,6 +251,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page->create_object = text_page_create;
 
 	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
+	pdfium_ce_line_join = register_class_Pdfium_LineJoin();
+	pdfium_ce_line_cap = register_class_Pdfium_LineCap();
 	pdfium_ce_blend_mode = register_class_Pdfium_BlendMode();
 	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();

@@ -625,35 +625,60 @@ ZEND_METHOD(Pdfium_PageObject, setStrokeWidth)
 	edit_done(r, FPDFPageObj_SetStrokeWidth(r->obj, pdfium_float_side(width) + 0.0f), "stroke width");
 }
 
-typedef FPDF_BOOL (*style_setter)(FPDF_PAGEOBJECT obj, int style);
+typedef struct {
+	int (*get)(FPDF_PAGEOBJECT obj);
+	FPDF_BOOL (*set)(FPDF_PAGEOBJECT obj, int style);
+	zend_class_entry **ce;
+	const char *const *cases;
+	size_t count;
+	const char *what;
+} line_style_kind;
 
-static void line_style_set(INTERNAL_FUNCTION_PARAMETERS, style_setter set, const char *what)
+static const char *const line_join_cases[] = {"Miter", "Round", "Bevel"};
+static const char *const line_cap_cases[] = {"Butt", "Round", "ProjectingSquare"};
+
+static const line_style_kind line_join_kind = {
+	.get = FPDFPageObj_GetLineJoin,
+	.set = FPDFPageObj_SetLineJoin,
+	.ce = &pdfium_ce_line_join,
+	.cases = line_join_cases,
+	.count = sizeof(line_join_cases) / sizeof(line_join_cases[0]),
+	.what = "line join",
+};
+static const line_style_kind line_cap_kind = {
+	.get = FPDFPageObj_GetLineCap,
+	.set = FPDFPageObj_SetLineCap,
+	.ce = &pdfium_ce_line_cap,
+	.cases = line_cap_cases,
+	.count = sizeof(line_cap_cases) / sizeof(line_cap_cases[0]),
+	.what = "line cap",
+};
+
+static void line_style_set(INTERNAL_FUNCTION_PARAMETERS, const line_style_kind *kind)
 {
-	zend_long style;
+	zend_object *style_obj;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-	Z_PARAM_LONG(style)
+	Z_PARAM_OBJ_OF_CLASS(style_obj, *kind->ce)
 	ZEND_PARSE_PARAMETERS_END();
-	if (style < 0 || style > 2) {
-		zend_argument_value_error(1, "must be between 0 and 2");
-		RETURN_THROWS();
-	}
+
+	int style = pdfium_case_index(kind->cases, kind->count, Z_STR_P(zend_enum_fetch_case_name(style_obj)));
 	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	edit_done(r, set(r->obj, (int) style), what);
+	edit_done(r, kind->set(r->obj, style), kind->what);
 }
 
 ZEND_METHOD(Pdfium_PageObject, setLineJoin)
 {
-	line_style_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_SetLineJoin, "line join");
+	line_style_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &line_join_kind);
 }
 
 ZEND_METHOD(Pdfium_PageObject, setLineCap)
 {
-	line_style_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_SetLineCap, "line cap");
+	line_style_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, &line_cap_kind);
 }
 
 static bool dash_lengths(HashTable *ht, float *dashes)
@@ -730,6 +755,25 @@ ZEND_METHOD(Pdfium_PageObject, setDashPattern)
 
 	efree(dashes);
 	edit_done(r, ok, "dash pattern");
+}
+
+ZEND_METHOD(Pdfium_PageObject, setDashPhase)
+{
+	double phase;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_DOUBLE(phase)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!zend_finite(phase)) {
+		zend_argument_value_error(1, "must be finite");
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	edit_done(r, FPDFPageObj_SetDashPhase(r->obj, pdfium_float_side(phase) + 0.0f), "dash phase");
 }
 
 ZEND_METHOD(Pdfium_PageObject, setBlendMode)
@@ -810,9 +854,7 @@ ZEND_METHOD(Pdfium_PageObject, dashPhase)
 	float_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetDashPhase);
 }
 
-typedef int (*style_getter)(FPDF_PAGEOBJECT obj);
-
-static void line_style_return(INTERNAL_FUNCTION_PARAMETERS, style_getter get)
+static void line_style_return(INTERNAL_FUNCTION_PARAMETERS, const line_style_kind *kind)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 	pdfium_object_record *r = page_object_enter(ZEND_THIS);
@@ -820,20 +862,20 @@ static void line_style_return(INTERNAL_FUNCTION_PARAMETERS, style_getter get)
 	if (!r) {
 		RETURN_THROWS();
 	}
-	int style = get(r->obj);
+	int style = kind->get(r->obj);
 
 	pdfium_leave();
-	RETURN_LONG(style < 0 || style > 2 ? 0 : style);
+	RETURN_OBJ_COPY(zend_enum_get_case_cstr(*kind->ce, pdfium_case_name(kind->cases, kind->count, style)));
 }
 
 ZEND_METHOD(Pdfium_PageObject, lineJoin)
 {
-	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetLineJoin);
+	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, &line_join_kind);
 }
 
 ZEND_METHOD(Pdfium_PageObject, lineCap)
 {
-	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetLineCap);
+	line_style_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, &line_cap_kind);
 }
 
 ZEND_METHOD(Pdfium_PageObject, dashArray)

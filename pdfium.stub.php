@@ -2833,6 +2833,26 @@ final class Bitmap
 }
 
 /**
+ * The join style between stroked line segments, matching PDFium's FPDF_LINEJOIN_* constants.
+ */
+enum LineJoin
+{
+    case Miter;
+    case Round;
+    case Bevel;
+}
+
+/**
+ * The cap style at the ends of stroked open paths, matching PDFium's FPDF_LINECAP_* constants.
+ */
+enum LineCap
+{
+    case Butt;
+    case Round;
+    case ProjectingSquare;
+}
+
+/**
  * A blend mode for PageObject::setBlendMode(). Each value is the PDF name.
  */
 enum BlendMode: string
@@ -2877,31 +2897,6 @@ enum BlendMode: string
 abstract class PageObject
 {
     final private function __construct() {}
-
-    /**
-     * @var int
-     */
-    public const LINE_JOIN_MITER = 0;
-    /**
-     * @var int
-     */
-    public const LINE_JOIN_ROUND = 1;
-    /**
-     * @var int
-     */
-    public const LINE_JOIN_BEVEL = 2;
-    /**
-     * @var int
-     */
-    public const LINE_CAP_BUTT = 0;
-    /**
-     * @var int
-     */
-    public const LINE_CAP_ROUND = 1;
-    /**
-     * @var int
-     */
-    public const LINE_CAP_PROJECTING_SQUARE = 2;
 
     /**
      * The object's bounding box. For an object on the page this is in page space; for an object
@@ -3008,40 +3003,38 @@ abstract class PageObject
     public function setStrokeWidth(float $width): void {}
 
     /**
-     * The line join, one of the LINE_JOIN_* constants; 0 when PDFium reports none.
+     * The line join; LineJoin::Miter when PDFium reports none.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function lineJoin(): int {}
+    public function lineJoin(): LineJoin {}
 
     /**
-     * Sets the line join, one of the LINE_JOIN_* constants.
+     * Sets the line join.
      *
-     * @throws \ValueError when $join is not 0, 1 or 2
      * @throws UnsupportedException when the object is inside a form XObject
      * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function setLineJoin(int $join): void {}
+    public function setLineJoin(LineJoin $join): void {}
 
     /**
-     * The line cap, one of the LINE_CAP_* constants; 0 when PDFium reports none.
+     * The line cap; LineCap::Butt when PDFium reports none.
      *
      * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function lineCap(): int {}
+    public function lineCap(): LineCap {}
 
     /**
-     * Sets the line cap, one of the LINE_CAP_* constants.
+     * Sets the line cap.
      *
-     * @throws \ValueError when $cap is not 0, 1 or 2
      * @throws UnsupportedException when the object is inside a form XObject
      * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function setLineCap(int $cap): void {}
+    public function setLineCap(LineCap $cap): void {}
 
     /**
      * The dash phase; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading objects.
@@ -3074,6 +3067,16 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function setDashPattern(array $lengths, float $phase = 0.0): void {}
+
+    /**
+     * Sets the dash phase without changing the dash lengths, clamped to 32-bit float range.
+     *
+     * @throws \ValueError when $phase is not finite
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setDashPhase(float $phase): void {}
 
     /**
      * Whether the object contains transparency.

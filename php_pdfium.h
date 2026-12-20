@@ -164,6 +164,8 @@ extern zend_class_entry *pdfium_ce_page_iterator;
 extern zend_class_entry *pdfium_ce_text_page;
 extern zend_class_entry *pdfium_ce_bitmap;
 extern zend_class_entry *pdfium_ce_bitmap_format;
+extern zend_class_entry *pdfium_ce_line_join;
+extern zend_class_entry *pdfium_ce_line_cap;
 extern zend_class_entry *pdfium_ce_blend_mode;
 extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
