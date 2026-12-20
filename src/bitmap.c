@@ -367,8 +367,6 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 	return true;
 }
 
-/* Destroys the PDFium bitmap, releases the lock held since pdfium_page_enter(),
- * and builds the returned Bitmap. */
 static void render_surface_finish(zval *return_value, render_surface *s, int w, int h, bool has_transform,
 	const double *to_page, const double *to_pixel)
 {

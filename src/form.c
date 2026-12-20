@@ -180,7 +180,6 @@ static void field_leave(field_span *s)
 	pdfium_leave();
 }
 
-// Why an allocation failed: memory_limit refused it, or malloc() did.
 typedef enum { ALLOC_OK, OVER_LIMIT, OUT_OF_MEMORY } alloc_status;
 
 static void alloc_throw(alloc_status fail, const char *what)

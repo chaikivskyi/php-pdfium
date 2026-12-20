@@ -517,7 +517,6 @@ static bool text_page_live(zval *self)
 	if (!pdfium_page_live(t->ph)) {
 		return false;
 	}
-	// FPDFPage_RemoveObject() invalidates text pages when it removes a text or form object.
 	if (t->text_removals != t->ph->text_removals) {
 		zend_throw_exception(pdfium_ce_exception,
 			"The text page is out of date: a text object or form XObject was removed; call textPage() again", 0);

@@ -46,9 +46,7 @@ typedef struct pdfium_doc_handle {
 	struct pdfium_page_handle *pages;
 	uint64_t annotation_removals;
 	uint64_t form_changes;
-	// pdfium_object_record per wrapped FPDF_PAGEOBJECT.
 	HashTable objects;
-	// Objects removed from their page, owned by us until reinserted or the document is freed.
 	HashTable detached;
 	bool document_alive;
 } pdfium_doc_handle;
@@ -64,11 +62,8 @@ typedef struct pdfium_page_handle {
 	uint32_t refs;
 	int index;
 	pdfium_page_state state;
-	// held: the Document holds a ref on this handle until its edits are written back.
 	bool dirty, held;
-	// Another copy of the page was written since this one loaded; writing this one would undo that.
 	bool outdated;
-	// Text and form objects removed; a text page made before a removal is out of date.
 	uint64_t text_removals;
 	struct pdfium_page_handle *prev, *next;
 } pdfium_page_handle;
@@ -130,7 +125,6 @@ typedef struct {
 } pdfium_annotation;
 // On a page (ph), inside a form XObject (parent), or detached (neither). Each pointer holds a ref.
 typedef struct pdfium_object_record {
-	// NULL once PDFium freed it.
 	FPDF_PAGEOBJECT obj;
 	pdfium_doc_handle *h;
 	pdfium_page_handle *ph;
@@ -332,7 +326,6 @@ const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
-// A Color from PDFium's unsigned channels: above INT_MAX reads as 0, the rest is capped at 255.
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);

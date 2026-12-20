@@ -9,7 +9,6 @@
 // Edited pages are written to their content stream before saving, flattening or copying pages. Until
 // then the Document holds a ref on the page handle, so dropping the Page does not lose the edits.
 
-// Set by a failed write-back for pdfium_write_back_fail(); failure_lost is NULL if generation failed.
 ZEND_TLS int failure_page;
 ZEND_TLS const char *failure_lost;
 
@@ -20,7 +19,6 @@ static bool edited_elsewhere(const pdfium_page_handle *ph)
 	return edited && edited != ph;
 }
 
-// Writing ph back would overwrite another copy's unwritten edits, or content written since ph loaded.
 bool pdfium_page_edit_refused(const pdfium_page_handle *ph)
 {
 	return ph->outdated || edited_elsewhere(ph);
@@ -201,7 +199,6 @@ bool pdfium_doc_write_back(pdfium_doc_handle *h, const int *indexes, uint32_t n)
 	return true;
 }
 
-// Call after leaving PDFium. of names the source document (" of the document at index 1") or is "".
 void pdfium_write_back_fail(pdfium_doc_handle *h, const char *of)
 {
 	pdfium_doc_drop_holds(h, false);
@@ -219,7 +216,6 @@ void pdfium_doc_drop_holds(pdfium_doc_handle *h, bool dirty_too)
 	pdfium_page_handle *next;
 
 	for (pdfium_page_handle *ph = h->pages; ph; ph = next) {
-		// Releasing ph can free it.
 		next = ph->next;
 		if (ph->held && (dirty_too || !ph->dirty)) {
 			ph->held = false;

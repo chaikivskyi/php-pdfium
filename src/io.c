@@ -31,8 +31,6 @@
 #endif
 #endif
 
-// What the last pdfium_memory_fits() turned down, or 0 when it let the request through, for the
-// MemoryException message.
 ZEND_TLS size_t denied;
 
 static bool fits(size_t bytes)
@@ -48,9 +46,6 @@ bool pdfium_memory_fits(size_t bytes)
 	return ok;
 }
 
-// Worded like PHP's own "Allowed memory size of %zu bytes exhausted (tried to allocate %zu bytes)", with
-// what was being done after "exhausted", e.g. "reading the content marks". Call it right after
-// pdfium_memory_fits() refused, before any other check.
 void pdfium_memory_throw(const char *what)
 {
 	size_t tried = denied;
@@ -66,8 +61,6 @@ void pdfium_memory_throw(const char *what)
 	}
 }
 
-// For malloc() failing outside memory_limit, in PHP's, PDFium's or a codec's allocator, worded like PHP's
-// own "Out of memory".
 void pdfium_out_of_memory_throw(const char *what)
 {
 	zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Out of memory %s", what);

@@ -364,7 +364,6 @@ zend_object *pdfium_page_load(pdfium_doc_handle *h, zend_long index, int *page_c
 	if (edited) {
 		pdfium_page *p = pdfium_page_from_obj(obj);
 
-		// The unused handle has no page, so releasing it does not enter PDFium.
 		pdfium_page_handle_release(p->ph);
 		p->ph = edited;
 		pdfium_page_handle_addref(edited);
@@ -387,7 +386,6 @@ void pdfium_pages_deleted(pdfium_doc_handle *h, int index)
 			continue;
 		}
 		if (ph->index == index) {
-			// The caller drops the Document's hold.
 			ph->state = PDFIUM_PAGE_DELETED;
 			ph->dirty = false;
 		} else if (ph->index > index) {
@@ -436,7 +434,6 @@ void pdfium_pages_lost(pdfium_doc_handle *h)
 {
 	for (pdfium_page_handle *ph = h->pages; ph; ph = ph->next) {
 		if (ph->state == PDFIUM_PAGE_PLACED) {
-			// The caller drops the Document's hold.
 			ph->state = PDFIUM_PAGE_LOST;
 			ph->dirty = false;
 		}

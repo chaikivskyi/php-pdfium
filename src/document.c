@@ -666,7 +666,6 @@ ZEND_METHOD(Pdfium_Document, extractPages)
 	RETURN_OBJ(obj);
 }
 
-// Free the result with efree().
 static char *merge_source_name(HashTable *ht, uint32_t position)
 {
 	zend_ulong num = 0;

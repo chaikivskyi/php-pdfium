@@ -12,7 +12,6 @@
 
 enum { MARK_NAME, MARK_PARAMS };
 
-// A page's objects, or a form XObject's (form); ph is NULL once the form is detached.
 typedef struct {
 	pdfium_doc_handle *h;
 	pdfium_page_handle *ph;
@@ -50,7 +49,6 @@ void pdfium_page_object_free_obj(zend_object *obj)
 	zend_object_std_dtor(obj);
 }
 
-// PDFium frees an object, and everything inside it, when inserting it fails.
 static bool record_freed(const pdfium_object_record *r)
 {
 	for (; r; r = r->parent) {
@@ -65,7 +63,6 @@ static pdfium_object_record *page_object_record(zval *zv)
 {
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zv))->rec;
 
-	// Only a userland subclass made without its constructor has no record.
 	if (!r) {
 		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(zv)->name));
 		return NULL;
@@ -137,7 +134,6 @@ static bool page_list_enter(zval *self, object_list *list)
 	if (!pdfium_page_handle_enter(list->ph)) {
 		return false;
 	}
-	// Only a Page sharing a copy another Page flattened gets here.
 	if (list->ph->flattened) {
 		pdfium_leave();
 		zend_throw_exception_ex(pdfium_ce_exception, 0,
@@ -160,9 +156,6 @@ static bool form_list_enter(zval *self, object_list *list)
 	return true;
 }
 
-// An upper bound on an array of count entries without its values: PHP sizes the table up to twice
-// the count, with a zval per slot when packed (keys 0, 1, 2...) and a Bucket and two hash slots
-// per slot otherwise.
 static size_t array_bytes(int count, bool packed)
 {
 	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
@@ -249,7 +242,6 @@ static FPDF_PAGEOBJECT list_pick(const object_list *list, zend_long index, int *
 	return index >= 0 && index < *count ? list_get(list, (int) index) : NULL;
 }
 
-// Call after leaving PDFium.
 static void list_pick_error(const object_list *list, zend_long index, int count)
 {
 	if (count < 0) {
@@ -446,7 +438,6 @@ ZEND_METHOD(Pdfium_PageObject, strokeColor)
 	color_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetStrokeColor);
 }
 
-// FPDFPage_GenerateContent does not rewrite form XObject streams, so edits inside one would be lost.
 static void form_edit_throw(void)
 {
 	zend_throw_exception(pdfium_ce_unsupported_exception, "PDFium cannot save edits inside a form XObject", 0);
@@ -631,7 +622,6 @@ ZEND_METHOD(Pdfium_PageObject, setStrokeWidth)
 	if (!r) {
 		RETURN_THROWS();
 	}
-	// Adding 0 turns -0 into 0.
 	edit_done(r, FPDFPageObj_SetStrokeWidth(r->obj, pdfium_float_side(width) + 0.0f), "stroke width");
 }
 
@@ -689,7 +679,6 @@ static bool dash_lengths(HashTable *ht, float *dashes)
 			zend_argument_value_error(1, "must contain only lengths that are finite and not negative");
 			return false;
 		}
-		// Adding 0 turns -0 into 0.
 		dashes[n] = pdfium_float_side(d) + 0.0f;
 		any = any || dashes[n] > 0;
 		n++;
@@ -929,7 +918,6 @@ static void mark_number(zval *into, FPDF_PAGEOBJECTMARK mark, const char *key)
 	if (FPDFPageObjMark_GetParamIntValue(mark, key, &i) && (float) i == f && i != INT_MAX) {
 		ZVAL_LONG(into, i);
 	} else {
-		// A whole float is exact; a fraction is shortened as coordinates are.
 		ZVAL_DOUBLE(into, f == truncf(f) ? (double) f : pdfium_points(f));
 	}
 }
@@ -1059,7 +1047,6 @@ ZEND_METHOD(Pdfium_PageObject, isDetached)
 	RETURN_BOOL(detached);
 }
 
-// Call inside PDFium; leaves it. Returns false when it threw.
 static bool remove_leave(pdfium_object_record *r, pdfium_page_handle *ph)
 {
 	int type = FPDFPageObj_GetType(r->obj);

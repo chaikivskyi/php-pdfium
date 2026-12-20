@@ -138,7 +138,6 @@ static bool record_within(const pdfium_object_record *r, const pdfium_object_rec
 	return false;
 }
 
-// For an object PDFium freed: unmap it and every recorded object inside it, without destroying them.
 void pdfium_object_record_forget(pdfium_object_record *r)
 {
 	pdfium_doc_handle *h = r->h;
