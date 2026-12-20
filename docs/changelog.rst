@@ -8,14 +8,21 @@ Unreleased
 - Read a page object's bounds and transformation matrix.
 - Read a page object's colours, line style and transparency.
 - Read a page object's content marks and their parameters.
-- Set a page object's colours, matrix, line style and blend mode, and hide it.
+- Set a page object's colours, matrix, line style (``LineJoin``, ``LineCap``), dash phase and
+  blend mode, and hide it.
+- Render a page object's fill and stroke tiling patterns with ``PageObject::fillPattern()`` and
+  ``strokePattern()``.
+- Create, build and inspect paths with ``PathObject`` (``FillMode``, ``PathSegmentType``,
+  ``PathSegment``).
+- Read and transform a page object's clip paths (``PageObject::clipPaths()``,
+  ``transformClipPath()``), and clip a page's content to a rectangle with ``Page::clip()``.
 - Remove a page object and insert it again, to reorder it or move it to another page.
-- Write edited pages back on save, page copies, flatten and n-up; see :ref:`page-write-back`.
+- Write edited pages back on save, page copies, flatten, clip and n-up; see :ref:`page-write-back`.
 
 .. rubric:: Changes
 
 - ``Page::flatten()`` throws ``PdfiumException`` instead of returning ``false`` when another
-  ``Page`` wrote back or flattened the page since this one was loaded.
+  ``Page`` wrote back, clipped or flattened the page since this one was loaded.
 - A ``TextPage`` throws ``PdfiumException`` once a text object or form XObject is removed from its
   page.
 - ``MemoryException`` messages follow PHP's own wording and give the limit and the size asked for,

@@ -1248,7 +1248,8 @@ Page objects
 
 :php:meth:`Page::objects <Pdfium\\Page::objects>` lists what a page's content draws: text, paths,
 images, shadings and form XObjects. They give a bounding box, a transformation matrix, colours,
-line style, transparency and the content marks they sit in, and can be edited.
+line style, tiling patterns, clip paths, transparency and the content marks they sit in, and can
+be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\PathObject>`.
 
 **Coordinates.**
    An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
@@ -1282,8 +1283,54 @@ line style, transparency and the content marks they sit in, and can be edited.
      dash phase of ``1.0``.
    - Text and path objects default to black when no colour is set; a form object reports the
      colour state active where it was drawn, not the colours of its children.
-   - When PDFium reports none, ``strokeWidth()`` and ``dashPhase()`` read ``0.0``, and
-     ``lineJoin()`` and ``lineCap()`` read ``0``.
+   - When PDFium reports none, ``strokeWidth()`` and ``dashPhase()`` read ``0.0``,
+     ``lineJoin()`` reads ``LineJoin::Miter`` and ``lineCap()`` reads ``LineCap::Butt``.
+   - ``fillPattern()`` and ``strokePattern()`` render tiling pattern fills and strokes to a
+     :php:class:`Bitmap <Pdfium\\Bitmap>`, returning ``null`` when none is set or PDFium cannot
+     render it (for example, an empty ``/BBox``); ``setFillColor()`` and ``setStrokeColor()``
+     replace a pattern with a solid colour.
+   - ``setDashPhase()`` changes the dash phase without replacing the dash lengths.
+
+**Paths.**
+   ``PathObject::segments()`` returns logical :php:class:`PathSegment <Pdfium\\PathSegment>`
+   values in the path's own coordinate space (before ``matrix()`` is applied). Null, unreadable or
+   non-finite entries are skipped. Every three consecutive finite ``BezierTo`` entries are grouped
+   into one ``BezierTo`` segment carrying ``control1`` and ``control2``; a finite ``BezierTo``
+   entry not followed by two readable finite ``BezierTo`` entries returns
+   ``PathSegmentType::Unknown`` with ``null`` control points, and reading continues at the next
+   entry. Any other unrecognised entry also returns ``PathSegmentType::Unknown``. Truncated ``c``,
+   ``v`` or ``y`` operators in a PDF stream are padded with ``0.0`` by PDFium.
+
+   In a loaded PDF, the ``h`` closepath operator emits an explicit closing ``LineTo`` segment with
+   ``closes`` set to ``true``. When building a path in memory with ``PathObject::close()``, PDFium
+   sets ``closes`` to ``true`` on the preceding segment and only materialises the closing
+   ``LineTo`` once the document is saved and reopened.
+
+   Newly created paths (:php:meth:`PathObject::create <Pdfium\\PathObject::create>`,
+   :php:meth:`PathObject::fromRect <Pdfium\\PathObject::fromRect>`) start detached (see
+   **Lifetime** below). Their default draw mode is invisible (``FillMode::None`` and
+   ``isStroked()`` ``false``). ``bounds()`` stays ``0, 0, 0, 0`` while detached until
+   ``Page::insertObject()``, ``setMatrix()`` or ``transform()`` computes it; appending segments with
+   ``moveTo()``, ``lineTo()``, ``bezierTo()`` or ``close()`` does not recompute it.
+
+**Clip paths.**
+   ``PageObject::clipPaths()`` returns the clip paths applied to an object, each as a list of
+   ``PathSegment`` values (or ``[]`` when unclipped), using the same segment grouping and skipping
+   rules as ``PathObject::segments()``. Coordinates are in page space for top-level objects (and
+   for a ``FormXObject`` itself), or in the enclosing form's own space for objects inside a
+   ``FormXObject``, with the current transformation matrix active at ``W n`` or ``W* n`` already
+   baked in (a later ``cm`` does not affect them). PDFium may drop redundant enclosing clips and
+   include a ``FormXObject``'s ``/BBox`` as an outer path when children extend outside it.
+
+   ``Page::clip()`` clips a page's content to a ``Rect`` in place by prepending a rectangular clip
+   path. Any pending ``PageObject`` edits on that ``Page`` are written back first: an unedited
+   page (even one with :ref:`refused content <page-write-back>`) clips cleanly without rewriting
+   its content, while an edited page with refused content throws ``UnsupportedException`` before
+   inserting the clip path or invalidating existing ``PageObject``\ s. A ``MemoryException`` from
+   allocating the clip path can still occur after pending edits have been written back. Clipping
+   reloads the page handle, invalidating ``PageObject``\ s listed through that ``Page`` (or one
+   sharing its edited copy) and marking other ``Page`` copies out of date (see :ref:`page-copies`).
+   Annotations and form fields stay valid, and existing ``TextPage``\ s keep the pre-clip page.
 
 **Editing.**
    The setters change an object in place: ``render()`` and the getters show the change at once, and
@@ -1292,22 +1339,24 @@ line style, transparency and the content marks they sit in, and can be edited.
 
 **Removing and moving.**
    ``PageObject::remove()`` and ``Page::removeObject()`` take an object off its page and leave it
-   detached. ``Page::insertObject()`` puts it back, on any page of the same document. See the
-   example at :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
+   detached. ``Page::insertObject()`` puts a removed object back on any page of the same document,
+   or inserts a newly created ``PathObject`` and binds it to that document. See the example at
+   :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
 
    - After a remove or an insert, the indexes of later objects shift by one, while a list taken
      before keeps its old keys. Work with the objects, not the indexes.
    - Removing a text object or a form XObject puts the page's text pages out of date.
 
 **Lifetime.**
-   An object keeps its page and document alive. It follows its page through page edits, as the
-   :php:class:`Page <Pdfium\\Page>` does:
+   An object on a page keeps its page and document alive; a removed object keeps its document alive;
+   a newly created ``PathObject`` keeps neither alive until inserted. An object on a page follows
+   its page through page edits, as the :php:class:`Page <Pdfium\\Page>` does:
 
    - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
      ``PdfiumException`` with the :php:class:`Page <Pdfium\\Page>`'s own message (see
      :ref:`page-editing`).
-   - Once ``flatten()`` changes a page, objects listed through that ``Page``, or a ``Page`` sharing
-     its copy, throw; see :ref:`forms`.
+   - Once ``clip()`` or ``flatten()`` changes a page, objects listed through that ``Page``, or a
+     ``Page`` sharing its copy, throw; see :ref:`page-copies`.
 
 **Content marks.**
    ``marks()`` returns the marked-content sequences around an object, outermost first. PDFium has
@@ -1342,9 +1391,10 @@ line style, transparency and the content marks they sit in, and can be edited.
 
 **Not covered.**
    - The extension does not list the page objects inside an annotation.
-   - It does not create page objects, move objects to another document or edit content marks.
-   - It has no per-type readers: no text string, font or size for a text object, no path segments,
-     no image pixels or filters, and no shading definition.
+   - It does not create text, image, shading or form objects, move objects to another document or
+     edit content marks.
+   - It has no per-type readers for text, images or shadings: no text string, font or size for a
+     text object, no image pixels or filters, and no shading definition.
 
 
 .. _page-copies:
@@ -1357,12 +1407,13 @@ While a page has edits not yet written back, ``Document::page()`` and ``pages()`
 ``Page`` on the edited copy, which shares those edits. Otherwise they load a new copy.
 
 Only one copy of a page can hold object edits: a ``PageObject`` setter, ``remove()``,
-``Page::removeObject()``, ``Page::insertObject()`` or ``Page::flatten()``. Through any other copy,
-these throw ``PdfiumException``:
+``Page::removeObject()``, ``Page::insertObject()``, ``Page::clip()`` or ``Page::flatten()``.
+Through any other copy, these throw ``PdfiumException``:
 
 - while another copy has edits not yet written back: edit through that ``Page``, or save first;
-- once another copy was written back or flattened: call ``Document::page()`` again. After a
-  flatten through another ``Page``, listing objects throws too.
+- once another copy was written back, clipped or flattened: call ``Document::page()`` again.
+  After clipping or flattening through another ``Page`` sharing the copy, listing objects throws
+  too.
 
 Rotation, boxes, annotations and form fields can still be changed through any copy, and reading
 an out-of-date copy shows the content as it was loaded.
@@ -1382,6 +1433,7 @@ rewritten.
 
    - ``Document::save()`` and ``toString()``: every edited page;
    - ``Page::flatten()``: that page;
+   - ``Page::clip()``: that page;
    - ``nUp()`` and ``merge()``: every edited page of the documents they read;
    - ``insertPages()`` and ``extractPages()``: the edited pages they copy.
 
@@ -1651,6 +1703,12 @@ Rough memory needed:
    * - ``PageObject::marks()``
      - About 140 bytes per mark, 100 bytes per parameter, and 5 bytes per character of each mark
        name, parameter key and string value.
+   * - ``PathObject::segments()``, ``PageObject::clipPaths()``
+     - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
+       otherwise), plus the outer array for ``clipPaths()``.
+   * - ``Page::insertObject()``
+     - About 40 bytes per slot when inserting a newly created ``PathObject`` grows the
+       document's object table.
    * - String getters: ``pageLabel()``, ``Attachment::name()``, ``metadata()``,
        ``Attachment::stringValue()``, ``Annotation::stringValue()``, ``appearance()``,
        ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``
@@ -1660,7 +1718,8 @@ Rough memory needed:
        ``Annotation::setStringValue()``, ``setAppearance()``, ``setLanguage()``,
        ``FormField::setValue()``
      - 2 bytes per character of the text, name or description.
-   * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``
+   * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``,
+       ``PageObject::fillPattern()``, ``PageObject::strokePattern()``
      - ``stride() * height()`` bytes.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
@@ -1669,8 +1728,9 @@ PDFium builds some data in its own memory outside ``memory_limit``: a ``TextPage
 inside PDFium until you ``unset()`` it, and form field values (and text passed to ``setValue()``)
 are built in PDFium's memory, so a value of hundreds of megabytes can exhaust process memory before
 the extension can throw ``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
-and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages, and
-detached page objects until the document is freed, stay in PDFium's memory too.
+and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages,
+removed page objects until the document is freed, and newly created ``PathObject``\ s until they
+are inserted or destroyed, stay in PDFium's memory too.
 
 .. note::
 

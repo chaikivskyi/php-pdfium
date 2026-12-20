@@ -24,8 +24,8 @@ others as follows:
    * - :php:class:`Rect`
      - Create it with ``new`` and pass it to :php:meth:`TextPage::textIn`,
        :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`,
-       :php:meth:`Annotation::setRect`, :php:meth:`Matrix::applyToRect` or a box setter such as
-       :php:meth:`Page::setCropBox`.
+       :php:meth:`Page::clip`, :php:meth:`PathObject::fromRect`, :php:meth:`Annotation::setRect`,
+       :php:meth:`Matrix::applyToRect` or a box setter such as :php:meth:`Page::setCropBox`.
    * - :php:class:`Quad`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addQuadPoints` and
        :php:meth:`Annotation::setQuadPoints`.
@@ -33,8 +33,9 @@ others as follows:
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addInkStroke` or
        :php:meth:`Matrix::apply`.
    * - :php:class:`Bitmap`
-     - Returned by :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or created with
-       :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
+     - Returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
+       :php:meth:`PageObject::fillPattern` or :php:meth:`PageObject::strokePattern`, or created
+       with :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
@@ -45,9 +46,13 @@ others as follows:
        :php:meth:`Page::render`.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity` to pass to
-       :php:meth:`Page::renderWithMatrix`, :php:meth:`PageObject::setMatrix` or
-       :php:meth:`PageObject::transform`, or read :php:attr:`Char::matrix <Char::$matrix>` or
-       :php:meth:`PageObject::matrix`.
+       :php:meth:`Page::renderWithMatrix`, :php:meth:`PageObject::setMatrix`,
+       :php:meth:`PageObject::transform` or :php:meth:`PageObject::transformClipPath`, or read
+       :php:attr:`Char::matrix <Char::$matrix>` or :php:meth:`PageObject::matrix`.
+   * - :php:class:`PathObject`
+     - Create a detached path with :php:meth:`PathObject::create` or
+       :php:meth:`PathObject::fromRect` and insert it with :php:meth:`Page::insertObject`, or get
+       existing ones from a page.
    * - Everything else
      - Get it from the document.
 
@@ -67,9 +72,9 @@ Cloning and serialising:
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
        :php:class:`Matrix`, :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`,
        :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
-       :php:class:`JavaScript`, :php:class:`ContentMark`, :php:class:`AttachmentMetadata`,
-       :php:class:`Border`, :php:class:`Signature`, :php:class:`Point`,
-       :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
+       :php:class:`JavaScript`, :php:class:`ContentMark`, :php:class:`PathSegment`,
+       :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
+       :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
 
 
@@ -949,7 +954,7 @@ Pages
    :php:exc:`PdfiumException`; see :ref:`page-editing`.
 
    Only one of several ``Page``\ s for a page can edit its objects, and listing them throws once
-   another flattens the page; see :ref:`page-copies`.
+   another clips or flattens the page; see :ref:`page-copies`.
 
    .. php:method:: index() -> int
 
@@ -1389,7 +1394,8 @@ Pages
 
       :rtype: int
       :throws FormatException: PDFium cannot read the page's object list.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         or it was clipped or flattened through another ``Page`` sharing its copy.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: objects() -> array
@@ -1407,7 +1413,8 @@ Pages
       :rtype: PageObject[]
       :throws FormatException: PDFium cannot read the page's object list.
       :throws MemoryException: The list would not fit under ``memory_limit``.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         or it was clipped or flattened through another ``Page`` sharing its copy.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: object(int $index) -> PageObject
@@ -1418,7 +1425,8 @@ Pages
       :rtype: PageObject
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the page's object list or the object.
-      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         or it was clipped or flattened through another ``Page`` sharing its copy.
       :throws MemoryException: The object would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1443,17 +1451,42 @@ Pages
 
    .. php:method:: insertObject(PageObject $object, ?int $index = null) -> void
 
-      Puts a removed object, from any page of this document, on this page at ``$index`` in drawing
-      order. Later objects move up one index.
+      Puts a detached object (a removed object from any page of this document, or a newly created
+      :php:class:`PathObject`) on this page at ``$index`` in drawing order. Later objects move up
+      one index. A newly created ``PathObject`` becomes bound to this document once inserted.
 
-      :param PageObject $object: A removed object: :php:meth:`PageObject::isDetached` is ``true``.
+      :param PageObject $object: A detached object: :php:meth:`PageObject::isDetached` is
+         ``true``.
       :param ?int $index: Where to insert it, from 0 to :php:meth:`objectCount`; ``null`` puts it
          on top (drawn last).
-      :throws \\ValueError: The object is not detached or is gone, belongs to another document, or
-         the index is out of range.
+      :throws \\ValueError: The object is not detached, belongs to another document, or the index
+         is out of range.
+      :throws MemoryException: The object is a newly created ``PathObject`` and the document's
+         object table would not fit under ``memory_limit``.
       :throws FormatException: PDFium cannot read the page's object list.
-      :throws PdfiumException: The page is deleted or its position unknown, another ``Page``
-         refuses the edit (see :ref:`page-copies`), or PDFium cannot insert the object.
+      :throws PdfiumException: The object is gone, the page is deleted or its position unknown,
+         another ``Page`` refuses the edit (see :ref:`page-copies`), or PDFium cannot insert the
+         object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: clip(Rect $rect) -> void
+
+      Clips the page's content to ``$rect`` in place by prepending a rectangular clip path. See
+      :ref:`page-objects` and :ref:`page-copies` for write-back, invalidation and ``TextPage``
+      behaviour.
+
+      :param Rect $rect: Clipping rectangle in points.
+      :throws \\ValueError: A side of ``$rect`` is unset or not finite, or ``left`` is not less
+         than ``right`` or ``bottom`` not less than ``top`` once clamped and rounded to 32-bit
+         floats.
+      :throws UnsupportedException: The page was edited and holds
+         :ref:`refused content <page-write-back>`.
+      :throws MemoryException: PDFium cannot allocate the clip path.
+      :throws PdfiumException: The page cannot be written back, another ``Page`` refuses the edit
+         (see :ref:`page-copies`), or the page was deleted or its position is unknown.
+      :throws FormatException: PDFium cannot load the clipped page again; every later call on this
+         ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
+         :php:meth:`Document::page`.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Forms
@@ -1571,49 +1604,24 @@ Page objects
 .. php:class:: PageObject
 
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
-   :php:meth:`Page::removeObject`, :php:meth:`FormXObject::objects` or
-   :php:meth:`FormXObject::object`. It is abstract: ``new`` does not work, and an object is one of
-   the six subclasses below. It keeps its page and document alive.
+   :php:meth:`Page::removeObject`, :php:meth:`FormXObject::objects`,
+   :php:meth:`FormXObject::object`, :php:meth:`PathObject::create` or
+   :php:meth:`PathObject::fromRect`. It is abstract: ``new`` does not work, and an object is one of
+   the six subclasses below. An object on a page keeps its page and document alive; a removed object
+   keeps its document alive; a newly created ``PathObject`` keeps neither alive until inserted.
 
    Each call that lists objects returns new ones, so two objects for the same content are not
    ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
 
    Edits reach the file when the page is written back, which can lose content or convert colours;
-   see :ref:`page-write-back`. An edit throws :php:exc:`PdfiumException` while another ``Page``
-   holds edits to the page, or once another ``Page`` wrote or flattened it; see :ref:`page-copies`.
+   see :ref:`page-write-back`. Objects inside a :php:class:`FormXObject` cannot be edited. An edit
+   throws :php:exc:`PdfiumException` while another ``Page`` holds edits to the page, or once
+   another ``Page`` wrote, clipped or flattened it; see :ref:`page-copies`.
 
    It follows its page when pages are moved, added or deleted. Once the object is gone, every
    method throws :php:exc:`PdfiumException`. It is gone when its page is deleted, its position is
-   unknown after a failed edit, its page is flattened through the :php:class:`Page` that listed it
-   (or one sharing its copy), or PDFium failed to insert it. See :ref:`page-objects`.
-
-   The values of :php:meth:`lineJoin`:
-
-   .. php:const:: LINE_JOIN_MITER
-
-      ``0``: mitred corners.
-
-   .. php:const:: LINE_JOIN_ROUND
-
-      ``1``: rounded corners.
-
-   .. php:const:: LINE_JOIN_BEVEL
-
-      ``2``: bevelled corners.
-
-   The values of :php:meth:`lineCap`:
-
-   .. php:const:: LINE_CAP_BUTT
-
-      ``0``: the line ends at the end point.
-
-   .. php:const:: LINE_CAP_ROUND
-
-      ``1``: the line ends in a half circle.
-
-   .. php:const:: LINE_CAP_PROJECTING_SQUARE
-
-      ``2``: the line extends half its width past the end point.
+   unknown after a failed edit, its page is clipped or flattened through the :php:class:`Page`
+   that listed it (or one sharing its copy), or PDFium failed to insert it. See :ref:`page-objects`.
 
    .. rubric:: Geometry
 
@@ -1714,6 +1722,28 @@ Page objects
       :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: fillPattern() -> ?Bitmap
+
+      Returns the rendered fill tiling pattern as a :php:class:`Bitmap`, or ``null`` when the
+      object has none or PDFium cannot render it.
+
+      :rtype: ?Bitmap
+      :throws FormatException: PDFium returns an unreadable pattern bitmap.
+      :throws MemoryException: The pattern bitmap would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: strokePattern() -> ?Bitmap
+
+      Returns the rendered stroke tiling pattern as a :php:class:`Bitmap`, or ``null`` when the
+      object has none or PDFium cannot render it.
+
+      :rtype: ?Bitmap
+      :throws FormatException: PDFium returns an unreadable pattern bitmap.
+      :throws MemoryException: The pattern bitmap would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: strokeWidth() -> float
 
       Returns the stroke width, or ``0.0`` when PDFium reports none. PDFium reports ``1.0`` for
@@ -1733,39 +1763,36 @@ Page objects
       :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: lineJoin() -> int
+   .. php:method:: lineJoin() -> LineJoin
 
-      Returns the line join, one of the ``LINE_JOIN_*`` constants, or ``0`` when PDFium reports
-      none.
+      Returns the line join, or :php:class:`LineJoin::Miter <LineJoin>` when PDFium reports none.
 
-      :rtype: int
+      :rtype: LineJoin
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: setLineJoin(int $join) -> void
+   .. php:method:: setLineJoin(LineJoin $join) -> void
 
       Sets the line join.
 
-      :param int $join: One of the ``LINE_JOIN_*`` constants.
-      :throws \\ValueError: ``$join`` is not 0, 1 or 2.
+      :param LineJoin $join: The new line join.
       :throws UnsupportedException: The object is inside a form XObject.
       :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: lineCap() -> int
+   .. php:method:: lineCap() -> LineCap
 
-      Returns the line cap, one of the ``LINE_CAP_*`` constants, or ``0`` when PDFium reports none.
+      Returns the line cap, or :php:class:`LineCap::Butt <LineCap>` when PDFium reports none.
 
-      :rtype: int
+      :rtype: LineCap
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: setLineCap(int $cap) -> void
+   .. php:method:: setLineCap(LineCap $cap) -> void
 
       Sets the line cap.
 
-      :param int $cap: One of the ``LINE_CAP_*`` constants.
-      :throws \\ValueError: ``$cap`` is not 0, 1 or 2.
+      :param LineCap $cap: The new line cap.
       :throws UnsupportedException: The object is inside a form XObject.
       :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -1799,6 +1826,17 @@ Page objects
       :throws \\ValueError: A length is negative or not finite, every length rounds to 0, or
          ``$phase`` is not finite.
       :throws MemoryException: The lengths would not fit under ``memory_limit``.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setDashPhase(float $phase) -> void
+
+      Sets the dash phase without changing the dash lengths. Values beyond 32-bit float range are
+      clamped to it.
+
+      :param float $phase: Where in the pattern the line starts; it may be negative.
+      :throws \\ValueError: ``$phase`` is not finite.
       :throws UnsupportedException: The object is inside a form XObject.
       :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -1841,7 +1879,9 @@ Page objects
 
    .. php:method:: isDetached() -> bool
 
-      Returns whether the object was removed and not inserted again.
+      Returns whether the object is detached: newly created (:php:meth:`PathObject::create`,
+      :php:meth:`PathObject::fromRect`) or removed (:php:meth:`remove`,
+      :php:meth:`Page::removeObject`) and not inserted onto a page.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
@@ -1876,6 +1916,32 @@ Page objects
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. rubric:: Clip paths
+
+   .. php:method:: clipPaths() -> array
+
+      Returns the clip paths applied to the object, each as a list of
+      :php:class:`PathSegment` values, or ``[]`` when unclipped. See :ref:`page-objects` for
+      coordinate spaces, Bezier grouping, non-finite skipping, dropped enclosing clips and ``/BBox``
+      outer paths.
+
+      :rtype: PathSegment[][]
+      :throws MemoryException: The clip paths would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: transformClipPath(Matrix $matrix) -> void
+
+      Applies ``$matrix`` to the object's clip path. Does nothing when the object is unclipped
+      (though on a page, the page is still marked edited).
+
+      :param Matrix $matrix: The matrix to apply.
+      :throws \\ValueError: A value of ``$matrix`` is unset, not finite or outside 32-bit float
+         range, or the transformed clip path falls outside 32-bit float range.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
 
 .. php:class:: TextObject
 
@@ -1895,8 +1961,131 @@ Page objects
 
 .. php:class:: PathObject
 
-   A path object: lines, curves and rectangles. Extends :php:class:`PageObject`, with no methods of
-   its own.
+   A path object: lines, curves and rectangles. Extends :php:class:`PageObject`.
+
+   Create a detached path with :php:meth:`create` or :php:meth:`fromRect`, add segments, set its
+   draw mode and colour, and place it on a page with :php:meth:`Page::insertObject`. New paths
+   start invisible (``FillMode::None``, not stroked); call :php:meth:`setDrawMode` to fill or
+   stroke them, and :php:meth:`~PageObject::setFillColor` or :php:meth:`~PageObject::setStrokeColor`
+   if you do not want the default black.
+
+   .. code-block:: php
+
+      $path = Pdfium\PathObject::create(20, 20);
+      $path->lineTo(120, 20);
+      $path->lineTo(70, 100);
+      $path->close();
+      $path->setDrawMode(Pdfium\FillMode::Winding, true);
+      $path->setFillColor(new Pdfium\Color(220, 60, 40));
+      $path->setStrokeColor(new Pdfium\Color(0, 0, 0));
+      $page->insertObject($path);
+
+   .. php:staticmethod:: create(float $x, float $y) -> PathObject
+
+      Creates a detached path object starting with a ``MoveTo`` segment at ``($x, $y)``.
+
+      :param float $x: Starting x coordinate in points.
+      :param float $y: Starting y coordinate in points.
+      :rtype: PathObject
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite or does not fit in a 32-bit float.
+      :throws MemoryException: PDFium cannot create the path object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:staticmethod:: fromRect(Rect $rect) -> PathObject
+
+      Creates a detached closed rectangular path object from ``$rect``.
+
+      :param Rect $rect: Rectangle in points.
+      :rtype: PathObject
+      :throws \\ValueError: A side of ``$rect`` is unset or not finite, ``left`` is greater than
+         ``right`` or ``bottom`` is greater than ``top``, or a side, width, height, or rounded
+         ``left + width`` / ``bottom + height`` does not fit in a 32-bit float.
+      :throws MemoryException: PDFium cannot create the path object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: moveTo(float $x, float $y) -> void
+
+      Appends a ``MoveTo`` segment at ``($x, $y)`` to start a new subpath.
+
+      :param float $x: x coordinate in points.
+      :param float $y: y coordinate in points.
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite or does not fit in a 32-bit float.
+      :throws UnsupportedException: The path is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: lineTo(float $x, float $y) -> void
+
+      Appends a ``LineTo`` segment from the current point to ``($x, $y)``.
+
+      :param float $x: End x coordinate in points.
+      :param float $y: End y coordinate in points.
+      :throws \\ValueError: ``$x`` or ``$y`` is not finite or does not fit in a 32-bit float.
+      :throws UnsupportedException: The path is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: bezierTo(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3) -> void
+
+      Appends a cubic Bezier curve from the current point to ``($x3, $y3)`` with control points
+      ``($x1, $y1)`` and ``($x2, $y2)``.
+
+      :param float $x1: First control point x coordinate in points.
+      :param float $y1: First control point y coordinate in points.
+      :param float $x2: Second control point x coordinate in points.
+      :param float $y2: Second control point y coordinate in points.
+      :param float $x3: End point x coordinate in points.
+      :param float $y3: End point y coordinate in points.
+      :throws \\ValueError: A coordinate is not finite or does not fit in a 32-bit float.
+      :throws UnsupportedException: The path is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: close() -> void
+
+      Closes the current subpath.
+
+      :throws UnsupportedException: The path is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setDrawMode(FillMode $fillMode, bool $stroke) -> void
+
+      Sets the path's fill rule and whether it is stroked.
+
+      :param FillMode $fillMode: Fill rule, or ``FillMode::None`` for no fill.
+      :param bool $stroke: Whether to stroke the path.
+      :throws UnsupportedException: The path is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: segments() -> array
+
+      Returns the logical segments of this path as :php:class:`PathSegment` values, in the path's
+      own coordinate space (before :php:meth:`~PageObject::matrix` is applied). See
+      :ref:`page-objects` for Bezier grouping, ``Unknown`` entries and non-finite skipping.
+
+      :rtype: PathSegment[]
+      :throws MemoryException: The segments would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: fillMode() -> FillMode
+
+      Returns the path's fill rule, or :php:class:`FillMode::None <FillMode>` when it is not
+      filled.
+
+      :rtype: FillMode
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: isStroked() -> bool
+
+      Returns whether the path is stroked.
+
+      :rtype: bool
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
 
 .. php:class:: ImageObject
@@ -1990,6 +2179,97 @@ Page objects
       :throws UnsupportedException: The index is valid.
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: LineJoin
+
+   An enum of join styles between stroked line segments for :php:meth:`PageObject::lineJoin` and
+   :php:meth:`PageObject::setLineJoin`, matching PDFium's ``FPDF_LINEJOIN_*`` constants.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Miter``
+        - Mitred corners.
+      * - ``Round``
+        - Rounded corners.
+      * - ``Bevel``
+        - Bevelled corners.
+
+
+.. php:class:: LineCap
+
+   An enum of cap styles at the ends of stroked open paths for :php:meth:`PageObject::lineCap` and
+   :php:meth:`PageObject::setLineCap`, matching PDFium's ``FPDF_LINECAP_*`` constants.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Butt``
+        - The line ends at the end point.
+      * - ``Round``
+        - The line ends in a half circle.
+      * - ``ProjectingSquare``
+        - The line extends half its width past the end point.
+
+
+.. php:class:: FillMode
+
+   An enum of path fill rules for :php:meth:`PathObject::fillMode` and
+   :php:meth:`PathObject::setDrawMode`, matching PDFium's ``FPDF_FILLMODE_*`` constants.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``None``
+        - Not filled.
+      * - ``Alternate``
+        - Even-odd rule.
+      * - ``Winding``
+        - Non-zero winding number rule.
+
+
+.. php:class:: PathSegmentType
+
+   An enum of command types for :php:attr:`PathSegment::type <PathSegment::$type>`, with the cases
+   ``MoveTo``, ``LineTo``, ``BezierTo`` and ``Unknown``. See :ref:`page-objects` for when
+   ``Unknown`` is returned.
+
+
+.. php:class:: PathSegment
+
+   One logical segment of a path or clip path, from :php:meth:`PathObject::segments` or
+   :php:meth:`PageObject::clipPaths`: a final, read-only value. See :ref:`page-objects` for Bezier
+   grouping, ``Unknown`` entries and non-finite skipping.
+
+   .. php:attr:: type
+
+      :php:class:`PathSegmentType`
+
+   .. php:attr:: point
+
+      :php:class:`Point`: the destination point of the segment.
+
+   .. php:attr:: control1
+
+      ``?Point``: the first cubic Bezier control point for ``BezierTo``; ``null`` otherwise.
+
+   .. php:attr:: control2
+
+      ``?Point``: the second cubic Bezier control point for ``BezierTo``; ``null`` otherwise.
+
+   .. php:attr:: closes
+
+      ``bool``: whether this segment closes the current subpath.
 
 
 .. php:class:: BlendMode
@@ -3729,10 +4009,11 @@ Rendering
 
 .. php:class:: Bitmap
 
-   A pixel buffer, returned by :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`,
-   or created with :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`. Save or encode it
-   as PNG or JPEG, read its raw pixels, fill rectangles with :php:meth:`fillRect`, and convert
-   between pixel and page coordinates with :php:meth:`toPage` and :php:meth:`toPixel`.
+   A pixel buffer, returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
+   :php:meth:`PageObject::fillPattern` or :php:meth:`PageObject::strokePattern`, or created with
+   :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG,
+   read its raw pixels, fill rectangles with :php:meth:`fillRect`, and convert between pixel and
+   page coordinates with :php:meth:`toPage` and :php:meth:`toPixel`.
 
    .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
 
@@ -3909,7 +4190,9 @@ Geometry and colour
    A point, with ``x`` and ``y`` in points and ``y`` growing upwards: a final, read-only value.
    :php:meth:`Annotation::vertices`, :php:meth:`Annotation::line`,
    :php:meth:`Annotation::inkStrokes`, :php:meth:`Matrix::apply` and :php:meth:`Bitmap::toPage`
-   return them.
+   return them. :php:attr:`PathSegment::point <PathSegment::$point>`,
+   :php:attr:`PathSegment::control1 <PathSegment::$control1>` and
+   :php:attr:`PathSegment::control2 <PathSegment::$control2>` also hold them.
 
    Create one to pass to :php:meth:`Annotation::addInkStroke` or :php:meth:`Matrix::apply`.
 
@@ -3937,11 +4220,12 @@ Geometry and colour
    and the box getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
-   :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect`,
+   :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Page::clip`,
+   :php:meth:`PathObject::fromRect`, :php:meth:`Annotation::setRect`,
    :php:meth:`Matrix::applyToRect` or a box setter such as :php:meth:`Page::setCropBox`.
 
-   The box setters need ``left`` less than ``right`` and ``bottom`` less than ``top``; the
-   constructor also accepts them equal.
+   The box setters and :php:meth:`Page::clip` need ``left`` less than ``right`` and ``bottom``
+   less than ``top``; the constructor and :php:meth:`PathObject::fromRect` also accept them equal.
 
    .. php:method:: __construct(float $left, float $bottom, float $right, float $top)
 
@@ -4249,8 +4533,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation`,
      :php:class:`FormField` or :php:class:`PageObject` whose page was deleted or whose position is
      unknown after a failed edit;
-   - by a :php:class:`PageObject` once its page is flattened through the :php:class:`Page` that
-     listed it;
+   - by a :php:class:`PageObject` once its page is clipped or flattened through the
+     :php:class:`Page` that listed it (or one sharing its copy), and by listing, removing or
+     inserting objects on a copy sharing that page;
    - by an :php:class:`Annotation` once its annotation is removed from its page;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
@@ -4285,8 +4570,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - an entry of a page's annotation list is not an annotation;
    - a page's object list (:php:meth:`Page::objectCount`, :php:meth:`Page::objects`,
      :php:meth:`Page::object`), a page object (:php:meth:`Page::object`,
-     :php:meth:`FormXObject::object`), or a page object's bounds, rotated bounds or matrix cannot
-     be read;
+     :php:meth:`FormXObject::object`), or a page object's bounds, rotated bounds, matrix or
+     rendered pattern (:php:meth:`PageObject::fillPattern`,
+     :php:meth:`PageObject::strokePattern`) cannot be read;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, or call
      ``trailerEnds()`` or ``isLinearized()`` on one;
@@ -4312,11 +4598,13 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    The operation would go over ``memory_limit``. Thrown instead of PHP's fatal out-of-memory error.
    See :ref:`memory-limit`.
 
-   Also thrown when PDFium cannot create a document; raising ``memory_limit`` does not help then.
+   Also thrown when PDFium cannot create a document, a path object or a clip path; raising
+   ``memory_limit`` does not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::extractPages`,
-   :php:meth:`Document::merge`, and :php:meth:`Document::insertPages` when it copies pages within
-   one document.
+   :php:meth:`Document::merge`, :php:meth:`Document::insertPages` when it copies pages within
+   one document, :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect` and
+   :php:meth:`Page::clip`.
 
 .. php:exception:: BusyException
 
