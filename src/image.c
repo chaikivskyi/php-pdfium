@@ -88,7 +88,7 @@ static double dpi_value(float value)
 
 ZEND_METHOD(Pdfium_ImageObject, metadata)
 {
-	FPDF_IMAGEOBJ_METADATA meta = {0};
+	FPDF_IMAGEOBJ_METADATA meta = {.marked_content_id = -1};
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
@@ -204,6 +204,11 @@ static bool filter_append(zval *into, FPDF_PAGEOBJECT obj, int index, bool *oom)
 	}
 	size_t str_len = ZSTR_VAL(s)[len - 1] == '\0' ? len - 1 : len;
 
+	if (str_len == 0) {
+		zend_string_efree(s);
+		add_next_index_str(into, ZSTR_EMPTY_ALLOC());
+		return true;
+	}
 	ZSTR_LEN(s) = str_len;
 	ZSTR_VAL(s)[str_len] = '\0';
 	add_next_index_str(into, s);

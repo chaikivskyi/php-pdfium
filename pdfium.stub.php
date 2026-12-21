@@ -2913,6 +2913,41 @@ final readonly class PathSegment
 }
 
 /**
+ * The colour space family of an image object, matching PDFium's FPDF_COLORSPACE_* constants.
+ */
+enum ColorSpace
+{
+    case Unknown;
+    case DeviceGray;
+    case DeviceRgb;
+    case DeviceCmyk;
+    case CalGray;
+    case CalRgb;
+    case Lab;
+    case IccBased;
+    case Separation;
+    case DeviceN;
+    case Indexed;
+    case Pattern;
+}
+
+/**
+ * Metadata reported by PDFium for an ImageObject.
+ */
+final readonly class ImageMetadata
+{
+    public int $width;
+    public int $height;
+    public float $horizontalDpi;
+    public float $verticalDpi;
+    public ?int $bitsPerPixel;
+    public ColorSpace $colorSpace;
+    public ?int $markedContentId;
+
+    private function __construct() {}
+}
+
+/**
  * A blend mode for PageObject::setBlendMode(). Each value is the PDF name.
  */
 enum BlendMode: string
@@ -3378,41 +3413,6 @@ final class PathObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function isStroked(): bool {}
-}
-
-/**
- * The colour space family of an image object, matching PDFium's FPDF_COLORSPACE_* constants.
- */
-enum ColorSpace
-{
-    case Unknown;
-    case DeviceGray;
-    case DeviceRgb;
-    case DeviceCmyk;
-    case CalGray;
-    case CalRgb;
-    case Lab;
-    case IccBased;
-    case Separation;
-    case DeviceN;
-    case Indexed;
-    case Pattern;
-}
-
-/**
- * Metadata reported by PDFium for an ImageObject.
- */
-final readonly class ImageMetadata
-{
-    public int $width;
-    public int $height;
-    public float $horizontalDpi;
-    public float $verticalDpi;
-    public ?int $bitsPerPixel;
-    public ColorSpace $colorSpace;
-    public ?int $markedContentId;
-
-    private function __construct() {}
 }
 
 /**

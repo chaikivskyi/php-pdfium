@@ -1275,43 +1275,6 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
    such as ``bounds()``. Objects listed through ``Page``\ s on one copy share their state (see
    :ref:`page-copies`). A form lists its own objects the same way.
 
-**Images.**
-   :php:class:`ImageObject <Pdfium\\ImageObject>` reads image bitmaps, streams, filters, metadata
-   and ICC profiles without modifying them:
-
-   - ``bitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` at the image's native pixel
-     dimensions, ignoring associated masks (``/SMask``, ``/Mask``) and the object's matrix. For a
-     1-bit ``/ImageMask`` object, it returns the mask itself in ``BitmapFormat::Gray`` without its
-     fill colour; ``renderedBitmap()`` applies the fill colour.
-   - ``renderedBitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` in ``BitmapFormat::Bgra``
-     at the object's transformed bounding-box size in points (rounded up to whole pixels), with its
-     mask and its own matrix applied (in form space inside a ``FormXObject``, ignoring parent form
-     transforms). Returns ``null`` for a degenerate matrix. Premultiplied alpha from PDFium is
-     unpremultiplied to straight alpha.
-   - Both bitmaps copy their pixels into PHP memory with no page transform (``toPage()`` and
-     ``toPixel()`` return ``null``), so they do not keep the document or page alive.
-   - ``rawData()`` returns the stream bytes as stored in the PDF; ``decodedData()`` returns them
-     after PDFium decodes stream filters (it stops at image codecs such as ``DCTDecode``, returning
-     the JPEG bytes unchanged). Both return ``null`` when the stream is missing or empty.
-   - ``filters()`` returns the PDF filter names in the order they apply, or ``[]`` when
-     unfiltered.
-   - ``pixelWidth()`` and ``pixelHeight()`` return the image's pixel dimensions without reading
-     its colour space or DPI.
-   - ``metadata()`` returns an :php:class:`ImageMetadata <Pdfium\\ImageMetadata>` with pixel
-     dimensions, DPI, bits per pixel, :php:class:`ColorSpace <Pdfium\\ColorSpace>` and
-     marked-content ID. PDFium computes DPI from the image's own matrix (in form space inside a
-     ``FormXObject``), and non-finite values are reported as ``0.0``. For ``DeviceCMYK`` images,
-     PDFium reports ``bitsPerPixel`` as ``24`` (it decodes CMYK to RGB); for 1-bit ``/ImageMask``
-     images, it reports ``bitsPerPixel`` as ``1`` and ``colorSpace`` as ``ColorSpace::Unknown``.
-   - ``iccProfile()`` returns the decoded ICC profile bytes, or ``null`` when absent or when
-     PDFium rejects the profile as invalid (even if ``colorSpace`` is ``ColorSpace::IccBased``).
-   - On a detached image (removed from its page), ``pixelWidth()``, ``pixelHeight()``,
-     ``rawData()``, ``decodedData()``, ``filters()``, ``bitmap()`` and ``renderedBitmap()`` still
-     work. ``metadata()`` reports ``bitsPerPixel`` as ``null`` and ``colorSpace`` as
-     ``ColorSpace::Unknown``, and ``iccProfile()`` returns ``null``, because PDFium needs a page
-     handle to read the colour space.
-   - Inline images (``BI`` … ``EI``) support the same getters as image XObjects.
-
 **Style.**
    The style methods read what PDFium reports, so some objects have no value:
 
@@ -1349,6 +1312,43 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
    ``isStroked()`` ``false``). ``bounds()`` stays ``0, 0, 0, 0`` while detached until
    ``Page::insertObject()``, ``setMatrix()`` or ``transform()`` computes it; appending segments with
    ``moveTo()``, ``lineTo()``, ``bezierTo()`` or ``close()`` does not recompute it.
+
+**Images.**
+   :php:class:`ImageObject <Pdfium\\ImageObject>` reads image bitmaps, streams, filters, metadata
+   and ICC profiles without modifying them:
+
+   - ``bitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` at the image's native pixel
+     dimensions, ignoring associated masks (``/SMask``, ``/Mask``) and the object's matrix. For a
+     1-bit ``/ImageMask`` object, it returns the mask itself in ``BitmapFormat::Gray`` without its
+     fill colour; ``renderedBitmap()`` applies the fill colour.
+   - ``renderedBitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` in ``BitmapFormat::Bgra``
+     at the object's transformed bounding-box size in points (rounded up to whole pixels), with its
+     mask and its own matrix applied (in form space inside a ``FormXObject``, ignoring parent form
+     transforms). Returns ``null`` for a degenerate matrix. Premultiplied alpha from PDFium is
+     unpremultiplied to straight alpha.
+   - Both bitmaps copy their pixels into PHP memory with no page transform (``toPage()`` and
+     ``toPixel()`` return ``null``), so they do not keep the document or page alive.
+   - ``rawData()`` returns the stream bytes as stored in the PDF; ``decodedData()`` returns them
+     after PDFium decodes stream filters (it stops at image codecs such as ``DCTDecode``, returning
+     the JPEG bytes unchanged). Both return ``null`` when the stream is missing or empty.
+   - ``filters()`` returns the PDF filter names in the order they apply, or ``[]`` when
+     unfiltered.
+   - ``pixelWidth()`` and ``pixelHeight()`` return the image's pixel dimensions without reading
+     its colour space or DPI.
+   - ``metadata()`` returns an :php:class:`ImageMetadata <Pdfium\\ImageMetadata>` with pixel
+     dimensions, DPI, bits per pixel, :php:class:`ColorSpace <Pdfium\\ColorSpace>` and
+     marked-content ID. PDFium computes DPI from the image's own matrix (in form space inside a
+     ``FormXObject``), and non-finite values are reported as ``0.0``. For ``DeviceCMYK`` images,
+     PDFium reports ``bitsPerPixel`` as ``24`` (it decodes CMYK to RGB); for 1-bit ``/ImageMask``
+     images, it reports ``bitsPerPixel`` as ``1`` and ``colorSpace`` as ``ColorSpace::Unknown``.
+   - ``iccProfile()`` returns the decoded ICC profile bytes, or ``null`` when absent or when
+     PDFium rejects the profile as invalid (even if ``colorSpace`` is ``ColorSpace::IccBased``).
+   - On a detached image (removed from its page), ``pixelWidth()``, ``pixelHeight()``,
+     ``rawData()``, ``decodedData()``, ``filters()``, ``bitmap()`` and ``renderedBitmap()`` still
+     work. ``metadata()`` reports ``bitsPerPixel`` as ``null`` and ``colorSpace`` as
+     ``ColorSpace::Unknown``, and ``iccProfile()`` returns ``null``, because PDFium needs a page
+     handle to read the colour space.
+   - Inline images (``BI`` … ``EI``) support the same getters as image XObjects.
 
 **Clip paths.**
    ``PageObject::clipPaths()`` returns the clip paths applied to an object, each as a list of

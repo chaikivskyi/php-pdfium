@@ -2090,46 +2090,6 @@ Page objects
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-.. php:class:: ColorSpace
-
-   An enum of image colour space families, matching PDFium's ``FPDF_COLORSPACE_*`` constants, with
-   the cases ``Unknown``, ``DeviceGray``, ``DeviceRgb``, ``DeviceCmyk``, ``CalGray``, ``CalRgb``,
-   ``Lab``, ``IccBased``, ``Separation``, ``DeviceN``, ``Indexed`` and ``Pattern``.
-
-
-.. php:class:: ImageMetadata
-
-   Image metadata returned by :php:meth:`ImageObject::metadata`: a final, read-only value.
-
-   .. php:attr:: width
-
-      ``int``: width in pixels.
-
-   .. php:attr:: height
-
-      ``int``: height in pixels.
-
-   .. php:attr:: horizontalDpi
-
-      ``float``: horizontal DPI calculated from the image's own matrix; ``0.0`` if not finite.
-
-   .. php:attr:: verticalDpi
-
-      ``float``: vertical DPI calculated from the image's own matrix; ``0.0`` if not finite.
-
-   .. php:attr:: bitsPerPixel
-
-      ``?int``: bits per pixel, or ``null`` when unavailable (as on a detached image).
-
-   .. php:attr:: colorSpace
-
-      :php:class:`ColorSpace`: colour space family, or ``ColorSpace::Unknown`` when unavailable.
-
-   .. php:attr:: markedContentId
-
-      ``?int``: marked-content ID for pairing with alt-text, or ``null`` when absent.
-
-
 .. php:class:: ImageObject
 
    An image object. Extends :php:class:`PageObject`. PDFium reports no fill or stroke colour for
@@ -2406,6 +2366,47 @@ Page objects
    .. php:attr:: closes
 
       ``bool``: whether this segment closes the current subpath.
+
+
+.. php:class:: ColorSpace
+
+   An enum of image colour space families, matching PDFium's ``FPDF_COLORSPACE_*`` constants, with
+   the cases ``Unknown``, ``DeviceGray``, ``DeviceRgb``, ``DeviceCmyk``, ``CalGray``, ``CalRgb``,
+   ``Lab``, ``IccBased``, ``Separation``, ``DeviceN``, ``Indexed`` and ``Pattern``. A colour space
+   PDFium reports that is not in this list comes back as ``Unknown``.
+
+
+.. php:class:: ImageMetadata
+
+   Image metadata returned by :php:meth:`ImageObject::metadata`: a final, read-only value.
+
+   .. php:attr:: width
+
+      ``int``: width in pixels.
+
+   .. php:attr:: height
+
+      ``int``: height in pixels.
+
+   .. php:attr:: horizontalDpi
+
+      ``float``: horizontal DPI calculated from the image's own matrix; ``0.0`` if not finite.
+
+   .. php:attr:: verticalDpi
+
+      ``float``: vertical DPI calculated from the image's own matrix; ``0.0`` if not finite.
+
+   .. php:attr:: bitsPerPixel
+
+      ``?int``: bits per pixel, or ``null`` when unavailable (as on a detached image).
+
+   .. php:attr:: colorSpace
+
+      :php:class:`ColorSpace`: colour space family, or ``ColorSpace::Unknown`` when unavailable.
+
+   .. php:attr:: markedContentId
+
+      ``?int``: marked-content ID for pairing with alt-text, or ``null`` when absent.
 
 
 .. php:class:: BlendMode

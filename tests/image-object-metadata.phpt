@@ -92,7 +92,7 @@ dump_meta('mcid', $objs[10]);
 dump_meta('form', $objs[11]->object(0));
 
 $deg = $objs[12]->metadata();
-var_dump(is_finite($deg->horizontalDpi), is_finite($deg->verticalDpi));
+var_dump($deg->horizontalDpi === 0.0, $deg->verticalDpi === 0.0);
 
 dump_meta('inline', $objs[13]);
 dump_meta('mask', $objs[14]);
