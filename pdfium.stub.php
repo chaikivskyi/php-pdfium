@@ -2790,8 +2790,9 @@ final class Bitmap
      * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
      * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
      * when Page::render() or Page::renderWithMatrix() created the bitmap. Returns null on bitmaps
-     * from create() or fromPixels(), or if the page is empty or the render transform is not
-     * invertible. Does not clamp out-of-bounds coordinates.
+     * without a page render transform (create(), fromPixels(), pattern bitmaps and image bitmaps),
+     * or if the page is empty or the render transform is not invertible. Does not clamp
+     * out-of-bounds coordinates.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws \ArithmeticError when the result is not finite
@@ -2801,9 +2802,10 @@ final class Bitmap
     /**
      * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
      * (top-left origin), from the transform snapshotted when Page::render() or
-     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps from create() or
-     * fromPixels(), or if the page is empty or the render transform is not invertible. Does not
-     * clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
+     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps without a page render
+     * transform (create(), fromPixels(), pattern bitmaps and image bitmaps), or if the page is
+     * empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+     * Rounds to the nearest pixel corner as PDFium's
      * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
      * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
      * one past the last pixel: clamp the result before indexing pixels().
@@ -3504,6 +3506,29 @@ final class ImageObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function iccProfile(): ?string {}
+
+    /**
+     * A Bitmap rasterisation of the image at its native pixel size, or null when unavailable. See
+     * the behaviour docs for masks, matrices and lifetime.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bitmap(): ?Bitmap {}
+
+    /**
+     * A Bitmap rasterisation of the image in BitmapFormat::Bgra with its mask and its own matrix
+     * applied, or null when unavailable or its matrix is degenerate. See the behaviour docs for
+     * sizing, form space and lifetime.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderedBitmap(): ?Bitmap {}
 }
 
 /**

@@ -285,3 +285,42 @@ ZEND_METHOD(Pdfium_ImageObject, iccProfile)
 	ZSTR_VAL(s)[out_len] = '\0';
 	RETURN_STR(s);
 }
+
+ZEND_METHOD(Pdfium_ImageObject, bitmap)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	FPDF_BITMAP bmp = FPDFImageObj_GetBitmap(r->obj);
+
+	if (!bmp) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	pdfium_bitmap_from_fpdf(return_value, bmp, "the image bitmap");
+}
+
+ZEND_METHOD(Pdfium_ImageObject, renderedBitmap)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (!r->h) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	pdfium_page_handle *ph = pdfium_object_record_page(r);
+	FPDF_BITMAP bmp = FPDFImageObj_GetRenderedBitmap(r->h->doc, ph ? ph->page : NULL, r->obj);
+
+	if (!bmp) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	pdfium_bitmap_from_fpdf(return_value, bmp, "the rendered image bitmap");
+}

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: d2e0fd9be885398ed516927c85bbac51430471f3 */
+ * Stub hash: f3dce95cef8d4e6b2704e5aa9fc2c6a5844ddb6e */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -868,6 +868,10 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_ImageObject_iccProfile arginfo_class_Pdfium_Document_language
 
+#define arginfo_class_Pdfium_ImageObject_bitmap arginfo_class_Pdfium_PageObject_fillPattern
+
+#define arginfo_class_Pdfium_ImageObject_renderedBitmap arginfo_class_Pdfium_PageObject_fillPattern
+
 #define arginfo_class_Pdfium_FormXObject_objectCount arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_FormXObject_objects arginfo_class_Pdfium_Document_trailerEnds
@@ -1134,6 +1138,8 @@ ZEND_METHOD(Pdfium_ImageObject, rawData);
 ZEND_METHOD(Pdfium_ImageObject, decodedData);
 ZEND_METHOD(Pdfium_ImageObject, filters);
 ZEND_METHOD(Pdfium_ImageObject, iccProfile);
+ZEND_METHOD(Pdfium_ImageObject, bitmap);
+ZEND_METHOD(Pdfium_ImageObject, renderedBitmap);
 ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
 ZEND_METHOD(Pdfium_FormXObject, object);
@@ -1557,6 +1563,8 @@ static const zend_function_entry class_Pdfium_ImageObject_methods[] = {
 	ZEND_ME(Pdfium_ImageObject, decodedData, arginfo_class_Pdfium_ImageObject_decodedData, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ImageObject, filters, arginfo_class_Pdfium_ImageObject_filters, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ImageObject, iccProfile, arginfo_class_Pdfium_ImageObject_iccProfile, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, bitmap, arginfo_class_Pdfium_ImageObject_bitmap, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, renderedBitmap, arginfo_class_Pdfium_ImageObject_renderedBitmap, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
