@@ -3207,6 +3207,30 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function marks(): array {}
+
+    /**
+     * The clip paths applied to the object, each as a list of PathSegment values; empty when
+     * unclipped. See the behaviour docs for coordinate spaces, Bezier grouping, non-finite
+     * skipping, dropped enclosing clips and /BBox outer paths.
+     *
+     * @return list<list<PathSegment>>
+     * @throws MemoryException when the clip paths would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function clipPaths(): array {}
+
+    /**
+     * Applies $matrix to the object's clip path. Does nothing when the object is unclipped
+     * (though on a page, the page is still marked edited).
+     *
+     * @throws \ValueError when a value of $matrix is unset, not finite or outside 32-bit float
+     *         range, or the transformed clip path falls outside 32-bit float range
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function transformClipPath(Matrix $matrix): void {}
 }
 
 /**

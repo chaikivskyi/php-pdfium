@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 29274208f2cc728918a228a3d73b8d2f5d7f7ae5 */
+ * Stub hash: baff9efccf847ad0016637af0b7d4b4364766f29 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -801,6 +801,10 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_marks arginfo_class_Pdfium_Document_trailerEnds
 
+#define arginfo_class_Pdfium_PageObject_clipPaths arginfo_class_Pdfium_Document_trailerEnds
+
+#define arginfo_class_Pdfium_PageObject_transformClipPath arginfo_class_Pdfium_PageObject_setMatrix
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
@@ -1089,6 +1093,8 @@ ZEND_METHOD(Pdfium_PageObject, setActive);
 ZEND_METHOD(Pdfium_PageObject, isDetached);
 ZEND_METHOD(Pdfium_PageObject, remove);
 ZEND_METHOD(Pdfium_PageObject, marks);
+ZEND_METHOD(Pdfium_PageObject, clipPaths);
+ZEND_METHOD(Pdfium_PageObject, transformClipPath);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
 ZEND_METHOD(Pdfium_PathObject, create);
 ZEND_METHOD(Pdfium_PathObject, fromRect);
@@ -1480,6 +1486,8 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, isDetached, arginfo_class_Pdfium_PageObject_isDetached, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, remove, arginfo_class_Pdfium_PageObject_remove, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, marks, arginfo_class_Pdfium_PageObject_marks, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, clipPaths, arginfo_class_Pdfium_PageObject_clipPaths, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, transformClipPath, arginfo_class_Pdfium_PageObject_transformClipPath, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

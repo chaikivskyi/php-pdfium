@@ -4,6 +4,7 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
+#include <fpdf_transformpage.h>
 #include "zend_enum.h"
 
 enum { SEG_TYPE, SEG_POINT, SEG_CONTROL1, SEG_CONTROL2, SEG_CLOSES };
@@ -411,4 +412,152 @@ ZEND_METHOD(Pdfium_PathObject, setDrawMode)
 		RETURN_THROWS();
 	}
 	pdfium_page_object_edit_done(r, FPDFPath_SetDrawMode(r->obj, fillmode, stroke), "draw mode");
+}
+
+typedef struct {
+	FPDF_CLIPPATH clip;
+	int path_index;
+} clip_source;
+
+static FPDF_PATHSEGMENT clip_segment_get(const void *ctx, int index)
+{
+	const clip_source *c = ctx;
+
+	return FPDFClipPath_GetPathSegment(c->clip, c->path_index, index);
+}
+
+ZEND_METHOD(Pdfium_PageObject, clipPaths)
+{
+	const char *oom = NULL;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	FPDF_CLIPPATH clip = FPDFPageObj_GetClipPath(r->obj);
+	int n = clip ? FPDFClipPath_CountPaths(clip) : 0;
+
+	if (n <= 0) {
+		pdfium_leave();
+		RETURN_EMPTY_ARRAY();
+	}
+	enum { CLIP_STACK_COUNTS = 64 };
+	size_t total;
+	int counts[CLIP_STACK_COUNTS];
+
+	if (!pdfium_packed_array_bytes(n, &total) || !pdfium_memory_fits(total)) {
+		oom = "reading the clip paths";
+	} else {
+		for (int p = 0; p < n; p++) {
+			int raw_count = FPDFClipPath_CountPathSegments(clip, p);
+			int seg_count = 0, point_count = 0;
+
+			if (raw_count > 0) {
+				clip_source src = {.clip = clip, .path_index = p};
+
+				segment_list_measure(clip_segment_get, &src, raw_count, &seg_count, &point_count);
+			}
+			if (p < CLIP_STACK_COUNTS) {
+				counts[p] = seg_count;
+			}
+			if (seg_count > 0) {
+				size_t path_bytes;
+
+				if (!segment_list_bytes(seg_count, point_count, &path_bytes) || path_bytes > SIZE_MAX - total ||
+					!pdfium_memory_fits(total + path_bytes)) {
+					oom = "reading the clip paths";
+					break;
+				}
+				total += path_bytes;
+			}
+		}
+	}
+	if (!oom) {
+		array_init_size(return_value, (uint32_t) n);
+		for (int p = 0; p < n; p++) {
+			clip_source src = {.clip = clip, .path_index = p};
+			int raw_count = FPDFClipPath_CountPathSegments(clip, p);
+			int seg_count = 0, point_count = 0;
+			zval inner;
+
+			if (p < CLIP_STACK_COUNTS) {
+				seg_count = counts[p];
+			} else if (raw_count > 0) {
+				segment_list_measure(clip_segment_get, &src, raw_count, &seg_count, &point_count);
+			}
+			segment_list_fill(&inner, clip_segment_get, &src, raw_count, seg_count);
+			add_next_index_zval(return_value, &inner);
+		}
+	}
+	pdfium_leave_or_throw(return_value, oom);
+}
+
+static bool point_transform_fits_float(float x, float y, const double *m)
+{
+	float ax = (float) m[MATRIX_A] * x, cy = (float) m[MATRIX_C] * y, s1 = ax + cy, nx = s1 + (float) m[MATRIX_E];
+	float bx = (float) m[MATRIX_B] * x, dy = (float) m[MATRIX_D] * y, s2 = bx + dy, ny = s2 + (float) m[MATRIX_F];
+
+	return zend_finite((double) ax) && zend_finite((double) cy) && zend_finite((double) s1) &&
+		zend_finite((double) nx) && zend_finite((double) bx) && zend_finite((double) dy) && zend_finite((double) s2) &&
+		zend_finite((double) ny);
+}
+
+static bool clip_transform_fits_float(FPDF_PAGEOBJECT obj, const double *m)
+{
+	FPDF_CLIPPATH clip = FPDFPageObj_GetClipPath(obj);
+
+	if (!clip) {
+		return true;
+	}
+	int n = FPDFClipPath_CountPaths(clip);
+
+	for (int p = 0; p < n; p++) {
+		int segs = FPDFClipPath_CountPathSegments(clip, p);
+
+		for (int i = 0; i < segs; i++) {
+			FPDF_PATHSEGMENT seg = FPDFClipPath_GetPathSegment(clip, p, i);
+			float x, y;
+
+			if (seg && FPDFPathSegment_GetPoint(seg, &x, &y) && zend_finite(x) && zend_finite(y) &&
+				!point_transform_fits_float(x, y, m)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_PageObject, transformClipPath)
+{
+	zval *zm;
+	double m[MATRIX_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_matrix)
+	ZEND_PARSE_PARAMETERS_END();
+
+	const char *fault = pdfium_matrix_fault(zm, m);
+
+	if (fault) {
+		zend_argument_value_error(1, "must have %s", fault);
+		RETURN_THROWS();
+	}
+	if (!pdfium_matrix_fits_float(m)) {
+		zend_argument_value_error(1, "must fit in single-precision floats");
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (!clip_transform_fits_float(r->obj, m)) {
+		pdfium_leave();
+		zend_argument_value_error(1, "must keep the object's clip path within single-precision floats");
+		RETURN_THROWS();
+	}
+	FPDFPageObj_TransformClipPath(r->obj, m[MATRIX_A], m[MATRIX_B], m[MATRIX_C], m[MATRIX_D], m[MATRIX_E], m[MATRIX_F]);
+	pdfium_page_object_edit_done(r, true, "clip path");
 }
