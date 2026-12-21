@@ -1225,7 +1225,7 @@ final readonly class ContentMark
  * document again.
  *
  * Only one of several Pages for a page can edit its objects, and listing them throws once another
- * flattens the page; see "Several Pages for one page" in the behaviour documentation.
+ * clips or flattens the page; see "Several Pages for one page" in the behaviour documentation.
  *
  * @strict-properties
  * @not-serializable
@@ -1651,7 +1651,7 @@ final class Page
 
     /**
      * @throws FormatException when the page's object list cannot be read
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown after a failed edit, or it was clipped or flattened through another Page sharing its copy
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function objectCount(): int {}
@@ -1664,7 +1664,7 @@ final class Page
      * @return array<int, PageObject>
      * @throws FormatException when the page's object list cannot be read
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown after a failed edit, or it was clipped or flattened through another Page sharing its copy
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function objects(): array {}
@@ -1672,7 +1672,7 @@ final class Page
     /**
      * @throws \ValueError when $index is outside 0..objectCount()-1
      * @throws FormatException when the page's object list or the object cannot be read
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown after a failed edit, or it was clipped or flattened through another Page sharing its copy
      * @throws MemoryException when the object would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -1766,6 +1766,24 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function flatten(bool $forPrint = false): bool {}
+
+    /**
+     * Clips the page's content to $rect in place by prepending a rectangular clip path. Pending
+     * PageObject edits are written back first; previously listed PageObjects on this copy then
+     * throw, and other Page copies are marked out of date. See the behaviour docs for details.
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or
+     *         bottom not less than top once clamped and rounded to 32-bit floats
+     * @throws UnsupportedException when the page was edited and cannot be written back
+     * @throws MemoryException when PDFium cannot allocate the clip path
+     * @throws PdfiumException when the page cannot be written back, another Page refuses the edit,
+     *         or the page was deleted or its position is unknown
+     * @throws FormatException when PDFium cannot load the clipped page again; the Page then throws
+     *         FormatException from every method except index(); fetch it again with
+     *         Document::page()
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function clip(Rect $rect): void {}
 }
 
 /**
@@ -2926,12 +2944,12 @@ enum BlendMode: string
  *
  * Edits reach the file when the page is written back, which can lose content or convert colours.
  * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
- * holds edits to the page, or once another Page wrote or flattened it.
+ * holds edits to the page, or once another Page wrote, clipped or flattened it.
  *
  * It follows its page when pages are moved, added or deleted. Once the object is gone, every
  * method throws PdfiumException. It is gone when its page is deleted, its position is unknown after
- * a failed edit, its page is flattened through the Page that listed it (or one sharing its copy),
- * or PDFium failed to insert it.
+ * a failed edit, its page is clipped or flattened through the Page that listed it (or one sharing
+ * its copy), or PDFium failed to insert it.
  *
  * @strict-properties
  * @not-serializable
@@ -2947,7 +2965,7 @@ abstract class PageObject
      * form, $inner->matrix()->multiply($outer->matrix())->applyToRect($child->bounds()).
      *
      * @throws FormatException when PDFium cannot read the bounds
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function bounds(): Rect {}
@@ -2958,7 +2976,7 @@ abstract class PageObject
      * matrix first.
      *
      * @throws FormatException when PDFium cannot read the matrix, as for shading objects, or reports a value that is not finite
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function matrix(): Matrix {}
@@ -2990,7 +3008,7 @@ abstract class PageObject
      * The fill colour, or null when PDFium reports none, as it does for shading objects and images
      * other than image masks.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function fillColor(): ?Color {}
@@ -3009,7 +3027,7 @@ abstract class PageObject
      * The stroke colour, or null when PDFium reports none, as it does for shading objects and
      * images other than image masks.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function strokeColor(): ?Color {}
@@ -3031,7 +3049,7 @@ abstract class PageObject
      *
      * @throws FormatException when PDFium returns an unreadable pattern bitmap
      * @throws MemoryException when the pattern bitmap would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function fillPattern(): ?Bitmap {}
@@ -3042,7 +3060,7 @@ abstract class PageObject
      *
      * @throws FormatException when PDFium returns an unreadable pattern bitmap
      * @throws MemoryException when the pattern bitmap would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function strokePattern(): ?Bitmap {}
@@ -3051,7 +3069,7 @@ abstract class PageObject
      * The stroke width; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading
      * objects.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function strokeWidth(): float {}
@@ -3069,7 +3087,7 @@ abstract class PageObject
     /**
      * The line join; LineJoin::Miter when PDFium reports none.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function lineJoin(): LineJoin {}
@@ -3086,7 +3104,7 @@ abstract class PageObject
     /**
      * The line cap; LineCap::Butt when PDFium reports none.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function lineCap(): LineCap {}
@@ -3103,7 +3121,7 @@ abstract class PageObject
     /**
      * The dash phase; 0.0 when PDFium reports none. PDFium reports 1.0 for image and shading objects.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function dashPhase(): float {}
@@ -3113,7 +3131,7 @@ abstract class PageObject
      *
      * @return float[]
      * @throws MemoryException when the array would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function dashArray(): array {}
@@ -3145,7 +3163,7 @@ abstract class PageObject
     /**
      * Whether the object contains transparency.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function hasTransparency(): bool {}
@@ -3203,7 +3221,7 @@ abstract class PageObject
      *
      * @return ContentMark[]
      * @throws MemoryException when the marks would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function marks(): array {}
@@ -3215,7 +3233,7 @@ abstract class PageObject
      *
      * @return list<list<PathSegment>>
      * @throws MemoryException when the clip paths would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function clipPaths(): array {}
@@ -3246,7 +3264,7 @@ final class TextObject extends PageObject
      * same space as bounds().
      *
      * @throws FormatException when PDFium cannot read the rotated bounds, or reports a corner that is not finite
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotatedBounds(): Quad {}
@@ -3338,7 +3356,7 @@ final class PathObject extends PageObject
      *
      * @return list<PathSegment>
      * @throws MemoryException when the segments would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function segments(): array {}
@@ -3346,7 +3364,7 @@ final class PathObject extends PageObject
     /**
      * The path's fill rule, or FillMode::None when it is not filled.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function fillMode(): FillMode {}
@@ -3354,7 +3372,7 @@ final class PathObject extends PageObject
     /**
      * Whether the path is stroked.
      *
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function isStroked(): bool {}
@@ -3375,7 +3393,7 @@ final class ImageObject extends PageObject
      *
      * @implementation-alias Pdfium\TextObject::rotatedBounds
      * @throws FormatException when PDFium cannot read the rotated bounds, or reports a corner that is not finite
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotatedBounds(): Quad {}
@@ -3408,7 +3426,7 @@ final class UnknownObject extends PageObject {}
 final class FormXObject extends PageObject
 {
     /**
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function objectCount(): int {}
@@ -3419,7 +3437,7 @@ final class FormXObject extends PageObject
      *
      * @return array<int, PageObject>
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function objects(): array {}
@@ -3427,7 +3445,7 @@ final class FormXObject extends PageObject
     /**
      * @throws \ValueError when $index is outside 0..objectCount()-1
      * @throws FormatException when PDFium cannot read the object
-     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws MemoryException when the object would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */

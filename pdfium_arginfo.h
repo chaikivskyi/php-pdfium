@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: baff9efccf847ad0016637af0b7d4b4364766f29 */
+ * Stub hash: e498d2bd0d7dceeeb931cbb7704353249feef65a */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -429,6 +429,10 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_flatten, 0, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forPrint, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_clip, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Annotation___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Annotation_index arginfo_class_Pdfium_Document_pageCount
@@ -437,9 +441,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Annotation_rect arginfo_class_Pdfium_Page_mediaBox
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setRect, 0, 1, IS_VOID, 0)
-	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_Annotation_setRect arginfo_class_Pdfium_Page_clip
 
 #define arginfo_class_Pdfium_Annotation_flags arginfo_class_Pdfium_Document_pageCount
 
@@ -973,6 +975,7 @@ ZEND_METHOD(Pdfium_Page, removeAnnotation);
 ZEND_METHOD(Pdfium_Page, formFields);
 ZEND_METHOD(Pdfium_Page, formFieldAt);
 ZEND_METHOD(Pdfium_Page, flatten);
+ZEND_METHOD(Pdfium_Page, clip);
 ZEND_METHOD(Pdfium_Annotation, __construct);
 ZEND_METHOD(Pdfium_Annotation, index);
 ZEND_METHOD(Pdfium_Annotation, type);
@@ -1334,6 +1337,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, formFields, arginfo_class_Pdfium_Page_formFields, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, formFieldAt, arginfo_class_Pdfium_Page_formFieldAt, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, flatten, arginfo_class_Pdfium_Page_flatten, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, clip, arginfo_class_Pdfium_Page_clip, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

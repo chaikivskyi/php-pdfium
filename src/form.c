@@ -366,14 +366,7 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	}
 	pdfium_page_handle *ph = p->ph;
 
-	if (pdfium_page_edit_refused(ph)) {
-		pdfium_leave();
-		pdfium_page_edit_refused_throw(ph);
-		RETURN_THROWS();
-	}
-	if (!pdfium_page_write_back(ph)) {
-		pdfium_leave();
-		pdfium_write_back_fail(ph->h, "");
+	if (!pdfium_page_prepare_rewrite(ph)) {
 		RETURN_THROWS();
 	}
 	if (FPDF_GetFormType(ph->h->doc) != FORMTYPE_NONE) {
@@ -388,9 +381,7 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	if (result == FLATTEN_SUCCESS) {
 		ph->h->annotation_removals++;
 		// Pages sharing this copy keep the old content; this Page moves to a fresh one.
-		pdfium_page_outdate_others(ph);
-		ph->outdated = true;
-		fresh = FPDF_LoadPage(ph->h->doc, ph->index);
+		fresh = pdfium_page_reload(ph);
 	}
 	pdfium_leave();
 	pdfium_doc_drop_holds(ph->h, false);
@@ -401,10 +392,7 @@ ZEND_METHOD(Pdfium_Page, flatten)
 		zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot flatten page %d", ph->index);
 		RETURN_THROWS();
 	}
-	ph->flattened = true;
-	pdfium_page_swap_handle(p, fresh);
-	if (!fresh) {
-		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot load page %d", p->ph->index);
+	if (!pdfium_page_swap_handle(p, fresh, "flattened")) {
 		RETURN_THROWS();
 	}
 	RETURN_TRUE;

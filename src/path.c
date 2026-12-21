@@ -6,6 +6,7 @@
 #include <fpdf_edit.h>
 #include <fpdf_transformpage.h>
 #include "zend_enum.h"
+#include "zend_exceptions.h"
 
 enum { SEG_TYPE, SEG_POINT, SEG_CONTROL1, SEG_CONTROL2, SEG_CLOSES };
 

@@ -89,10 +89,10 @@ pdfium_object_record *pdfium_page_object_enter(zval *self)
 	if (!pdfium_page_handle_enter(ph)) {
 		return NULL;
 	}
-	if (ph->flattened) {
+	if (ph->replaced_by) {
 		pdfium_leave();
-		zend_throw_exception(pdfium_ce_exception,
-			"The page object is gone: its page was flattened; list the objects again", 0);
+		zend_throw_exception_ex(pdfium_ce_exception, 0,
+			"The page object is gone: its page was %s; list the objects again", ph->replaced_by);
 		return NULL;
 	}
 	return r;
@@ -142,10 +142,10 @@ static bool page_list_enter(zval *self, object_list *list)
 	if (!pdfium_page_handle_enter(list->ph)) {
 		return false;
 	}
-	if (list->ph->flattened) {
+	if (list->ph->replaced_by) {
 		pdfium_leave();
 		zend_throw_exception_ex(pdfium_ce_exception, 0,
-			"Page %d was flattened through another Page: call Document::page() again", list->ph->index);
+			"Page %d was %s through another Page: call Document::page() again", list->ph->index, list->ph->replaced_by);
 		return false;
 	}
 	return true;
