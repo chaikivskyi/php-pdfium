@@ -3,6 +3,7 @@
 #endif
 
 #include "php_pdfium.h"
+#include <float.h>
 #include <math.h>
 #include "zend_exceptions.h"
 
@@ -90,6 +91,21 @@ bool pdfium_doubles_finite(const double *values, int count)
 {
 	for (int i = 0; i < count; i++) {
 		if (!zend_finite(values[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool pdfium_fits_float(double v)
+{
+	return v >= -FLT_MAX && v <= FLT_MAX;
+}
+
+bool pdfium_matrix_fits_float(const double *m)
+{
+	for (int i = 0; i < MATRIX_SLOTS; i++) {
+		if (!pdfium_fits_float(m[i])) {
 			return false;
 		}
 	}

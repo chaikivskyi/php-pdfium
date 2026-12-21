@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: b0ddf55194c5c39a7a848b72601c09ef7a7cb253 */
+ * Stub hash: e498d2bd0d7dceeeb931cbb7704353249feef65a */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -429,6 +429,10 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_flatten, 0, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forPrint, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_clip, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Annotation___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Annotation_index arginfo_class_Pdfium_Document_pageCount
@@ -437,9 +441,7 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Annotation_rect arginfo_class_Pdfium_Page_mediaBox
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setRect, 0, 1, IS_VOID, 0)
-	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_Annotation_setRect arginfo_class_Pdfium_Page_clip
 
 #define arginfo_class_Pdfium_Annotation_flags arginfo_class_Pdfium_Document_pageCount
 
@@ -721,6 +723,8 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_saveJpeg, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, quality, IS_LONG, 0, "85")
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_PathSegment___construct arginfo_class_Pdfium_Document___construct
+
 #define arginfo_class_Pdfium_PageObject___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_PageObject_bounds arginfo_class_Pdfium_Page_boundingBox
@@ -743,22 +747,29 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_setStrokeColor arginfo_class_Pdfium_PageObject_setFillColor
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageObject_fillPattern, 0, 0, Pdfium\\Bitmap, 1)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageObject_strokePattern arginfo_class_Pdfium_PageObject_fillPattern
+
 #define arginfo_class_Pdfium_PageObject_strokeWidth arginfo_class_Pdfium_Page_width
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setStrokeWidth, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, width, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_PageObject_lineJoin arginfo_class_Pdfium_Document_pageCount
-
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setLineJoin, 0, 1, IS_VOID, 0)
-	ZEND_ARG_TYPE_INFO(0, join, IS_LONG, 0)
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageObject_lineJoin, 0, 0, Pdfium\\LineJoin, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_PageObject_lineCap arginfo_class_Pdfium_Document_pageCount
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setLineJoin, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, join, Pdfium\\LineJoin, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageObject_lineCap, 0, 0, Pdfium\\LineCap, 0)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setLineCap, 0, 1, IS_VOID, 0)
-	ZEND_ARG_TYPE_INFO(0, cap, IS_LONG, 0)
+	ZEND_ARG_OBJ_INFO(0, cap, Pdfium\\LineCap, 0)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_dashPhase arginfo_class_Pdfium_Page_width
@@ -768,6 +779,10 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setDashPattern, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, lengths, IS_ARRAY, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, phase, IS_DOUBLE, 0, "0.0")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_setDashPhase, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, phase, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_hasTransparency arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
@@ -788,8 +803,51 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_marks arginfo_class_Pdfium_Document_trailerEnds
 
+#define arginfo_class_Pdfium_PageObject_clipPaths arginfo_class_Pdfium_Document_trailerEnds
+
+#define arginfo_class_Pdfium_PageObject_transformClipPath arginfo_class_Pdfium_PageObject_setMatrix
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_create, 0, 2, Pdfium\\PathObject, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_fromRect, 0, 1, Pdfium\\PathObject, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_moveTo, 0, 2, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_lineTo arginfo_class_Pdfium_PathObject_moveTo
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_bezierTo, 0, 6, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, x1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, x2, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y2, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, x3, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y3, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_close arginfo_class_Pdfium_Annotation_removeInkStrokes
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_setDrawMode, 0, 2, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, fillMode, Pdfium\\FillMode, 0)
+	ZEND_ARG_TYPE_INFO(0, stroke, _IS_BOOL, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_segments arginfo_class_Pdfium_Document_trailerEnds
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_fillMode, 0, 0, Pdfium\\FillMode, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_isStroked arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
 #define arginfo_class_Pdfium_ImageObject_rotatedBounds arginfo_class_Pdfium_TextObject_rotatedBounds
 
@@ -917,6 +975,7 @@ ZEND_METHOD(Pdfium_Page, removeAnnotation);
 ZEND_METHOD(Pdfium_Page, formFields);
 ZEND_METHOD(Pdfium_Page, formFieldAt);
 ZEND_METHOD(Pdfium_Page, flatten);
+ZEND_METHOD(Pdfium_Page, clip);
 ZEND_METHOD(Pdfium_Annotation, __construct);
 ZEND_METHOD(Pdfium_Annotation, index);
 ZEND_METHOD(Pdfium_Annotation, type);
@@ -1008,6 +1067,7 @@ ZEND_METHOD(Pdfium_Bitmap, toPng);
 ZEND_METHOD(Pdfium_Bitmap, toJpeg);
 ZEND_METHOD(Pdfium_Bitmap, savePng);
 ZEND_METHOD(Pdfium_Bitmap, saveJpeg);
+ZEND_METHOD(Pdfium_PathSegment, __construct);
 ZEND_METHOD(Pdfium_PageObject, __construct);
 ZEND_METHOD(Pdfium_PageObject, bounds);
 ZEND_METHOD(Pdfium_PageObject, matrix);
@@ -1017,6 +1077,8 @@ ZEND_METHOD(Pdfium_PageObject, fillColor);
 ZEND_METHOD(Pdfium_PageObject, setFillColor);
 ZEND_METHOD(Pdfium_PageObject, strokeColor);
 ZEND_METHOD(Pdfium_PageObject, setStrokeColor);
+ZEND_METHOD(Pdfium_PageObject, fillPattern);
+ZEND_METHOD(Pdfium_PageObject, strokePattern);
 ZEND_METHOD(Pdfium_PageObject, strokeWidth);
 ZEND_METHOD(Pdfium_PageObject, setStrokeWidth);
 ZEND_METHOD(Pdfium_PageObject, lineJoin);
@@ -1026,6 +1088,7 @@ ZEND_METHOD(Pdfium_PageObject, setLineCap);
 ZEND_METHOD(Pdfium_PageObject, dashPhase);
 ZEND_METHOD(Pdfium_PageObject, dashArray);
 ZEND_METHOD(Pdfium_PageObject, setDashPattern);
+ZEND_METHOD(Pdfium_PageObject, setDashPhase);
 ZEND_METHOD(Pdfium_PageObject, hasTransparency);
 ZEND_METHOD(Pdfium_PageObject, setBlendMode);
 ZEND_METHOD(Pdfium_PageObject, isActive);
@@ -1033,7 +1096,19 @@ ZEND_METHOD(Pdfium_PageObject, setActive);
 ZEND_METHOD(Pdfium_PageObject, isDetached);
 ZEND_METHOD(Pdfium_PageObject, remove);
 ZEND_METHOD(Pdfium_PageObject, marks);
+ZEND_METHOD(Pdfium_PageObject, clipPaths);
+ZEND_METHOD(Pdfium_PageObject, transformClipPath);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
+ZEND_METHOD(Pdfium_PathObject, create);
+ZEND_METHOD(Pdfium_PathObject, fromRect);
+ZEND_METHOD(Pdfium_PathObject, moveTo);
+ZEND_METHOD(Pdfium_PathObject, lineTo);
+ZEND_METHOD(Pdfium_PathObject, bezierTo);
+ZEND_METHOD(Pdfium_PathObject, close);
+ZEND_METHOD(Pdfium_PathObject, setDrawMode);
+ZEND_METHOD(Pdfium_PathObject, segments);
+ZEND_METHOD(Pdfium_PathObject, fillMode);
+ZEND_METHOD(Pdfium_PathObject, isStroked);
 ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
 ZEND_METHOD(Pdfium_FormXObject, object);
@@ -1262,6 +1337,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, formFields, arginfo_class_Pdfium_Page_formFields, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, formFieldAt, arginfo_class_Pdfium_Page_formFieldAt, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, flatten, arginfo_class_Pdfium_Page_flatten, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, clip, arginfo_class_Pdfium_Page_clip, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -1380,6 +1456,11 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_FE_END
 };
 
+static const zend_function_entry class_Pdfium_PathSegment_methods[] = {
+	ZEND_ME(Pdfium_PathSegment, __construct, arginfo_class_Pdfium_PathSegment___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
 static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, __construct, arginfo_class_Pdfium_PageObject___construct, ZEND_ACC_PRIVATE|ZEND_ACC_FINAL)
 	ZEND_ME(Pdfium_PageObject, bounds, arginfo_class_Pdfium_PageObject_bounds, ZEND_ACC_PUBLIC)
@@ -1390,6 +1471,8 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, setFillColor, arginfo_class_Pdfium_PageObject_setFillColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, strokeColor, arginfo_class_Pdfium_PageObject_strokeColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setStrokeColor, arginfo_class_Pdfium_PageObject_setStrokeColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, fillPattern, arginfo_class_Pdfium_PageObject_fillPattern, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, strokePattern, arginfo_class_Pdfium_PageObject_strokePattern, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, strokeWidth, arginfo_class_Pdfium_PageObject_strokeWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setStrokeWidth, arginfo_class_Pdfium_PageObject_setStrokeWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, lineJoin, arginfo_class_Pdfium_PageObject_lineJoin, ZEND_ACC_PUBLIC)
@@ -1399,6 +1482,7 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, dashPhase, arginfo_class_Pdfium_PageObject_dashPhase, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, dashArray, arginfo_class_Pdfium_PageObject_dashArray, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setDashPattern, arginfo_class_Pdfium_PageObject_setDashPattern, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, setDashPhase, arginfo_class_Pdfium_PageObject_setDashPhase, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, hasTransparency, arginfo_class_Pdfium_PageObject_hasTransparency, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, setBlendMode, arginfo_class_Pdfium_PageObject_setBlendMode, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, isActive, arginfo_class_Pdfium_PageObject_isActive, ZEND_ACC_PUBLIC)
@@ -1406,11 +1490,27 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, isDetached, arginfo_class_Pdfium_PageObject_isDetached, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, remove, arginfo_class_Pdfium_PageObject_remove, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, marks, arginfo_class_Pdfium_PageObject_marks, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, clipPaths, arginfo_class_Pdfium_PageObject_clipPaths, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, transformClipPath, arginfo_class_Pdfium_PageObject_transformClipPath, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
 static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 	ZEND_ME(Pdfium_TextObject, rotatedBounds, arginfo_class_Pdfium_TextObject_rotatedBounds, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_PathObject_methods[] = {
+	ZEND_ME(Pdfium_PathObject, create, arginfo_class_Pdfium_PathObject_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_PathObject, fromRect, arginfo_class_Pdfium_PathObject_fromRect, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_PathObject, moveTo, arginfo_class_Pdfium_PathObject_moveTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, lineTo, arginfo_class_Pdfium_PathObject_lineTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, bezierTo, arginfo_class_Pdfium_PathObject_bezierTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, close, arginfo_class_Pdfium_PathObject_close, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, setDrawMode, arginfo_class_Pdfium_PathObject_setDrawMode, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, segments, arginfo_class_Pdfium_PathObject_segments, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, fillMode, arginfo_class_Pdfium_PathObject_fillMode, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, isStroked, arginfo_class_Pdfium_PathObject_isStroked, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -2895,6 +2995,109 @@ static zend_class_entry *register_class_Pdfium_Bitmap(void)
 	return class_entry;
 }
 
+static zend_class_entry *register_class_Pdfium_LineJoin(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\LineJoin", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Miter", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Round", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Bevel", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_LineCap(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\LineCap", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Butt", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Round", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "ProjectingSquare", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FillMode(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FillMode", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "None", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Alternate", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Winding", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_PathSegmentType(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\PathSegmentType", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "MoveTo", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "LineTo", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "BezierTo", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Unknown", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_PathSegment(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PathSegment", class_Pdfium_PathSegment_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_type_default_value;
+	ZVAL_UNDEF(&property_type_default_value);
+	zend_string *property_type_name = zend_string_init("type", sizeof("type") - 1, 1);
+	zend_string *property_type_class_Pdfium_PathSegmentType = zend_string_init("Pdfium\\PathSegmentType", sizeof("Pdfium\\PathSegmentType")-1, 1);
+	zend_declare_typed_property(class_entry, property_type_name, &property_type_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_type_class_Pdfium_PathSegmentType, 0, 0));
+	zend_string_release(property_type_name);
+
+	zval property_point_default_value;
+	ZVAL_UNDEF(&property_point_default_value);
+	zend_string *property_point_name = zend_string_init("point", sizeof("point") - 1, 1);
+	zend_string *property_point_class_Pdfium_Point = zend_string_init("Pdfium\\Point", sizeof("Pdfium\\Point")-1, 1);
+	zend_declare_typed_property(class_entry, property_point_name, &property_point_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_point_class_Pdfium_Point, 0, 0));
+	zend_string_release(property_point_name);
+
+	zval property_control1_default_value;
+	ZVAL_UNDEF(&property_control1_default_value);
+	zend_string *property_control1_name = zend_string_init("control1", sizeof("control1") - 1, 1);
+	zend_string *property_control1_class_Pdfium_Point = zend_string_init("Pdfium\\Point", sizeof("Pdfium\\Point")-1, 1);
+	zend_declare_typed_property(class_entry, property_control1_name, &property_control1_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_control1_class_Pdfium_Point, 0, MAY_BE_NULL));
+	zend_string_release(property_control1_name);
+
+	zval property_control2_default_value;
+	ZVAL_UNDEF(&property_control2_default_value);
+	zend_string *property_control2_name = zend_string_init("control2", sizeof("control2") - 1, 1);
+	zend_string *property_control2_class_Pdfium_Point = zend_string_init("Pdfium\\Point", sizeof("Pdfium\\Point")-1, 1);
+	zend_declare_typed_property(class_entry, property_control2_name, &property_control2_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_control2_class_Pdfium_Point, 0, MAY_BE_NULL));
+	zend_string_release(property_control2_name);
+
+	zval property_closes_default_value;
+	ZVAL_UNDEF(&property_closes_default_value);
+	zend_string *property_closes_name = zend_string_init("closes", sizeof("closes") - 1, 1);
+	zend_declare_typed_property(class_entry, property_closes_name, &property_closes_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_closes_name);
+
+	return class_entry;
+}
+
 static zend_class_entry *register_class_Pdfium_BlendMode(void)
 {
 	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\BlendMode", IS_STRING, NULL);
@@ -2994,42 +3197,6 @@ static zend_class_entry *register_class_Pdfium_PageObject(void)
 	class_entry->ce_flags |= ZEND_ACC_ABSTRACT|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
 
-	zval const_LINE_JOIN_MITER_value;
-	ZVAL_LONG(&const_LINE_JOIN_MITER_value, 0);
-	zend_string *const_LINE_JOIN_MITER_name = zend_string_init_interned("LINE_JOIN_MITER", sizeof("LINE_JOIN_MITER") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_JOIN_MITER_name, &const_LINE_JOIN_MITER_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_JOIN_MITER_name);
-
-	zval const_LINE_JOIN_ROUND_value;
-	ZVAL_LONG(&const_LINE_JOIN_ROUND_value, 1);
-	zend_string *const_LINE_JOIN_ROUND_name = zend_string_init_interned("LINE_JOIN_ROUND", sizeof("LINE_JOIN_ROUND") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_JOIN_ROUND_name, &const_LINE_JOIN_ROUND_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_JOIN_ROUND_name);
-
-	zval const_LINE_JOIN_BEVEL_value;
-	ZVAL_LONG(&const_LINE_JOIN_BEVEL_value, 2);
-	zend_string *const_LINE_JOIN_BEVEL_name = zend_string_init_interned("LINE_JOIN_BEVEL", sizeof("LINE_JOIN_BEVEL") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_JOIN_BEVEL_name, &const_LINE_JOIN_BEVEL_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_JOIN_BEVEL_name);
-
-	zval const_LINE_CAP_BUTT_value;
-	ZVAL_LONG(&const_LINE_CAP_BUTT_value, 0);
-	zend_string *const_LINE_CAP_BUTT_name = zend_string_init_interned("LINE_CAP_BUTT", sizeof("LINE_CAP_BUTT") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_CAP_BUTT_name, &const_LINE_CAP_BUTT_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_CAP_BUTT_name);
-
-	zval const_LINE_CAP_ROUND_value;
-	ZVAL_LONG(&const_LINE_CAP_ROUND_value, 1);
-	zend_string *const_LINE_CAP_ROUND_name = zend_string_init_interned("LINE_CAP_ROUND", sizeof("LINE_CAP_ROUND") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_CAP_ROUND_name, &const_LINE_CAP_ROUND_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_CAP_ROUND_name);
-
-	zval const_LINE_CAP_PROJECTING_SQUARE_value;
-	ZVAL_LONG(&const_LINE_CAP_PROJECTING_SQUARE_value, 2);
-	zend_string *const_LINE_CAP_PROJECTING_SQUARE_name = zend_string_init_interned("LINE_CAP_PROJECTING_SQUARE", sizeof("LINE_CAP_PROJECTING_SQUARE") - 1, 1);
-	zend_declare_class_constant_ex(class_entry, const_LINE_CAP_PROJECTING_SQUARE_name, &const_LINE_CAP_PROJECTING_SQUARE_value, ZEND_ACC_PUBLIC, NULL);
-	zend_string_release(const_LINE_CAP_PROJECTING_SQUARE_name);
-
 	return class_entry;
 }
 
@@ -3052,7 +3219,7 @@ static zend_class_entry *register_class_Pdfium_PathObject(zend_class_entry *clas
 {
 	zend_class_entry ce, *class_entry;
 
-	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PathObject", NULL);
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PathObject", class_Pdfium_PathObject_methods);
 #if (PHP_VERSION_ID >= 80400)
 	class_entry = zend_register_internal_class_with_flags(&ce, class_entry_Pdfium_PageObject, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else

@@ -15,6 +15,11 @@ zend_class_entry *pdfium_ce_page_iterator;
 zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
 zend_class_entry *pdfium_ce_bitmap_format;
+zend_class_entry *pdfium_ce_line_join;
+zend_class_entry *pdfium_ce_line_cap;
+zend_class_entry *pdfium_ce_fill_mode;
+zend_class_entry *pdfium_ce_path_segment_type;
+zend_class_entry *pdfium_ce_path_segment;
 zend_class_entry *pdfium_ce_blend_mode;
 zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
@@ -249,6 +254,11 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page->create_object = text_page_create;
 
 	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
+	pdfium_ce_line_join = register_class_Pdfium_LineJoin();
+	pdfium_ce_line_cap = register_class_Pdfium_LineCap();
+	pdfium_ce_fill_mode = register_class_Pdfium_FillMode();
+	pdfium_ce_path_segment_type = register_class_Pdfium_PathSegmentType();
+	pdfium_ce_path_segment = register_class_Pdfium_PathSegment();
 	pdfium_ce_blend_mode = register_class_Pdfium_BlendMode();
 	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
@@ -314,6 +324,12 @@ PHP_MINIT_FUNCTION(pdfium)
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/page_object.c "
 			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_path_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/path.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_signature_slots_match()) {

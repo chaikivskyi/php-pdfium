@@ -5,7 +5,7 @@ pdfium
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
-function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
+function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
 {
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     return [
@@ -49,18 +49,22 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj,
         'Page::formFields' => fn () => $page->formFields(),
         'Page::formFieldAt' => fn () => $page->formFieldAt(100, 100),
         'Page::flatten' => fn () => $page->flatten(),
+        'Page::clip' => fn () => $page->clip($rect),
         'PageObject::bounds' => fn () => $obj->bounds(),
         'PageObject::matrix' => fn () => $obj->matrix(),
         'PageObject::fillColor' => fn () => $obj->fillColor(),
         'PageObject::strokeColor' => fn () => $obj->strokeColor(),
+        'PageObject::fillPattern' => fn () => $obj->fillPattern(),
+        'PageObject::strokePattern' => fn () => $obj->strokePattern(),
         'PageObject::setFillColor' => fn () => $obj->setFillColor(new Pdfium\Color(0, 0, 255)),
         'PageObject::setStrokeColor' => fn () => $obj->setStrokeColor(new Pdfium\Color(0, 0, 255)),
         'PageObject::setMatrix' => fn () => $obj->setMatrix(new Pdfium\Matrix()),
         'PageObject::transform' => fn () => $obj->transform(new Pdfium\Matrix()),
         'PageObject::setStrokeWidth' => fn () => $obj->setStrokeWidth(1.0),
-        'PageObject::setLineJoin' => fn () => $obj->setLineJoin(0),
-        'PageObject::setLineCap' => fn () => $obj->setLineCap(0),
+        'PageObject::setLineJoin' => fn () => $obj->setLineJoin(Pdfium\LineJoin::Miter),
+        'PageObject::setLineCap' => fn () => $obj->setLineCap(Pdfium\LineCap::Butt),
         'PageObject::setDashPattern' => fn () => $obj->setDashPattern([1, 1]),
+        'PageObject::setDashPhase' => fn () => $obj->setDashPhase(1.0),
         'PageObject::setBlendMode' => fn () => $obj->setBlendMode(Pdfium\BlendMode::Normal),
         'PageObject::isActive' => fn () => $obj->isActive(),
         'PageObject::setActive' => fn () => $obj->setActive(true),
@@ -73,6 +77,16 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj,
         'PageObject::dashArray' => fn () => $obj->dashArray(),
         'PageObject::hasTransparency' => fn () => $obj->hasTransparency(),
         'PageObject::marks' => fn () => $obj->marks(),
+        'PageObject::clipPaths' => fn () => $obj->clipPaths(),
+        'PageObject::transformClipPath' => fn () => $obj->transformClipPath(new Pdfium\Matrix()),
+        'PathObject::moveTo' => fn () => $obj->moveTo(0, 0),
+        'PathObject::lineTo' => fn () => $obj->lineTo(1, 1),
+        'PathObject::bezierTo' => fn () => $obj->bezierTo(1, 0, 1, 1, 0, 1),
+        'PathObject::close' => fn () => $obj->close(),
+        'PathObject::setDrawMode' => fn () => $obj->setDrawMode(Pdfium\FillMode::Winding, true),
+        'PathObject::segments' => fn () => $obj->segments(),
+        'PathObject::fillMode' => fn () => $obj->fillMode(),
+        'PathObject::isStroked' => fn () => $obj->isStroked(),
         'TextObject::rotatedBounds' => fn () => $textObj->rotatedBounds(),
         'ImageObject::rotatedBounds' => fn () => $imageObj->rotatedBounds(),
         'FormXObject::objectCount' => fn () => $form->objectCount(),
@@ -112,9 +126,9 @@ $doc->deletePage(4);
 $page = $doc->page(0);
 $lost = calls($page, $page->textPage(), ...held_objects($page));
 $methods = [];
-foreach ([Pdfium\Page::class, Pdfium\TextPage::class, Pdfium\PageObject::class, Pdfium\TextObject::class, Pdfium\ImageObject::class, Pdfium\FormXObject::class] as $class) {
+foreach ([Pdfium\Page::class, Pdfium\TextPage::class, Pdfium\PageObject::class, Pdfium\PathObject::class, Pdfium\TextObject::class, Pdfium\ImageObject::class, Pdfium\FormXObject::class] as $class) {
     foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-        if ($method->getDeclaringClass()->getName() === $class) {
+        if ($method->getDeclaringClass()->getName() === $class && !$method->isStatic()) {
             $methods[] = substr(strrchr($class, '\\'), 1) . '::' . $method->getName();
         }
     }

@@ -7,7 +7,6 @@
 #include <fpdf_progressive.h>
 #include "zend_enum.h"
 #include "zend_exceptions.h"
-#include <float.h>
 #include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -148,6 +147,67 @@ static pdfium_bitmap *bitmap_init_obj(zval *return_value, unsigned char *pixels,
 	img->stride = stride;
 	img->format = format;
 	return img;
+}
+
+static void unpremultiply_row(unsigned char *dst, const unsigned char *src, int w)
+{
+	for (int x = 0; x < w; x++, src += 4, dst += 4) {
+		unsigned int a = src[3];
+
+		if (a > 0 && a < 255) {
+			for (int c = 0; c < 3; c++) {
+				dst[c] = (unsigned char) MIN(255, (src[c] * 255 + a / 2) / a);
+			}
+			dst[3] = (unsigned char) a;
+		} else {
+			memcpy(dst, src, 4);
+		}
+	}
+}
+
+void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what)
+{
+	int w = FPDFBitmap_GetWidth(bmp);
+	int h = FPDFBitmap_GetHeight(bmp);
+	int src_stride = FPDFBitmap_GetStride(bmp);
+	int fmt = FPDFBitmap_GetFormat(bmp);
+	const unsigned char *buf = (const unsigned char *) FPDFBitmap_GetBuffer(bmp);
+	bool valid_fmt = fmt == FPDFBitmap_Gray || fmt == FPDFBitmap_BGR || fmt == FPDFBitmap_BGRx ||
+		fmt == FPDFBitmap_BGRA || fmt == FPDFBitmap_BGRA_Premul;
+	int out_fmt = fmt == FPDFBitmap_BGRA_Premul ? FPDFBitmap_BGRA : fmt;
+	int bpp = format_bpp(out_fmt);
+	bool bad_dims = w <= 0 || h <= 0 || src_stride <= 0 || !buf || !valid_fmt || w > INT_MAX / bpp;
+	int out_stride = bad_dims ? 0 : w * bpp;
+
+	if (bad_dims || src_stride < out_stride || (size_t) out_stride > SIZE_MAX / (size_t) h) {
+		FPDFBitmap_Destroy(bmp);
+		pdfium_leave();
+		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read %s", what);
+		return;
+	}
+	size_t bytes = (size_t) out_stride * (size_t) h;
+
+	if (!pdfium_memory_fits(bytes)) {
+		FPDFBitmap_Destroy(bmp);
+		pdfium_leave();
+		pdfium_memory_throwf("reading %s", what);
+		return;
+	}
+	unsigned char *pixels = safe_emalloc((size_t) out_stride, (size_t) h, 0);
+
+	for (int y = 0; y < h; y++) {
+		const unsigned char *src = buf + (size_t) y * (size_t) src_stride;
+		unsigned char *dst = pixels + (size_t) y * (size_t) out_stride;
+
+		if (fmt == FPDFBitmap_BGRA_Premul) {
+			unpremultiply_row(dst, src, w);
+		} else {
+			memcpy(dst, src, (size_t) out_stride);
+		}
+	}
+	FPDFBitmap_Destroy(bmp);
+	pdfium_leave();
+	bitmap_init_obj(return_value, pixels, w, h, out_stride, out_fmt);
 }
 
 static unsigned char luma(const unsigned char *bgr)
@@ -553,7 +613,7 @@ static bool matrix_to_fs(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md
 	float f[MATRIX_SLOTS];
 
 	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (m[i] < -FLT_MAX || m[i] > FLT_MAX) {
+		if (!pdfium_fits_float(m[i])) {
 			zend_argument_value_error(arg, "must fit in single-precision floats");
 			return false;
 		}

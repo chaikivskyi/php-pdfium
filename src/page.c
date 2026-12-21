@@ -491,11 +491,12 @@ FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph)
 	return form;
 }
 
-void pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh)
+bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason)
 {
 	pdfium_page_handle *old = p->ph;
 	pdfium_page_handle *ph = ecalloc(1, sizeof(*ph));
 
+	old->replaced_by = reason;
 	ph->h = old->h;
 	ph->refs = 1;
 	ph->index = old->index;
@@ -505,6 +506,56 @@ void pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh)
 	}
 	p->ph = ph;
 	pdfium_page_handle_release(old);
+	if (!fresh) {
+		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot load page %d", ph->index);
+		return false;
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Page, clip)
+{
+	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
+	pdfium_page_handle *ph = p->ph;
+	zval *zr;
+	float box[RECT_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_page_usable(ph)) {
+		RETURN_THROWS();
+	}
+	const char *fault = box_fault(zr, box);
+
+	if (fault) {
+		zend_argument_value_error(1, "must have %s", fault);
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_page_prepare_rewrite(ph)) {
+		RETURN_THROWS();
+	}
+	FPDF_CLIPPATH clip = FPDF_CreateClipPath(box[RECT_LEFT] + 0.0f, box[RECT_BOTTOM] + 0.0f, box[RECT_RIGHT] + 0.0f,
+		box[RECT_TOP] + 0.0f);
+
+	if (!clip) {
+		pdfium_leave();
+		pdfium_doc_drop_holds(ph->h, false);
+		pdfium_out_of_memory_throw("creating a clip path");
+		RETURN_THROWS();
+	}
+	FPDFPage_InsertClipPath(ph->page, clip);
+	FPDF_DestroyClipPath(clip);
+	FPDF_PAGE fresh = pdfium_page_reload(ph);
+
+	pdfium_leave();
+	pdfium_doc_drop_holds(ph->h, false);
+	if (!pdfium_page_swap_handle(p, fresh, "clipped")) {
+		RETURN_THROWS();
+	}
 }
 
 bool pdfium_page_usable(pdfium_page_handle *ph)

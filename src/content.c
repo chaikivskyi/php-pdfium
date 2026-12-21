@@ -37,13 +37,35 @@ void pdfium_page_edit_refused_throw(const pdfium_page_handle *ph)
 	}
 }
 
-void pdfium_page_outdate_others(pdfium_page_handle *ph)
+static void page_outdate_others(pdfium_page_handle *ph)
 {
 	for (pdfium_page_handle *other = ph->h->pages; other; other = other->next) {
 		if (other != ph && pdfium_page_placed_at(other, ph->index)) {
 			other->outdated = true;
 		}
 	}
+}
+
+bool pdfium_page_prepare_rewrite(pdfium_page_handle *ph)
+{
+	if (pdfium_page_edit_refused(ph)) {
+		pdfium_leave();
+		pdfium_page_edit_refused_throw(ph);
+		return false;
+	}
+	if (!pdfium_page_write_back(ph)) {
+		pdfium_leave();
+		pdfium_write_back_fail(ph->h, "");
+		return false;
+	}
+	return true;
+}
+
+FPDF_PAGE pdfium_page_reload(pdfium_page_handle *ph)
+{
+	page_outdate_others(ph);
+	ph->outdated = true;
+	return FPDF_LoadPage(ph->h->doc, ph->index);
 }
 
 void pdfium_page_mark_dirty(pdfium_page_handle *ph)
@@ -174,7 +196,7 @@ bool pdfium_page_write_back(pdfium_page_handle *ph)
 		return false;
 	}
 	ph->dirty = false;
-	pdfium_page_outdate_others(ph);
+	page_outdate_others(ph);
 	return true;
 }
 
