@@ -3379,8 +3379,43 @@ final class PathObject extends PageObject
 }
 
 /**
- * An image object. The extension does not expose its pixels. PDFium reports no fill or stroke
- * colour for it, unless it is an image mask, which paints with the fill colour.
+ * The colour space family of an image object, matching PDFium's FPDF_COLORSPACE_* constants.
+ */
+enum ColorSpace
+{
+    case Unknown;
+    case DeviceGray;
+    case DeviceRgb;
+    case DeviceCmyk;
+    case CalGray;
+    case CalRgb;
+    case Lab;
+    case IccBased;
+    case Separation;
+    case DeviceN;
+    case Indexed;
+    case Pattern;
+}
+
+/**
+ * Metadata reported by PDFium for an ImageObject.
+ */
+final readonly class ImageMetadata
+{
+    public int $width;
+    public int $height;
+    public float $horizontalDpi;
+    public float $verticalDpi;
+    public ?int $bitsPerPixel;
+    public ColorSpace $colorSpace;
+    public ?int $markedContentId;
+
+    private function __construct() {}
+}
+
+/**
+ * An image object. PDFium reports no fill or stroke colour for it, unless it is an image mask,
+ * which paints with the fill colour.
  *
  * @strict-properties
  * @not-serializable
@@ -3397,6 +3432,34 @@ final class ImageObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotatedBounds(): Quad {}
+
+    /**
+     * The image's width in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelWidth(): int {}
+
+    /**
+     * The image's height in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelHeight(): int {}
+
+    /**
+     * The image's pixel dimensions, DPI, bits per pixel, colour space and marked-content ID. See
+     * the behaviour docs for non-finite DPI, detached images, DeviceCMYK and /ImageMask.
+     *
+     * @throws FormatException when PDFium cannot read the image's metadata
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function metadata(): ImageMetadata {}
 }
 
 /**
