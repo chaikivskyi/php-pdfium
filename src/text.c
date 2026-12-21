@@ -231,6 +231,13 @@ static void rect_init(zval *zv, points_run *run, double x1, double y1, double x2
 	ZVAL_DOUBLE(pdfium_slot(obj, RECT_TOP), points_of(run, MAX(fy1, fy2)));
 }
 
+void pdfium_point_init(zval *zv, float x, float y)
+{
+	object_init_ex(zv, pdfium_ce_point);
+	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_X), pdfium_points(x));
+	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_Y), pdfium_points(y));
+}
+
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2)
 {
 	rect_init(zv, NULL, x1, y1, x2, y2);

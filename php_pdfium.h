@@ -166,6 +166,9 @@ extern zend_class_entry *pdfium_ce_bitmap;
 extern zend_class_entry *pdfium_ce_bitmap_format;
 extern zend_class_entry *pdfium_ce_line_join;
 extern zend_class_entry *pdfium_ce_line_cap;
+extern zend_class_entry *pdfium_ce_fill_mode;
+extern zend_class_entry *pdfium_ce_path_segment_type;
+extern zend_class_entry *pdfium_ce_path_segment;
 extern zend_class_entry *pdfium_ce_blend_mode;
 extern zend_class_entry *pdfium_ce_render_target;
 extern zend_class_entry *pdfium_ce_attachment;
@@ -326,6 +329,7 @@ bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const
 const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite);
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
+void pdfium_point_init(zval *zv, float x, float y);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
@@ -402,6 +406,12 @@ FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
+pdfium_object_record *pdfium_page_object_enter(zval *self);
+pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
+void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
+bool pdfium_packed_array_bytes(int count, size_t *out);
+bool pdfium_fits_float(double v);
+bool pdfium_matrix_fits_float(const double *m);
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
 	pdfium_object_record *parent);
 void pdfium_object_record_release(pdfium_object_record *r);
@@ -411,6 +421,7 @@ void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
 void pdfium_object_record_forget(pdfium_object_record *r);
 bool pdfium_page_object_slots_match(void);
+bool pdfium_path_slots_match(void);
 
 bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
 pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index);

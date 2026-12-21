@@ -5,7 +5,7 @@ pdfium
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
-function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
+function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
 {
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     return [
@@ -76,6 +76,9 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageObject $obj,
         'PageObject::dashArray' => fn () => $obj->dashArray(),
         'PageObject::hasTransparency' => fn () => $obj->hasTransparency(),
         'PageObject::marks' => fn () => $obj->marks(),
+        'PathObject::segments' => fn () => $obj->segments(),
+        'PathObject::fillMode' => fn () => $obj->fillMode(),
+        'PathObject::isStroked' => fn () => $obj->isStroked(),
         'TextObject::rotatedBounds' => fn () => $textObj->rotatedBounds(),
         'ImageObject::rotatedBounds' => fn () => $imageObj->rotatedBounds(),
         'FormXObject::objectCount' => fn () => $form->objectCount(),
@@ -115,9 +118,9 @@ $doc->deletePage(4);
 $page = $doc->page(0);
 $lost = calls($page, $page->textPage(), ...held_objects($page));
 $methods = [];
-foreach ([Pdfium\Page::class, Pdfium\TextPage::class, Pdfium\PageObject::class, Pdfium\TextObject::class, Pdfium\ImageObject::class, Pdfium\FormXObject::class] as $class) {
+foreach ([Pdfium\Page::class, Pdfium\TextPage::class, Pdfium\PageObject::class, Pdfium\PathObject::class, Pdfium\TextObject::class, Pdfium\ImageObject::class, Pdfium\FormXObject::class] as $class) {
     foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-        if ($method->getDeclaringClass()->getName() === $class) {
+        if ($method->getDeclaringClass()->getName() === $class && !$method->isStatic()) {
             $methods[] = substr(strrchr($class, '\\'), 1) . '::' . $method->getName();
         }
     }

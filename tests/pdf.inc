@@ -420,3 +420,29 @@ function try_every_write_back(Pdfium\Document $doc, Pdfium\Page $page, string $t
     echo_outcome(fn() => $page->flatten());
     echo 'still edited: ', color($page->object(0)->fillColor()), "\n";
 }
+
+function fmt_pt(?Pdfium\Point $p): string
+{
+    return $p === null ? 'null' : "($p->x,$p->y)";
+}
+
+function dump_segments(array $segments, string $indent = '  '): void
+{
+    foreach ($segments as $s) {
+        printf(
+            "%s%s %s c1=%s c2=%s closes=%s\n",
+            $indent,
+            $s->type->name,
+            fmt_pt($s->point),
+            fmt_pt($s->control1),
+            fmt_pt($s->control2),
+            $s->closes ? 'true' : 'false',
+        );
+    }
+}
+
+function dump_path(Pdfium\PathObject $p): void
+{
+    echo 'mode=', $p->fillMode()->name, ' stroked=', $p->isStroked() ? 'true' : 'false', "\n";
+    dump_segments($p->segments());
+}

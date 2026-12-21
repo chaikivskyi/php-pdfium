@@ -88,20 +88,13 @@ bool pdfium_annotation_slots_match(void)
 		pdfium_slots_named(pdfium_ce_point, "x y");
 }
 
-static void point_init(zval *zv, float x, float y)
-{
-	object_init_ex(zv, pdfium_ce_point);
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_X), pdfium_points(x));
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_Y), pdfium_points(y));
-}
-
 static void points_init(zval *zv, const FS_POINTF *points, unsigned long count)
 {
 	array_init_size(zv, (uint32_t) count);
 	for (unsigned long i = 0; i < count; i++) {
 		zval zp;
 
-		point_init(&zp, points[i].x, points[i].y);
+		pdfium_point_init(&zp, points[i].x, points[i].y);
 		add_next_index_zval(zv, &zp);
 	}
 }

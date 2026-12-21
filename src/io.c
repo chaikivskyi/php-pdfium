@@ -35,7 +35,13 @@ ZEND_TLS size_t denied;
 
 static bool fits(size_t bytes)
 {
-	return PG(memory_limit) == -1 || zend_memory_usage(true) + bytes + ZEND_MM_CHUNK_SIZE <= (size_t) PG(memory_limit);
+	if (PG(memory_limit) == -1) {
+		return true;
+	}
+	size_t used = zend_memory_usage(true);
+	size_t limit = (size_t) PG(memory_limit);
+
+	return used <= limit && limit - used >= ZEND_MM_CHUNK_SIZE && bytes <= limit - used - ZEND_MM_CHUNK_SIZE;
 }
 
 bool pdfium_memory_fits(size_t bytes)

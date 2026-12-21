@@ -2853,6 +2853,42 @@ enum LineCap
 }
 
 /**
+ * The fill rule of a path object, matching PDFium's FPDF_FILLMODE_* constants.
+ */
+enum FillMode
+{
+    case None;
+    case Alternate;
+    case Winding;
+}
+
+/**
+ * The command type of a logical PathSegment.
+ */
+enum PathSegmentType
+{
+    case MoveTo;
+    case LineTo;
+    case BezierTo;
+    case Unknown;
+}
+
+/**
+ * One logical segment of a path or clip path. See the behaviour docs for Bezier grouping, Unknown
+ * entries and non-finite skipping.
+ */
+final readonly class PathSegment
+{
+    public PathSegmentType $type;
+    public Point $point;
+    public ?Point $control1;
+    public ?Point $control2;
+    public bool $closes;
+
+    private function __construct() {}
+}
+
+/**
  * A blend mode for PageObject::setBlendMode(). Each value is the PDF name.
  */
 enum BlendMode: string
@@ -3191,7 +3227,36 @@ final class TextObject extends PageObject
  * @strict-properties
  * @not-serializable
  */
-final class PathObject extends PageObject {}
+final class PathObject extends PageObject
+{
+    /**
+     * The logical segments of this path, in the path's own coordinate space (before matrix() is
+     * applied). See the behaviour docs for Bezier grouping, Unknown entries and non-finite
+     * skipping.
+     *
+     * @return list<PathSegment>
+     * @throws MemoryException when the segments would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function segments(): array {}
+
+    /**
+     * The path's fill rule, or FillMode::None when it is not filled.
+     *
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fillMode(): FillMode {}
+
+    /**
+     * Whether the path is stroked.
+     *
+     * @throws PdfiumException when the object is gone: its page was deleted or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isStroked(): bool {}
+}
 
 /**
  * An image object. The extension does not expose its pixels. PDFium reports no fill or stroke

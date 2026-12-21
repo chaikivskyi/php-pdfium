@@ -75,7 +75,7 @@ static pdfium_object_record *page_object_record(zval *zv)
 	return r;
 }
 
-static pdfium_object_record *page_object_enter(zval *self)
+pdfium_object_record *pdfium_page_object_enter(zval *self)
 {
 	pdfium_object_record *r = page_object_record(self);
 
@@ -145,7 +145,7 @@ static bool page_list_enter(zval *self, object_list *list)
 
 static bool form_list_enter(zval *self, object_list *list)
 {
-	pdfium_object_record *r = page_object_enter(self);
+	pdfium_object_record *r = pdfium_page_object_enter(self);
 
 	if (!r) {
 		return false;
@@ -161,6 +161,15 @@ static size_t array_bytes(int count, bool packed)
 	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
 
 	return sizeof(HashTable) + slots * (packed ? sizeof(zval) : sizeof(Bucket) + 2 * sizeof(uint32_t));
+}
+
+bool pdfium_packed_array_bytes(int count, size_t *out)
+{
+	if (count < 0 || (size_t) count > (SIZE_MAX - sizeof(HashTable)) / (2 * sizeof(zval))) {
+		return false;
+	}
+	*out = array_bytes(count, true);
+	return true;
 }
 
 // Upper bound: PHP keeps the old table while filling the doubled one.
@@ -351,7 +360,7 @@ ZEND_METHOD(Pdfium_PageObject, bounds)
 	float left, bottom, right, top;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -371,7 +380,7 @@ ZEND_METHOD(Pdfium_TextObject, rotatedBounds)
 	FS_QUADPOINTSF q;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -391,7 +400,7 @@ ZEND_METHOD(Pdfium_PageObject, matrix)
 	FS_MATRIX m;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -414,7 +423,7 @@ static void color_return(INTERNAL_FUNCTION_PARAMETERS, color_getter get)
 	unsigned int rgba[COLOR_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -443,7 +452,7 @@ typedef FPDF_BITMAP (*pattern_getter)(FPDF_DOCUMENT doc, FPDF_PAGEOBJECT obj);
 static void pattern_return(INTERNAL_FUNCTION_PARAMETERS, pattern_getter get, const char *what)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -476,9 +485,9 @@ static void form_edit_throw(void)
 	zend_throw_exception(pdfium_ce_unsupported_exception, "PDFium cannot save edits inside a form XObject", 0);
 }
 
-static pdfium_object_record *page_object_enter_edit(zval *self)
+pdfium_object_record *pdfium_page_object_enter_edit(zval *self)
 {
-	pdfium_object_record *r = page_object_enter(self);
+	pdfium_object_record *r = pdfium_page_object_enter(self);
 
 	if (r && r->parent) {
 		pdfium_leave();
@@ -493,7 +502,7 @@ static pdfium_object_record *page_object_enter_edit(zval *self)
 	return r;
 }
 
-static void edit_done(pdfium_object_record *r, bool ok, const char *what)
+void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what)
 {
 	pdfium_leave();
 	if (!ok) {
@@ -524,7 +533,7 @@ static void color_set(INTERNAL_FUNCTION_PARAMETERS, color_getter get, color_sett
 		zend_argument_value_error(1, "must have %s", fault);
 		RETURN_THROWS();
 	}
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -537,7 +546,7 @@ static void color_set(INTERNAL_FUNCTION_PARAMETERS, color_getter get, color_sett
 		zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0, "The page object has no %s", what);
 		RETURN_THROWS();
 	}
-	edit_done(r, set(r->obj, rgba[0], rgba[1], rgba[2], rgba[3]), what);
+	pdfium_page_object_edit_done(r, set(r->obj, rgba[0], rgba[1], rgba[2], rgba[3]), what);
 }
 
 ZEND_METHOD(Pdfium_PageObject, setFillColor)
@@ -551,15 +560,15 @@ ZEND_METHOD(Pdfium_PageObject, setStrokeColor)
 		"stroke colour");
 }
 
-static bool fits_float(double v)
+bool pdfium_fits_float(double v)
 {
 	return v >= -FLT_MAX && v <= FLT_MAX;
 }
 
-static bool matrix_fits_float(const double *m)
+bool pdfium_matrix_fits_float(const double *m)
 {
 	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (!fits_float(m[i])) {
+		if (!pdfium_fits_float(m[i])) {
 			return false;
 		}
 	}
@@ -579,7 +588,8 @@ static bool concat_fits_float(const double *cur, const double *next)
 			double first = x * next[rows[0][col]], second = y * next[rows[1][col]], sum = first + second;
 			double total = r == 2 ? sum + next[rows[2][col]] : sum;
 
-			if (!fits_float(first) || !fits_float(second) || !fits_float(sum) || !fits_float(total)) {
+			if (!pdfium_fits_float(first) || !pdfium_fits_float(second) || !pdfium_fits_float(sum) ||
+				!pdfium_fits_float(total)) {
 				return false;
 			}
 		}
@@ -602,13 +612,13 @@ static void matrix_set(INTERNAL_FUNCTION_PARAMETERS, bool compose)
 		zend_argument_value_error(1, "must have %s", fault);
 		RETURN_THROWS();
 	}
-	if (!matrix_fits_float(m)) {
+	if (!pdfium_matrix_fits_float(m)) {
 		zend_argument_value_error(1, "must fit in single-precision floats");
 		RETURN_THROWS();
 	}
 	FS_MATRIX fm = {(float) m[MATRIX_A], (float) m[MATRIX_B], (float) m[MATRIX_C], (float) m[MATRIX_D],
 		(float) m[MATRIX_E], (float) m[MATRIX_F]};
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -626,7 +636,8 @@ static void matrix_set(INTERNAL_FUNCTION_PARAMETERS, bool compose)
 			}
 		}
 	}
-	edit_done(r, compose ? FPDFPageObj_TransformF(r->obj, &fm) : FPDFPageObj_SetMatrix(r->obj, &fm), "matrix");
+	pdfium_page_object_edit_done(r, compose ? FPDFPageObj_TransformF(r->obj, &fm) : FPDFPageObj_SetMatrix(r->obj, &fm),
+		"matrix");
 }
 
 ZEND_METHOD(Pdfium_PageObject, setMatrix)
@@ -650,12 +661,13 @@ ZEND_METHOD(Pdfium_PageObject, setStrokeWidth)
 		zend_argument_value_error(1, "must be finite and not negative");
 		RETURN_THROWS();
 	}
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	edit_done(r, FPDFPageObj_SetStrokeWidth(r->obj, pdfium_float_side(width) + 0.0f), "stroke width");
+	pdfium_page_object_edit_done(r, FPDFPageObj_SetStrokeWidth(r->obj, pdfium_float_side(width) + 0.0f),
+		"stroke width");
 }
 
 typedef struct {
@@ -696,12 +708,12 @@ static void line_style_set(INTERNAL_FUNCTION_PARAMETERS, const line_style_kind *
 	ZEND_PARSE_PARAMETERS_END();
 
 	int style = pdfium_case_index(kind->cases, kind->count, Z_STR_P(zend_enum_fetch_case_name(style_obj)));
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	edit_done(r, kind->set(r->obj, style), kind->what);
+	pdfium_page_object_edit_done(r, kind->set(r->obj, style), kind->what);
 }
 
 ZEND_METHOD(Pdfium_PageObject, setLineJoin)
@@ -778,7 +790,7 @@ ZEND_METHOD(Pdfium_PageObject, setDashPattern)
 			RETURN_THROWS();
 		}
 	}
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		efree(dashes);
@@ -787,7 +799,7 @@ ZEND_METHOD(Pdfium_PageObject, setDashPattern)
 	bool ok = FPDFPageObj_SetDashArray(r->obj, dashes, count, pdfium_float_side(phase));
 
 	efree(dashes);
-	edit_done(r, ok, "dash pattern");
+	pdfium_page_object_edit_done(r, ok, "dash pattern");
 }
 
 ZEND_METHOD(Pdfium_PageObject, setDashPhase)
@@ -801,12 +813,12 @@ ZEND_METHOD(Pdfium_PageObject, setDashPhase)
 		zend_argument_value_error(1, "must be finite");
 		RETURN_THROWS();
 	}
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	edit_done(r, FPDFPageObj_SetDashPhase(r->obj, pdfium_float_side(phase) + 0.0f), "dash phase");
+	pdfium_page_object_edit_done(r, FPDFPageObj_SetDashPhase(r->obj, pdfium_float_side(phase) + 0.0f), "dash phase");
 }
 
 ZEND_METHOD(Pdfium_PageObject, setBlendMode)
@@ -817,13 +829,13 @@ ZEND_METHOD(Pdfium_PageObject, setBlendMode)
 	Z_PARAM_OBJ_OF_CLASS(mode, pdfium_ce_blend_mode)
 	ZEND_PARSE_PARAMETERS_END();
 
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
 	FPDFPageObj_SetBlendMode(r->obj, Z_STRVAL_P(zend_enum_fetch_case_value(mode)));
-	edit_done(r, true, "blend mode");
+	pdfium_page_object_edit_done(r, true, "blend mode");
 }
 
 ZEND_METHOD(Pdfium_PageObject, isActive)
@@ -831,7 +843,7 @@ ZEND_METHOD(Pdfium_PageObject, isActive)
 	FPDF_BOOL active = 0;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -851,12 +863,12 @@ ZEND_METHOD(Pdfium_PageObject, setActive)
 	Z_PARAM_BOOL(active)
 	ZEND_PARSE_PARAMETERS_END();
 
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	edit_done(r, FPDFPageObj_SetIsActive(r->obj, active), "active state");
+	pdfium_page_object_edit_done(r, FPDFPageObj_SetIsActive(r->obj, active), "active state");
 }
 
 typedef FPDF_BOOL (*float_getter)(FPDF_PAGEOBJECT obj, float *value);
@@ -866,7 +878,7 @@ static void float_return(INTERNAL_FUNCTION_PARAMETERS, float_getter get)
 	float value;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -890,7 +902,7 @@ ZEND_METHOD(Pdfium_PageObject, dashPhase)
 static void line_style_return(INTERNAL_FUNCTION_PARAMETERS, const line_style_kind *kind)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -916,7 +928,7 @@ ZEND_METHOD(Pdfium_PageObject, dashArray)
 	const char *oom = NULL;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -944,7 +956,7 @@ ZEND_METHOD(Pdfium_PageObject, dashArray)
 ZEND_METHOD(Pdfium_PageObject, hasTransparency)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -1083,7 +1095,7 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 	bool oom = false;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -1111,7 +1123,7 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 ZEND_METHOD(Pdfium_PageObject, isDetached)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
@@ -1151,7 +1163,7 @@ static bool remove_leave(pdfium_object_record *r, pdfium_page_handle *ph)
 ZEND_METHOD(Pdfium_PageObject, remove)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = page_object_enter_edit(ZEND_THIS);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
