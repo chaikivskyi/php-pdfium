@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: cc3585ae516f42b197767e4837508f622bbe01c8 */
+ * Stub hash: 29274208f2cc728918a228a3d73b8d2f5d7f7ae5 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -804,6 +804,38 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_create, 0, 2, Pdfium\\PathObject, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_fromRect, 0, 1, Pdfium\\PathObject, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_moveTo, 0, 2, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_lineTo arginfo_class_Pdfium_PathObject_moveTo
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_bezierTo, 0, 6, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, x1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, x2, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y2, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, x3, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y3, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PathObject_close arginfo_class_Pdfium_Annotation_removeInkStrokes
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PathObject_setDrawMode, 0, 2, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, fillMode, Pdfium\\FillMode, 0)
+	ZEND_ARG_TYPE_INFO(0, stroke, _IS_BOOL, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_PathObject_segments arginfo_class_Pdfium_Document_trailerEnds
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_fillMode, 0, 0, Pdfium\\FillMode, 0)
@@ -1058,6 +1090,13 @@ ZEND_METHOD(Pdfium_PageObject, isDetached);
 ZEND_METHOD(Pdfium_PageObject, remove);
 ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
+ZEND_METHOD(Pdfium_PathObject, create);
+ZEND_METHOD(Pdfium_PathObject, fromRect);
+ZEND_METHOD(Pdfium_PathObject, moveTo);
+ZEND_METHOD(Pdfium_PathObject, lineTo);
+ZEND_METHOD(Pdfium_PathObject, bezierTo);
+ZEND_METHOD(Pdfium_PathObject, close);
+ZEND_METHOD(Pdfium_PathObject, setDrawMode);
 ZEND_METHOD(Pdfium_PathObject, segments);
 ZEND_METHOD(Pdfium_PathObject, fillMode);
 ZEND_METHOD(Pdfium_PathObject, isStroked);
@@ -1450,6 +1489,13 @@ static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_PathObject_methods[] = {
+	ZEND_ME(Pdfium_PathObject, create, arginfo_class_Pdfium_PathObject_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_PathObject, fromRect, arginfo_class_Pdfium_PathObject_fromRect, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_PathObject, moveTo, arginfo_class_Pdfium_PathObject_moveTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, lineTo, arginfo_class_Pdfium_PathObject_lineTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, bezierTo, arginfo_class_Pdfium_PathObject_bezierTo, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, close, arginfo_class_Pdfium_PathObject_close, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PathObject, setDrawMode, arginfo_class_Pdfium_PathObject_setDrawMode, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PathObject, segments, arginfo_class_Pdfium_PathObject_segments, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PathObject, fillMode, arginfo_class_Pdfium_PathObject_fillMode, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PathObject, isStroked, arginfo_class_Pdfium_PathObject_isStroked, ZEND_ACC_PUBLIC)

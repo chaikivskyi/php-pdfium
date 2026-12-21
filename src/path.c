@@ -245,3 +245,170 @@ ZEND_METHOD(Pdfium_PathObject, isStroked)
 	pdfium_leave();
 	RETURN_BOOL(ok && stroke);
 }
+
+static bool coord_fits(double v, uint32_t arg)
+{
+	if (!pdfium_fits_float(v)) {
+		zend_argument_value_error(arg, "must be finite and fit in a single-precision float");
+		return false;
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_PathObject, create)
+{
+	double x, y;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_DOUBLE(x)
+	Z_PARAM_DOUBLE(y)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!coord_fits(x, 1) || !coord_fits(y, 2)) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT obj = FPDFPageObj_CreateNewPath((float) x + 0.0f, (float) y + 0.0f);
+
+	pdfium_leave();
+	if (!obj) {
+		pdfium_out_of_memory_throw("creating the path object");
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(pdfium_page_object_new_standalone(pdfium_ce_path_object, obj));
+}
+
+ZEND_METHOD(Pdfium_PathObject, fromRect)
+{
+	zval *zr;
+	double sides[RECT_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	ZEND_PARSE_PARAMETERS_END();
+	const char *fault = pdfium_rect_fault(zr, sides);
+
+	if (fault) {
+		zend_argument_value_error(1, "must have %s", fault);
+		RETURN_THROWS();
+	}
+	double w = sides[RECT_RIGHT] - sides[RECT_LEFT];
+	double h = sides[RECT_TOP] - sides[RECT_BOTTOM];
+
+	if (!pdfium_fits_float(sides[RECT_LEFT]) || !pdfium_fits_float(sides[RECT_BOTTOM]) ||
+		!pdfium_fits_float(sides[RECT_RIGHT]) || !pdfium_fits_float(sides[RECT_TOP]) || !pdfium_fits_float(w) ||
+		!pdfium_fits_float(h)) {
+		zend_argument_value_error(1, "must fit in single-precision floats");
+		RETURN_THROWS();
+	}
+	float fx = (float) sides[RECT_LEFT] + 0.0f;
+	float fy = (float) sides[RECT_BOTTOM] + 0.0f;
+	float fw = (float) w + 0.0f;
+	float fh = (float) h + 0.0f;
+
+	if (!zend_finite((double) (fx + fw)) || !zend_finite((double) (fy + fh))) {
+		zend_argument_value_error(1, "must fit in single-precision floats");
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT obj = FPDFPageObj_CreateNewRect(fx, fy, fw, fh);
+
+	pdfium_leave();
+	if (!obj) {
+		pdfium_out_of_memory_throw("creating the path object");
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(pdfium_page_object_new_standalone(pdfium_ce_path_object, obj));
+}
+
+typedef FPDF_BOOL (*point_setter)(FPDF_PAGEOBJECT path, float x, float y);
+
+static void path_point_add(INTERNAL_FUNCTION_PARAMETERS, point_setter set)
+{
+	double x, y;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_DOUBLE(x)
+	Z_PARAM_DOUBLE(y)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!coord_fits(x, 1) || !coord_fits(y, 2)) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r, set(r->obj, (float) x + 0.0f, (float) y + 0.0f), "path segment");
+}
+
+ZEND_METHOD(Pdfium_PathObject, moveTo)
+{
+	path_point_add(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPath_MoveTo);
+}
+
+ZEND_METHOD(Pdfium_PathObject, lineTo)
+{
+	path_point_add(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPath_LineTo);
+}
+
+ZEND_METHOD(Pdfium_PathObject, bezierTo)
+{
+	double c[6];
+
+	ZEND_PARSE_PARAMETERS_START(6, 6)
+	Z_PARAM_DOUBLE(c[0])
+	Z_PARAM_DOUBLE(c[1])
+	Z_PARAM_DOUBLE(c[2])
+	Z_PARAM_DOUBLE(c[3])
+	Z_PARAM_DOUBLE(c[4])
+	Z_PARAM_DOUBLE(c[5])
+	ZEND_PARSE_PARAMETERS_END();
+	for (uint32_t i = 0; i < 6; i++) {
+		if (!coord_fits(c[i], i + 1)) {
+			RETURN_THROWS();
+		}
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r,
+		FPDFPath_BezierTo(r->obj, (float) c[0] + 0.0f, (float) c[1] + 0.0f, (float) c[2] + 0.0f, (float) c[3] + 0.0f,
+			(float) c[4] + 0.0f, (float) c[5] + 0.0f),
+		"path segment");
+}
+
+ZEND_METHOD(Pdfium_PathObject, close)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r, FPDFPath_Close(r->obj), "path segment");
+}
+
+ZEND_METHOD(Pdfium_PathObject, setDrawMode)
+{
+	zend_object *mode_obj;
+	bool stroke;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_OBJ_OF_CLASS(mode_obj, pdfium_ce_fill_mode)
+	Z_PARAM_BOOL(stroke)
+	ZEND_PARSE_PARAMETERS_END();
+
+	int fillmode = PDFIUM_CASE_INDEX(fill_mode_cases, Z_STR_P(zend_enum_fetch_case_name(mode_obj)));
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r, FPDFPath_SetDrawMode(r->obj, fillmode, stroke), "draw mode");
+}

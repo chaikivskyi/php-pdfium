@@ -7,7 +7,6 @@
 #include <fpdf_progressive.h>
 #include "zend_enum.h"
 #include "zend_exceptions.h"
-#include <float.h>
 #include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -614,7 +613,7 @@ static bool matrix_to_fs(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md
 	float f[MATRIX_SLOTS];
 
 	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (m[i] < -FLT_MAX || m[i] > FLT_MAX) {
+		if (!pdfium_fits_float(m[i])) {
 			zend_argument_value_error(arg, "must fit in single-precision floats");
 			return false;
 		}

@@ -6,7 +6,6 @@
 #include <fpdf_edit.h>
 #include "zend_exceptions.h"
 #include "zend_enum.h"
-#include <float.h>
 #include <limits.h>
 #include <math.h>
 
@@ -123,6 +122,15 @@ static zend_object *page_object_new(const object_list *list, FPDF_PAGEOBJECT obj
 
 	object_init_ex(&zv, page_object_class(obj));
 	pdfium_page_object_from_obj(Z_OBJ(zv))->rec = pdfium_object_record_get(list->h, obj, list->ph, list->form);
+	return Z_OBJ(zv);
+}
+
+zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj)
+{
+	zval zv;
+
+	object_init_ex(&zv, ce);
+	pdfium_page_object_from_obj(Z_OBJ(zv))->rec = pdfium_object_record_create_standalone(obj);
 	return Z_OBJ(zv);
 }
 
@@ -558,21 +566,6 @@ ZEND_METHOD(Pdfium_PageObject, setStrokeColor)
 {
 	color_set(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFPageObj_GetStrokeColor, FPDFPageObj_SetStrokeColor,
 		"stroke colour");
-}
-
-bool pdfium_fits_float(double v)
-{
-	return v >= -FLT_MAX && v <= FLT_MAX;
-}
-
-bool pdfium_matrix_fits_float(const double *m)
-{
-	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (!pdfium_fits_float(m[i])) {
-			return false;
-		}
-	}
-	return true;
 }
 
 // PDFium's CFX_Matrix::Concat works in floats: every product and partial sum must fit, since an
@@ -1170,7 +1163,8 @@ ZEND_METHOD(Pdfium_PageObject, remove)
 	}
 	if (pdfium_object_record_detached(r)) {
 		pdfium_leave();
-		zend_throw_exception(pdfium_ce_exception, "The page object is already removed", 0);
+		zend_throw_exception(pdfium_ce_exception,
+			r->h ? "The page object is already removed" : "The page object is not on a page", 0);
 		RETURN_THROWS();
 	}
 	remove_leave(r, r->ph);
@@ -1251,16 +1245,9 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 		RETURN_THROWS();
 	}
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zo))->rec;
-	bool insertable = r && !record_freed(r) && pdfium_object_record_detached(r) && r->h == list.h;
-	int count = insertable ? list_count(&list) : 0;
-	bool in_range = count >= 0 && (append || (index >= 0 && index <= count));
-	// FPDFPage_InsertObjectAtIndex takes ownership before its checks, so a failed insert frees the object.
-	bool elsewhere = insertable && in_range && pdfium_page_edit_refused(list.ph);
-	bool ok = insertable && in_range && !elsewhere &&
-		FPDFPage_InsertObjectAtIndex(list.ph->page, r->obj, append ? (size_t) count : (size_t) index);
 
-	pdfium_leave();
-	if (!insertable) {
+	if (!r || record_freed(r) || !pdfium_object_record_detached(r) || (r->h && r->h != list.h)) {
+		pdfium_leave();
 		if (!page_object_record(zo)) {
 			RETURN_THROWS();
 		}
@@ -1269,18 +1256,32 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 											 : "must be a detached page object");
 		RETURN_THROWS();
 	}
+	int count = list_count(&list);
+
 	if (count < 0) {
+		pdfium_leave();
 		list_count_error(&list);
 		RETURN_THROWS();
 	}
-	if (!in_range) {
+	if (!append && (index < 0 || index > count)) {
+		pdfium_leave();
 		zend_argument_value_error(2, "must be between 0 and %d", count);
 		RETURN_THROWS();
 	}
-	if (elsewhere) {
+	// FPDFPage_InsertObjectAtIndex takes ownership before its checks, so a failed insert frees the object.
+	if (pdfium_page_edit_refused(list.ph)) {
+		pdfium_leave();
 		pdfium_page_edit_refused_throw(list.ph);
 		RETURN_THROWS();
 	}
+	if (!r->h && !pdfium_object_record_reserve_objects(list.h)) {
+		pdfium_leave();
+		pdfium_memory_throw("inserting the page object");
+		RETURN_THROWS();
+	}
+	bool ok = FPDFPage_InsertObjectAtIndex(list.ph->page, r->obj, append ? (size_t) count : (size_t) index);
+
+	pdfium_leave();
 	if (!ok) {
 		// Unreachable: page and index were checked. Treat the object as freed: a leak beats a double free.
 		// Debug only: release builds turn ZEND_ASSERT into an assumption and would drop this branch.

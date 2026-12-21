@@ -421,6 +421,13 @@ function try_every_write_back(Pdfium\Document $doc, Pdfium\Page $page, string $t
     echo 'still edited: ', color($page->object(0)->fillColor()), "\n";
 }
 
+function pixel_rgba(Pdfium\Bitmap $bmp, int $x, int $y): string
+{
+    $off = ($y * $bmp->stride()) + $x * 4;
+    $px = unpack('Cb/Cg/Cr/Ca', substr($bmp->pixels(), $off, 4));
+    return "$px[r],$px[g],$px[b],$px[a]";
+}
+
 function fmt_pt(?Pdfium\Point $p): string
 {
     return $p === null ? 'null' : "($p->x,$p->y)";

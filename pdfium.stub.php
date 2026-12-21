@@ -1691,14 +1691,18 @@ final class Page
     public function removeObject(int $index): PageObject {}
 
     /**
-     * Puts a removed object, from any page of this document, on this page at $index in drawing
-     * order, or on top when $index is null. Later objects move up one index.
+     * Puts a detached object (a removed object from any page of this document, or a newly created
+     * PathObject) on this page at $index in drawing order, or on top when $index is null. Later
+     * objects move up one index. A newly created PathObject becomes bound to this document once
+     * inserted.
      *
-     * @throws \ValueError when $object is not detached or is gone, belongs to another document, or
-     *         $index is outside 0..objectCount()
+     * @throws \ValueError when $object is not detached, belongs to another document, or $index is
+     *         outside 0..objectCount()
+     * @throws MemoryException when $object is a newly created PathObject and the document's object
+     *         table would not fit under memory_limit
      * @throws FormatException when the page's object list cannot be read
-     * @throws PdfiumException when the page was deleted or its position is unknown, another Page
-     *         refuses the edit, or PDFium cannot insert the object
+     * @throws PdfiumException when $object is gone, the page was deleted or its position is unknown,
+     *         another Page refuses the edit, or PDFium cannot insert the object
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function insertObject(PageObject $object, ?int $index = null): void {}
@@ -2913,10 +2917,12 @@ enum BlendMode: string
 
 /**
  * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
- * from Page::objects(), Page::object(), Page::removeObject(), FormXObject::objects() and
- * FormXObject::object(); they cannot be created with new. An object keeps its page and document
- * alive. Each listing returns new objects, so two for the same content are not ==; compare what
- * they read, such as bounds().
+ * from Page::objects(), Page::object(), Page::removeObject(), FormXObject::objects(),
+ * FormXObject::object(), PathObject::create() and PathObject::fromRect(); they cannot be created
+ * with new. An object on a page keeps its page and document alive; a removed object keeps its
+ * document alive; a newly created PathObject keeps neither alive until inserted. Each listing
+ * returns new objects, so two for the same content are not ==; compare what they read, such as
+ * bounds().
  *
  * Edits reach the file when the page is written back, which can lose content or convert colours.
  * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
@@ -3171,7 +3177,8 @@ abstract class PageObject
     public function setActive(bool $active = true): void {}
 
     /**
-     * Whether the object was removed (remove(), Page::removeObject()) and not inserted again.
+     * Whether the object is detached: newly created (PathObject::create(), PathObject::fromRect())
+     * or removed (remove(), Page::removeObject()) and not inserted onto a page.
      *
      * @throws PdfiumException when the object is gone
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3222,13 +3229,84 @@ final class TextObject extends PageObject
 }
 
 /**
- * A path object: lines, curves and rectangles.
+ * A path object: lines, curves and rectangles. New paths from create() or fromRect() start
+ * detached and invisible (FillMode::None, not stroked); call setDrawMode() to fill or stroke them,
+ * and setFillColor() or setStrokeColor() if you do not want the default black.
  *
  * @strict-properties
  * @not-serializable
  */
 final class PathObject extends PageObject
 {
+    /**
+     * Creates a detached path object starting with a MoveTo segment at ($x, $y).
+     *
+     * @throws \ValueError when $x or $y is not finite or does not fit in a 32-bit float
+     * @throws MemoryException when PDFium cannot create the path object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function create(float $x, float $y): PathObject {}
+
+    /**
+     * Creates a detached closed rectangular path object from $rect.
+     *
+     * @throws \ValueError when a side of $rect is unset or not finite, left is greater than right
+     *         or bottom is greater than top, or a side, width, height, or rounded left + width /
+     *         bottom + height does not fit in a 32-bit float
+     * @throws MemoryException when PDFium cannot create the path object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromRect(Rect $rect): PathObject {}
+
+    /**
+     * Appends a MoveTo segment at ($x, $y) to start a new subpath.
+     *
+     * @throws \ValueError when $x or $y is not finite or does not fit in a 32-bit float
+     * @throws UnsupportedException when the path is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function moveTo(float $x, float $y): void {}
+
+    /**
+     * Appends a LineTo segment from the current point to ($x, $y).
+     *
+     * @throws \ValueError when $x or $y is not finite or does not fit in a 32-bit float
+     * @throws UnsupportedException when the path is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function lineTo(float $x, float $y): void {}
+
+    /**
+     * Appends a cubic Bezier curve from the current point to ($x3, $y3) with control points
+     * ($x1, $y1) and ($x2, $y2).
+     *
+     * @throws \ValueError when a coordinate is not finite or does not fit in a 32-bit float
+     * @throws UnsupportedException when the path is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bezierTo(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3): void {}
+
+    /**
+     * Closes the current subpath.
+     *
+     * @throws UnsupportedException when the path is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function close(): void {}
+
+    /**
+     * Sets the path's fill rule and whether it is stroked.
+     *
+     * @throws UnsupportedException when the path is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setDrawMode(FillMode $fillMode, bool $stroke): void {}
+
     /**
      * The logical segments of this path, in the path's own coordinate space (before matrix() is
      * applied). See the behaviour docs for Bezier grouping, Unknown entries and non-finite

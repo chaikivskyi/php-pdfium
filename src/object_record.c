@@ -3,6 +3,7 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_edit.h>
 
 // All wrappers of one object share a record. Its ref on the page handle or form record keeps the
 // object's pointer from being freed and reused while it is in the map.
@@ -46,6 +47,18 @@ pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOB
 	return r;
 }
 
+pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj)
+{
+	pdfium_object_record *r = emalloc(sizeof(*r));
+
+	r->obj = obj;
+	r->h = NULL;
+	r->ph = NULL;
+	r->parent = NULL;
+	r->refs = 1;
+	return r;
+}
+
 static void record_unlink(pdfium_object_record *r)
 {
 	if (r->ph) {
@@ -66,6 +79,15 @@ void pdfium_object_record_release(pdfium_object_record *r)
 	if (--r->refs) {
 		return;
 	}
+	if (!r->h) {
+		if (r->obj) {
+			pdfium_enter_wait();
+			FPDFPageObj_Destroy(r->obj);
+			pdfium_leave();
+		}
+		efree(r);
+		return;
+	}
 	pdfium_doc_handle *h = r->h;
 
 	if (r->obj) {
@@ -84,10 +106,8 @@ pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)
 	return r->ph;
 }
 
-// Reserved before a removal, so it cannot fail once PDFium has handed the object over.
-bool pdfium_object_record_reserve(pdfium_doc_handle *h)
+static bool reserve_table(HashTable *ht)
 {
-	HashTable *ht = &h->detached;
 	uint32_t count = zend_hash_num_elements(ht);
 
 	if ((HT_FLAGS(ht) & HASH_FLAG_UNINITIALIZED) || count >= ht->nTableSize) {
@@ -109,6 +129,17 @@ bool pdfium_object_record_reserve(pdfium_doc_handle *h)
 	return true;
 }
 
+// Reserved before a removal, so it cannot fail once PDFium has handed the object over.
+bool pdfium_object_record_reserve(pdfium_doc_handle *h)
+{
+	return reserve_table(&h->detached);
+}
+
+bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h)
+{
+	return reserve_table(&h->objects);
+}
+
 // Reserve first; call after leaving PDFium, as it can release the last ref on the page handle.
 void pdfium_object_record_detach(pdfium_object_record *r)
 {
@@ -123,7 +154,14 @@ void pdfium_object_record_detach(pdfium_object_record *r)
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph)
 {
 	ZEND_ASSERT(pdfium_object_record_detached(r));
-	zend_hash_index_del(&r->h->detached, record_key(r->obj));
+	if (!r->h) {
+		r->h = ph->h;
+		pdfium_doc_handle_addref(r->h);
+		ZEND_ASSERT(r->h->objects.nNumUsed < r->h->objects.nTableSize);
+		zend_hash_index_add_new_ptr(&r->h->objects, record_key(r->obj), r);
+	} else {
+		zend_hash_index_del(&r->h->detached, record_key(r->obj));
+	}
 	r->ph = ph;
 	pdfium_page_handle_addref(ph);
 }
@@ -145,6 +183,10 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 	pdfium_object_record *inner;
 
 	ZEND_ASSERT(pdfium_object_record_detached(r));
+	if (!h) {
+		r->obj = NULL;
+		return;
+	}
 	zend_hash_index_del(&h->detached, record_key(r->obj));
 	zend_hash_index_del(&h->objects, record_key(r->obj));
 	r->obj = NULL;
