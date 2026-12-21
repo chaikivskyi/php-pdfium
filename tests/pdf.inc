@@ -506,3 +506,26 @@ function dump_path(Pdfium\PathObject $p): void
     echo 'mode=', $p->fillMode()->name, ' stroked=', $p->isStroked() ? 'true' : 'false', "\n";
     dump_segments($p->segments());
 }
+
+function expect_oom(
+    string $label,
+    callable $fn,
+    string $what,
+    int $headroom = 4 << 20,
+    ?string $pattern = null,
+    string $match = 'MemoryException',
+): void {
+    $old = ini_get('memory_limit');
+    gc_mem_caches();
+    ini_set('memory_limit', (string) (memory_get_usage(true) + $headroom));
+    try {
+        $fn();
+        echo "$label: did not throw\n";
+    } catch (Pdfium\MemoryException $e) {
+        $msg = $e->getMessage();
+        $ok = str_contains($msg, "exhausted $what") && ($pattern === null || preg_match($pattern, $msg) === 1);
+        echo "$label: ", $ok ? $match : $msg, "\n";
+    } finally {
+        ini_set('memory_limit', $old);
+    }
+}

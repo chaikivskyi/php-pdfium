@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 75bb3a2d73aebe6e1d8e6bda507485ab8c95150f */
+ * Stub hash: d2e0fd9be885398ed516927c85bbac51430471f3 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -860,6 +860,14 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_ImageObject_metadata, 0, 0, Pdfium\\ImageMetadata, 0)
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_ImageObject_rawData arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_ImageObject_decodedData arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_ImageObject_filters arginfo_class_Pdfium_Document_trailerEnds
+
+#define arginfo_class_Pdfium_ImageObject_iccProfile arginfo_class_Pdfium_Document_language
+
 #define arginfo_class_Pdfium_FormXObject_objectCount arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_FormXObject_objects arginfo_class_Pdfium_Document_trailerEnds
@@ -1122,6 +1130,10 @@ ZEND_METHOD(Pdfium_ImageMetadata, __construct);
 ZEND_METHOD(Pdfium_ImageObject, pixelWidth);
 ZEND_METHOD(Pdfium_ImageObject, pixelHeight);
 ZEND_METHOD(Pdfium_ImageObject, metadata);
+ZEND_METHOD(Pdfium_ImageObject, rawData);
+ZEND_METHOD(Pdfium_ImageObject, decodedData);
+ZEND_METHOD(Pdfium_ImageObject, filters);
+ZEND_METHOD(Pdfium_ImageObject, iccProfile);
 ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
 ZEND_METHOD(Pdfium_FormXObject, object);
@@ -1541,6 +1553,10 @@ static const zend_function_entry class_Pdfium_ImageObject_methods[] = {
 	ZEND_ME(Pdfium_ImageObject, pixelWidth, arginfo_class_Pdfium_ImageObject_pixelWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ImageObject, pixelHeight, arginfo_class_Pdfium_ImageObject_pixelHeight, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ImageObject, metadata, arginfo_class_Pdfium_ImageObject_metadata, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, rawData, arginfo_class_Pdfium_ImageObject_rawData, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, decodedData, arginfo_class_Pdfium_ImageObject_decodedData, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, filters, arginfo_class_Pdfium_ImageObject_filters, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, iccProfile, arginfo_class_Pdfium_ImageObject_iccProfile, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

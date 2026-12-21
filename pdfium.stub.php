@@ -3460,6 +3460,50 @@ final class ImageObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function metadata(): ImageMetadata {}
+
+    /**
+     * The raw encoded image stream bytes as stored in the PDF, without applying filters; null when
+     * missing or empty.
+     *
+     * @throws FormatException when PDFium cannot read the raw image data
+     * @throws MemoryException when the data would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rawData(): ?string {}
+
+    /**
+     * The image stream bytes after PDFium applies stream filters; null when missing or empty. See
+     * the behaviour docs for /DCTDecode.
+     *
+     * @throws FormatException when PDFium cannot read the decoded image data
+     * @throws MemoryException when the data would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function decodedData(): ?string {}
+
+    /**
+     * The PDF filter names applied to the image stream, in the order they apply; empty when
+     * unfiltered.
+     *
+     * @return list<string>
+     * @throws FormatException when PDFium cannot read a filter name
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function filters(): array {}
+
+    /**
+     * The decoded ICC colour profile bytes for the image; null when absent, invalid or detached.
+     *
+     * @throws FormatException when PDFium cannot read the ICC profile
+     * @throws MemoryException when the profile would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function iccProfile(): ?string {}
 }
 
 /**
