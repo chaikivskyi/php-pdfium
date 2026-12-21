@@ -2790,8 +2790,9 @@ final class Bitmap
      * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
      * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
      * when Page::render() or Page::renderWithMatrix() created the bitmap. Returns null on bitmaps
-     * from create() or fromPixels(), or if the page is empty or the render transform is not
-     * invertible. Does not clamp out-of-bounds coordinates.
+     * without a page render transform (create(), fromPixels(), pattern bitmaps and image bitmaps),
+     * or if the page is empty or the render transform is not invertible. Does not clamp
+     * out-of-bounds coordinates.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws \ArithmeticError when the result is not finite
@@ -2801,9 +2802,10 @@ final class Bitmap
     /**
      * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
      * (top-left origin), from the transform snapshotted when Page::render() or
-     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps from create() or
-     * fromPixels(), or if the page is empty or the render transform is not invertible. Does not
-     * clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
+     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps without a page render
+     * transform (create(), fromPixels(), pattern bitmaps and image bitmaps), or if the page is
+     * empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+     * Rounds to the nearest pixel corner as PDFium's
      * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
      * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
      * one past the last pixel: clamp the result before indexing pixels().
@@ -2906,6 +2908,41 @@ final readonly class PathSegment
     public ?Point $control1;
     public ?Point $control2;
     public bool $closes;
+
+    private function __construct() {}
+}
+
+/**
+ * The colour space family of an image object, matching PDFium's FPDF_COLORSPACE_* constants.
+ */
+enum ColorSpace
+{
+    case Unknown;
+    case DeviceGray;
+    case DeviceRgb;
+    case DeviceCmyk;
+    case CalGray;
+    case CalRgb;
+    case Lab;
+    case IccBased;
+    case Separation;
+    case DeviceN;
+    case Indexed;
+    case Pattern;
+}
+
+/**
+ * Metadata reported by PDFium for an ImageObject.
+ */
+final readonly class ImageMetadata
+{
+    public int $width;
+    public int $height;
+    public float $horizontalDpi;
+    public float $verticalDpi;
+    public ?int $bitsPerPixel;
+    public ColorSpace $colorSpace;
+    public ?int $markedContentId;
 
     private function __construct() {}
 }
@@ -3379,8 +3416,8 @@ final class PathObject extends PageObject
 }
 
 /**
- * An image object. The extension does not expose its pixels. PDFium reports no fill or stroke
- * colour for it, unless it is an image mask, which paints with the fill colour.
+ * An image object. PDFium reports no fill or stroke colour for it, unless it is an image mask,
+ * which paints with the fill colour.
  *
  * @strict-properties
  * @not-serializable
@@ -3397,6 +3434,101 @@ final class ImageObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotatedBounds(): Quad {}
+
+    /**
+     * The image's width in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelWidth(): int {}
+
+    /**
+     * The image's height in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelHeight(): int {}
+
+    /**
+     * The image's pixel dimensions, DPI, bits per pixel, colour space and marked-content ID. See
+     * the behaviour docs for non-finite DPI, detached images, DeviceCMYK and /ImageMask.
+     *
+     * @throws FormatException when PDFium cannot read the image's metadata
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function metadata(): ImageMetadata {}
+
+    /**
+     * The raw encoded image stream bytes as stored in the PDF, without applying filters; null when
+     * missing or empty.
+     *
+     * @throws FormatException when PDFium cannot read the raw image data
+     * @throws MemoryException when the data would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rawData(): ?string {}
+
+    /**
+     * The image stream bytes after PDFium applies stream filters; null when missing or empty. See
+     * the behaviour docs for /DCTDecode.
+     *
+     * @throws FormatException when PDFium cannot read the decoded image data
+     * @throws MemoryException when the data would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function decodedData(): ?string {}
+
+    /**
+     * The PDF filter names applied to the image stream, in the order they apply; empty when
+     * unfiltered.
+     *
+     * @return list<string>
+     * @throws FormatException when PDFium cannot read a filter name
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function filters(): array {}
+
+    /**
+     * The decoded ICC colour profile bytes for the image; null when absent, invalid or detached.
+     *
+     * @throws FormatException when PDFium cannot read the ICC profile
+     * @throws MemoryException when the profile would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function iccProfile(): ?string {}
+
+    /**
+     * A Bitmap rasterisation of the image at its native pixel size, or null when unavailable. See
+     * the behaviour docs for masks, matrices and lifetime.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bitmap(): ?Bitmap {}
+
+    /**
+     * A Bitmap rasterisation of the image in BitmapFormat::Bgra with its mask and its own matrix
+     * applied, or null when unavailable or its matrix is degenerate. See the behaviour docs for
+     * sizing, form space and lifetime.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderedBitmap(): ?Bitmap {}
 }
 
 /**

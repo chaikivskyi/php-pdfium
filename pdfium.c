@@ -30,6 +30,8 @@ zend_class_entry *pdfium_ce_page_object;
 zend_class_entry *pdfium_ce_text_object;
 zend_class_entry *pdfium_ce_path_object;
 zend_class_entry *pdfium_ce_image_object;
+zend_class_entry *pdfium_ce_color_space;
+zend_class_entry *pdfium_ce_image_metadata;
 zend_class_entry *pdfium_ce_shading_object;
 zend_class_entry *pdfium_ce_unknown_object;
 zend_class_entry *pdfium_ce_form_x_object;
@@ -254,6 +256,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page->create_object = text_page_create;
 
 	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
+	pdfium_ce_color_space = register_class_Pdfium_ColorSpace();
+	pdfium_ce_image_metadata = register_class_Pdfium_ImageMetadata();
 	pdfium_ce_line_join = register_class_Pdfium_LineJoin();
 	pdfium_ce_line_cap = register_class_Pdfium_LineCap();
 	pdfium_ce_fill_mode = register_class_Pdfium_FillMode();
@@ -329,6 +333,12 @@ PHP_MINIT_FUNCTION(pdfium)
 	if (!pdfium_path_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/path.c do "
+			"not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_image_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/image.c do "
 			"not match pdfium.stub.php");
 		return FAILURE;
 	}

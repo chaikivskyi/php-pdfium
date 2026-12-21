@@ -16,6 +16,9 @@ Unreleased
   ``PathSegment``).
 - Read and transform a page object's clip paths (``PageObject::clipPaths()``,
   ``transformClipPath()``), and clip a page's content to a rectangle with ``Page::clip()``.
+- Extract embedded images from ``ImageObject``: raw and mask/matrix-rendered bitmaps, raw and
+  decoded stream bytes, filter lists, pixel dimensions, ``ImageMetadata``, ``ColorSpace`` and
+  decoded ICC profiles.
 - Remove a page object and insert it again, to reorder it or move it to another page.
 - Write edited pages back on save, page copies, flatten, clip and n-up; see :ref:`page-write-back`.
 

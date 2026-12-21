@@ -351,9 +351,62 @@ function objects_pdf(string $content, array $xobjects = [], string $resources = 
     return page_pdf(612, 792, $content, $resources, $extra);
 }
 
-function image_xobject(): string
+function image_xobject(
+    string $data = "\xff\x00\x00",
+    int $w = 1,
+    int $h = 1,
+    string $cs = '/DeviceRGB',
+    int $bpc = 8,
+    string $extra = '',
+): string {
+    return stream_obj($data, "/Type /XObject /Subtype /Image /Width $w /Height $h /ColorSpace $cs /BitsPerComponent $bpc $extra");
+}
+
+function image_mask(string $data = "\xa0", int $w = 2, int $h = 1): string
 {
-    return stream_obj("\xff\x00\x00", '/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 ');
+    return stream_obj($data, "/Type /XObject /Subtype /Image /Width $w /Height $h /ImageMask true /BitsPerComponent 1 ");
+}
+
+function icc_profile(int $padTo = 0): string
+{
+    $xyz = fn(int $x, int $y, int $z) => "XYZ \0\0\0\0" . pack('NNN', $x, $y, $z);
+    $curv = "curv\0\0\0\0\0\0\0\0";
+    $descText = "s\0";
+    $desc = "desc\0\0\0\0" . pack('N', strlen($descText)) . $descText . str_repeat("\0", 80);
+    $cprt = "text\0\0\0\0c\0";
+    $tags = [
+        'desc' => $desc,
+        'cprt' => $cprt,
+        'wtpt' => $xyz(0x0000f6d6, 0x00010000, 0x0000d32d),
+        'rXYZ' => $xyz(0x00006fa2, 0x000038f5, 0x00000390),
+        'gXYZ' => $xyz(0x00006299, 0x0000b785, 0x000018da),
+        'bXYZ' => $xyz(0x000024a0, 0x00000f84, 0x0000b6cf),
+        'rTRC' => $curv,
+        'gTRC' => $curv,
+        'bTRC' => $curv,
+    ];
+    $headerLen = 128;
+    $offset = $headerLen + 4 + count($tags) * 12;
+    $table = pack('N', count($tags));
+    $body = '';
+    foreach ($tags as $sig => $data) {
+        $pad = (4 - (strlen($data) % 4)) % 4;
+        $table .= $sig . pack('NN', $offset, strlen($data));
+        $body .= $data . str_repeat("\0", $pad);
+        $offset += strlen($data) + $pad;
+    }
+    $icc = str_repeat("\0", $headerLen) . $table . $body;
+    if ($padTo > strlen($icc)) {
+        $icc .= str_repeat("\0", $padTo - strlen($icc));
+    }
+    $icc = substr_replace($icc, pack('N', strlen($icc)), 0, 4);
+    $icc = substr_replace($icc, pack('N', 0x02100000), 8, 4);
+    $icc = substr_replace($icc, 'mntr', 12, 4);
+    $icc = substr_replace($icc, 'RGB ', 16, 4);
+    $icc = substr_replace($icc, 'XYZ ', 20, 4);
+    $icc = substr_replace($icc, 'acsp', 36, 4);
+    $icc = substr_replace($icc, pack('NNN', 0x0000f6d6, 0x00010000, 0x0000d32d), 68, 12);
+    return $icc;
 }
 
 function every_object_pdf(string $formContent = '0 0 1 rg 0 0 10 10 re f'): string
@@ -452,4 +505,27 @@ function dump_path(Pdfium\PathObject $p): void
 {
     echo 'mode=', $p->fillMode()->name, ' stroked=', $p->isStroked() ? 'true' : 'false', "\n";
     dump_segments($p->segments());
+}
+
+function expect_oom(
+    string $label,
+    callable $fn,
+    string $what,
+    int $headroom = 4 << 20,
+    ?string $pattern = null,
+    string $match = 'MemoryException',
+): void {
+    $old = ini_get('memory_limit');
+    gc_mem_caches();
+    ini_set('memory_limit', (string) (memory_get_usage(true) + $headroom));
+    try {
+        $fn();
+        echo "$label: did not throw\n";
+    } catch (Pdfium\MemoryException $e) {
+        $msg = $e->getMessage();
+        $ok = str_contains($msg, "exhausted $what") && ($pattern === null || preg_match($pattern, $msg) === 1);
+        echo "$label: ", $ok ? $match : $msg, "\n";
+    } finally {
+        ini_set('memory_limit', $old);
+    }
 }

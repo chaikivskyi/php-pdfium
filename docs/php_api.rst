@@ -34,8 +34,9 @@ others as follows:
        :php:meth:`Matrix::apply`.
    * - :php:class:`Bitmap`
      - Returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
-       :php:meth:`PageObject::fillPattern` or :php:meth:`PageObject::strokePattern`, or created
-       with :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
+       :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
+       :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
+       :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
@@ -73,8 +74,9 @@ Cloning and serialising:
        :php:class:`Matrix`, :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`,
        :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
        :php:class:`JavaScript`, :php:class:`ContentMark`, :php:class:`PathSegment`,
-       :php:class:`AttachmentMetadata`, :php:class:`Border`, :php:class:`Signature`,
-       :php:class:`Point`, :php:class:`FormFieldOption` and :php:class:`FormFieldFlags`
+       :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`, :php:class:`Border`,
+       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption` and
+       :php:class:`FormFieldFlags`
      - Possible. These classes are read-only.
 
 
@@ -2090,9 +2092,9 @@ Page objects
 
 .. php:class:: ImageObject
 
-   An image object. Extends :php:class:`PageObject`; the extension does not expose its pixels.
-   PDFium reports no fill or stroke colour for it, unless it is an image mask, which paints with
-   the fill colour.
+   An image object. Extends :php:class:`PageObject`. PDFium reports no fill or stroke colour for
+   it, unless it is an image mask, which paints with the fill colour. See :ref:`page-objects` for
+   how PDFium handles masks, matrices, detached images, CMYK and ICC profiles.
 
    .. php:method:: rotatedBounds() -> Quad
 
@@ -2101,6 +2103,100 @@ Page objects
 
       :rtype: Quad
       :throws FormatException: PDFium cannot read the rotated bounds, or reports a corner that is not finite.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pixelWidth() -> int
+
+      Returns the image's width in pixels.
+
+      :rtype: int
+      :throws FormatException: PDFium cannot read the image's pixel size.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: pixelHeight() -> int
+
+      Returns the image's height in pixels.
+
+      :rtype: int
+      :throws FormatException: PDFium cannot read the image's pixel size.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: metadata() -> ImageMetadata
+
+      Returns the image's pixel dimensions, DPI, bits per pixel, colour space and marked-content
+      ID. See :ref:`page-objects` for detached images, ``DeviceCMYK`` and ``/ImageMask``.
+
+      :rtype: ImageMetadata
+      :throws FormatException: PDFium cannot read the image's metadata.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: rawData() -> ?string
+
+      Returns the raw image stream bytes as stored in the PDF without applying filters, or ``null``
+      when missing or empty.
+
+      :rtype: ?string
+      :throws FormatException: PDFium cannot read the raw image data.
+      :throws MemoryException: The data would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: decodedData() -> ?string
+
+      Returns the image stream bytes after PDFium applies stream filters, or ``null`` when missing
+      or empty. See :ref:`page-objects` for ``DCTDecode``.
+
+      :rtype: ?string
+      :throws FormatException: PDFium cannot read the decoded image data.
+      :throws MemoryException: The data would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: filters() -> array
+
+      Returns the PDF filter names applied to the image stream, in application order, or ``[]``
+      when unfiltered.
+
+      :rtype: string[]
+      :throws FormatException: PDFium cannot read a filter name.
+      :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: iccProfile() -> ?string
+
+      Returns the decoded ICC colour profile bytes, or ``null`` when absent, invalid or detached.
+
+      :rtype: ?string
+      :throws FormatException: PDFium cannot read the ICC profile.
+      :throws MemoryException: The profile would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: bitmap() -> ?Bitmap
+
+      Returns a :php:class:`Bitmap` at the image's native pixel dimensions, or ``null`` when
+      unavailable. See :ref:`page-objects` for masks, matrices and lifetime.
+
+      :rtype: ?Bitmap
+      :throws FormatException: PDFium returns an unreadable bitmap.
+      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: renderedBitmap() -> ?Bitmap
+
+      Returns a :php:class:`Bitmap` in ``BitmapFormat::Bgra`` with the image's mask and its own
+      matrix applied, or ``null`` when unavailable or its matrix is degenerate. See
+      :ref:`page-objects` for sizing, form space and lifetime.
+
+      :rtype: ?Bitmap
+      :throws FormatException: PDFium returns an unreadable bitmap.
+      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
       :throws PdfiumException: The object is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -2270,6 +2366,47 @@ Page objects
    .. php:attr:: closes
 
       ``bool``: whether this segment closes the current subpath.
+
+
+.. php:class:: ColorSpace
+
+   An enum of image colour space families, matching PDFium's ``FPDF_COLORSPACE_*`` constants, with
+   the cases ``Unknown``, ``DeviceGray``, ``DeviceRgb``, ``DeviceCmyk``, ``CalGray``, ``CalRgb``,
+   ``Lab``, ``IccBased``, ``Separation``, ``DeviceN``, ``Indexed`` and ``Pattern``. A colour space
+   PDFium reports that is not in this list comes back as ``Unknown``.
+
+
+.. php:class:: ImageMetadata
+
+   Image metadata returned by :php:meth:`ImageObject::metadata`: a final, read-only value.
+
+   .. php:attr:: width
+
+      ``int``: width in pixels.
+
+   .. php:attr:: height
+
+      ``int``: height in pixels.
+
+   .. php:attr:: horizontalDpi
+
+      ``float``: horizontal DPI calculated from the image's own matrix; ``0.0`` if not finite.
+
+   .. php:attr:: verticalDpi
+
+      ``float``: vertical DPI calculated from the image's own matrix; ``0.0`` if not finite.
+
+   .. php:attr:: bitsPerPixel
+
+      ``?int``: bits per pixel, or ``null`` when unavailable (as on a detached image).
+
+   .. php:attr:: colorSpace
+
+      :php:class:`ColorSpace`: colour space family, or ``ColorSpace::Unknown`` when unavailable.
+
+   .. php:attr:: markedContentId
+
+      ``?int``: marked-content ID for pairing with alt-text, or ``null`` when absent.
 
 
 .. php:class:: BlendMode
@@ -4010,7 +4147,8 @@ Rendering
 .. php:class:: Bitmap
 
    A pixel buffer, returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
-   :php:meth:`PageObject::fillPattern` or :php:meth:`PageObject::strokePattern`, or created with
+   :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
+   :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
    :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG,
    read its raw pixels, fill rectangles with :php:meth:`fillRect`, and convert between pixel and
    page coordinates with :php:meth:`toPage` and :php:meth:`toPixel`.
@@ -4097,8 +4235,9 @@ Rendering
       :php:class:`TextPage`, :php:meth:`Page::linkAt` and :php:meth:`Page::formFieldAt` use them.
       Uses the transform snapshotted when :php:meth:`Page::render` or
       :php:meth:`Page::renderWithMatrix` created the bitmap, so later page edits or freeing the
-      document do not affect it. Returns ``null`` on bitmaps from :php:meth:`create` or
-      :php:meth:`fromPixels`, or if the page is empty or the render transform is not invertible.
+      document do not affect it. Returns ``null`` on bitmaps without a page render transform
+      (:php:meth:`create`, :php:meth:`fromPixels`, pattern bitmaps and image bitmaps), or if the
+      page is empty or the render transform is not invertible.
       Does not clamp out-of-bounds coordinates.
 
       :param float $x: Pixel x coordinate.
@@ -4111,8 +4250,9 @@ Rendering
 
       Converts an unrotated PDF page point to rounded integer pixel coordinates ``[int $x, int $y]``
       (top-left origin), using the transform snapshotted by :php:meth:`Page::render` or
-      :php:meth:`Page::renderWithMatrix`. Returns ``null`` on bitmaps from :php:meth:`create` or
-      :php:meth:`fromPixels`, or if the page is empty or the render transform is not invertible.
+      :php:meth:`Page::renderWithMatrix`. Returns ``null`` on bitmaps without a page render
+      transform (:php:meth:`create`, :php:meth:`fromPixels`, pattern bitmaps and image bitmaps), or
+      if the page is empty or the render transform is not invertible.
       Does not clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
       ``FPDF_PageToDevice()`` does, so a point in the right or bottom half of a pixel gives the
       next pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
@@ -4573,6 +4713,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:meth:`FormXObject::object`), or a page object's bounds, rotated bounds, matrix or
      rendered pattern (:php:meth:`PageObject::fillPattern`,
      :php:meth:`PageObject::strokePattern`) cannot be read;
+   - an :php:class:`ImageObject`'s pixel size, metadata, stream data, filters, ICC profile or
+     bitmap cannot be read;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, or call
      ``trailerEnds()`` or ``isLinearized()`` on one;

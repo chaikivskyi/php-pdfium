@@ -1313,6 +1313,43 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
    ``Page::insertObject()``, ``setMatrix()`` or ``transform()`` computes it; appending segments with
    ``moveTo()``, ``lineTo()``, ``bezierTo()`` or ``close()`` does not recompute it.
 
+**Images.**
+   :php:class:`ImageObject <Pdfium\\ImageObject>` reads image bitmaps, streams, filters, metadata
+   and ICC profiles without modifying them:
+
+   - ``bitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` at the image's native pixel
+     dimensions, ignoring associated masks (``/SMask``, ``/Mask``) and the object's matrix. For a
+     1-bit ``/ImageMask`` object, it returns the mask itself in ``BitmapFormat::Gray`` without its
+     fill colour; ``renderedBitmap()`` applies the fill colour.
+   - ``renderedBitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` in ``BitmapFormat::Bgra``
+     at the object's transformed bounding-box size in points (rounded up to whole pixels), with its
+     mask and its own matrix applied (in form space inside a ``FormXObject``, ignoring parent form
+     transforms). Returns ``null`` for a degenerate matrix. Premultiplied alpha from PDFium is
+     unpremultiplied to straight alpha.
+   - Both bitmaps copy their pixels into PHP memory with no page transform (``toPage()`` and
+     ``toPixel()`` return ``null``), so they do not keep the document or page alive.
+   - ``rawData()`` returns the stream bytes as stored in the PDF; ``decodedData()`` returns them
+     after PDFium decodes stream filters (it stops at image codecs such as ``DCTDecode``, returning
+     the JPEG bytes unchanged). Both return ``null`` when the stream is missing or empty.
+   - ``filters()`` returns the PDF filter names in the order they apply, or ``[]`` when
+     unfiltered.
+   - ``pixelWidth()`` and ``pixelHeight()`` return the image's pixel dimensions without reading
+     its colour space or DPI.
+   - ``metadata()`` returns an :php:class:`ImageMetadata <Pdfium\\ImageMetadata>` with pixel
+     dimensions, DPI, bits per pixel, :php:class:`ColorSpace <Pdfium\\ColorSpace>` and
+     marked-content ID. PDFium computes DPI from the image's own matrix (in form space inside a
+     ``FormXObject``), and non-finite values are reported as ``0.0``. For ``DeviceCMYK`` images,
+     PDFium reports ``bitsPerPixel`` as ``24`` (it decodes CMYK to RGB); for 1-bit ``/ImageMask``
+     images, it reports ``bitsPerPixel`` as ``1`` and ``colorSpace`` as ``ColorSpace::Unknown``.
+   - ``iccProfile()`` returns the decoded ICC profile bytes, or ``null`` when absent or when
+     PDFium rejects the profile as invalid (even if ``colorSpace`` is ``ColorSpace::IccBased``).
+   - On a detached image (removed from its page), ``pixelWidth()``, ``pixelHeight()``,
+     ``rawData()``, ``decodedData()``, ``filters()``, ``bitmap()`` and ``renderedBitmap()`` still
+     work. ``metadata()`` reports ``bitsPerPixel`` as ``null`` and ``colorSpace`` as
+     ``ColorSpace::Unknown``, and ``iccProfile()`` returns ``null``, because PDFium needs a page
+     handle to read the colour space.
+   - Inline images (``BI`` … ``EI``) support the same getters as image XObjects.
+
 **Clip paths.**
    ``PageObject::clipPaths()`` returns the clip paths applied to an object, each as a list of
    ``PathSegment`` values (or ``[]`` when unclipped), using the same segment grouping and skipping
@@ -1391,10 +1428,10 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
 
 **Not covered.**
    - The extension does not list the page objects inside an annotation.
-   - It does not create text, image, shading or form objects, move objects to another document or
-     edit content marks.
-   - It has no per-type readers for text, images or shadings: no text string, font or size for a
-     text object, no image pixels or filters, and no shading definition.
+   - It does not create text, image, shading or form objects, replace image data, move objects to
+     another document or edit content marks.
+   - It has no per-type readers for text or shadings: no text string, font or size for a text
+     object, and no shading definition.
 
 
 .. _page-copies:
@@ -1719,8 +1756,15 @@ Rough memory needed:
        ``FormField::setValue()``
      - 2 bytes per character of the text, name or description.
    * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``,
-       ``PageObject::fillPattern()``, ``PageObject::strokePattern()``
+       ``PageObject::fillPattern()``, ``PageObject::strokePattern()``,
+       ``ImageObject::bitmap()``, ``ImageObject::renderedBitmap()``
      - ``stride() * height()`` bytes.
+   * - ``ImageObject::rawData()``, ``ImageObject::decodedData()``,
+       ``ImageObject::iccProfile()``
+     - About 32 bytes plus the length of the returned bytes.
+   * - ``ImageObject::filters()``
+     - About 32 bytes per filter for the list, plus about 32 bytes and the length of each filter
+       name.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
 

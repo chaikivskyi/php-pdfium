@@ -25,8 +25,9 @@ What it does
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with their
-  bounds, matrices, colours, line style, tiling patterns, clip paths and content marks; create and
-  inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+  bounds, matrices, colours, line style, tiling patterns, clip paths and content marks; extract
+  embedded images (bitmaps, raw and decoded streams, filters, metadata and ICC profiles); create
+  and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
 - Edit pages: delete, add, copy in from another document, move, rotate, clip and set their boxes.
 - Split, merge and create documents, lay out several pages on one sheet, and save (full or
   incremental).

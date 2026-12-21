@@ -181,6 +181,8 @@ extern zend_class_entry *pdfium_ce_page_object;
 extern zend_class_entry *pdfium_ce_text_object;
 extern zend_class_entry *pdfium_ce_path_object;
 extern zend_class_entry *pdfium_ce_image_object;
+extern zend_class_entry *pdfium_ce_color_space;
+extern zend_class_entry *pdfium_ce_image_metadata;
 extern zend_class_entry *pdfium_ce_shading_object;
 extern zend_class_entry *pdfium_ce_unknown_object;
 extern zend_class_entry *pdfium_ce_form_x_object;
@@ -425,6 +427,7 @@ void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph
 void pdfium_object_record_forget(pdfium_object_record *r);
 bool pdfium_page_object_slots_match(void);
 bool pdfium_path_slots_match(void);
+bool pdfium_image_slots_match(void);
 
 bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
 pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index);
