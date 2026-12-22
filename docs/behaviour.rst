@@ -1249,7 +1249,8 @@ Page objects
 :php:meth:`Page::objects <Pdfium\\Page::objects>` lists what a page's content draws: text, paths,
 images, shadings and form XObjects. They give a bounding box, a transformation matrix, colours,
 line style, tiling patterns, clip paths, transparency and the content marks they sit in, and can
-be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\PathObject>`.
+be edited; new paths and images can also be created with
+:php:class:`PathObject <Pdfium\\PathObject>` and :php:class:`ImageObject <Pdfium\\ImageObject>`.
 
 **Coordinates.**
    An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
@@ -1315,7 +1316,7 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
 
 **Images.**
    :php:class:`ImageObject <Pdfium\\ImageObject>` reads image bitmaps, streams, filters, metadata
-   and ICC profiles without modifying them:
+   and ICC profiles, and creates or replaces image data:
 
    - ``bitmap()`` returns a :php:class:`Bitmap <Pdfium\\Bitmap>` at the image's native pixel
      dimensions, ignoring associated masks (``/SMask``, ``/Mask``) and the object's matrix. For a
@@ -1349,6 +1350,30 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
      ``ColorSpace::Unknown``, and ``iccProfile()`` returns ``null``, because PDFium needs a page
      handle to read the colour space.
    - Inline images (``BI`` … ``EI``) support the same getters as image XObjects.
+   - :php:meth:`ImageObject::create <Pdfium\\ImageObject::create>` returns a detached, empty image
+     bound to its ``Document``. Until you insert it, ``remove()`` throws ``PdfiumException``
+     (``"The page object is not on a page"``). Until you load data, ``pixelWidth()``,
+     ``pixelHeight()`` and ``metadata()`` throw ``FormatException``; ``rawData()``,
+     ``decodedData()``, ``iccProfile()``, ``bitmap()`` and ``renderedBitmap()`` return ``null``;
+     and ``filters()`` returns ``[]``.
+   - If you insert an empty ``ImageObject`` onto a page, ``Page::render()`` and
+     ``Page::renderWithMatrix()`` skip it, ``ImageObject::renderedBitmap()`` returns ``null``, and
+     writing the page back drops it (see :ref:`page-write-back`). On the live ``Page``, the object
+     keeps its ``isActive()`` state afterwards, because the extension hides active empty images
+     only during each render call.
+   - ``setBitmap()``, ``loadJpegString()`` and ``loadJpegFile()`` keep the object's matrix and
+     invalidate PDFium's cached copies of a shared image XObject on every loaded page in the
+     document.
+   - ``loadJpegString()``, ``loadJpegFile()`` and JPEG paths in
+     :php:meth:`Document::fromImages <Pdfium\\Document::fromImages>` embed bytes as
+     ``/DCTDecode`` without re-encoding and without ``Bitmap``'s 100,000,000-pixel ceiling.
+   - On PDFium ``chromium/8125``, ``FPDFImageObj_LoadJpegFileInline()`` returns ``true`` on invalid
+     input without replacing the image. The extension validates the JPEG header with ``libjpeg``
+     first. It rejects sides above 65,500 pixels and leaves any existing image intact on error.
+     Data truncated or corrupted only after the SOS (start-of-scan) marker passes header
+     validation, so PDFium may store or ignore it. When PDFium ignores it, an existing image is
+     left unchanged, while an empty object or ``Document::fromImages()`` throws
+     ``FormatException``.
 
 **Clip paths.**
    ``PageObject::clipPaths()`` returns the clip paths applied to an object, each as a list of
@@ -1377,7 +1402,8 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
 **Removing and moving.**
    ``PageObject::remove()`` and ``Page::removeObject()`` take an object off its page and leave it
    detached. ``Page::insertObject()`` puts a removed object back on any page of the same document,
-   or inserts a newly created ``PathObject`` and binds it to that document. See the example at
+   or inserts a newly created ``PathObject`` (binding it to that document) or ``ImageObject``
+   (already bound to that document). See the example at
    :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
 
    - After a remove or an insert, the indexes of later objects shift by one, while a list taken
@@ -1385,9 +1411,10 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
    - Removing a text object or a form XObject puts the page's text pages out of date.
 
 **Lifetime.**
-   An object on a page keeps its page and document alive; a removed object keeps its document alive;
-   a newly created ``PathObject`` keeps neither alive until inserted. An object on a page follows
-   its page through page edits, as the :php:class:`Page <Pdfium\\Page>` does:
+   An object on a page keeps its page and document alive; a removed object or a newly created
+   ``ImageObject`` keeps its document alive; a newly created ``PathObject`` keeps neither alive
+   until inserted. An object on a page follows its page through page edits, as the
+   :php:class:`Page <Pdfium\\Page>` does:
 
    - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
      ``PdfiumException`` with the :php:class:`Page <Pdfium\\Page>`'s own message (see
@@ -1428,8 +1455,8 @@ be edited; new paths can also be created with :php:class:`PathObject <Pdfium\\Pa
 
 **Not covered.**
    - The extension does not list the page objects inside an annotation.
-   - It does not create text, image, shading or form objects, replace image data, move objects to
-     another document or edit content marks.
+   - It does not create text, shading or form objects, move objects to another document or edit
+     content marks.
    - It has no per-type readers for text or shadings: no text string, font or size for a text
      object, and no shading definition.
 
@@ -1744,8 +1771,8 @@ Rough memory needed:
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
    * - ``Page::insertObject()``
-     - About 40 bytes per slot when inserting a newly created ``PathObject`` grows the
-       document's object table.
+     - About 40 bytes per slot when inserting a newly created ``PathObject`` or ``ImageObject``
+       grows the document's object table.
    * - String getters: ``pageLabel()``, ``Attachment::name()``, ``metadata()``,
        ``Attachment::stringValue()``, ``Annotation::stringValue()``, ``appearance()``,
        ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``
@@ -1759,6 +1786,24 @@ Rough memory needed:
        ``PageObject::fillPattern()``, ``PageObject::strokePattern()``,
        ``ImageObject::bitmap()``, ``ImageObject::renderedBitmap()``
      - ``stride() * height()`` bytes.
+   * - ``Bitmap::fromPngString()``, ``Bitmap::fromPngFile()``
+     - ``stride() * height()`` bytes plus ``height()`` row pointers (8 bytes each on 64-bit) while
+       decoding, plus the file bytes for ``fromPngFile()``.
+   * - ``Bitmap::fromJpegString()``, ``Bitmap::fromJpegFile()``
+     - ``stride() * height()`` bytes plus one temporary row buffer for colour images (4 bytes per
+       pixel for CMYK/YCCK, 3 for RGB/YCbCr), plus MCU-rounded DCT coefficient buffers (2 bytes per
+       sample across each component's MCU blocks) for progressive or multi-scan JPEGs, plus the file
+       bytes for ``fromJpegFile()``.
+   * - ``ImageObject::loadJpegFile()``
+     - The size of the file.
+   * - ``ImageObject::setBitmap()``, ``ImageObject::loadJpegString()``,
+       ``ImageObject::loadJpegFile()``
+     - One pointer (8 bytes on 64-bit) per loaded page when more than 64 pages are loaded.
+   * - ``Document::fromImages()``
+     - 16 bytes per entry (on 64-bit) for the input list, plus one entry at a time: for a JPEG,
+       the file bytes until its page is appended; for a PNG, the file bytes together with the
+       decoded bitmap and row pointers during decoding, then the decoded bitmap until its page is
+       appended.
    * - ``ImageObject::rawData()``, ``ImageObject::decodedData()``,
        ``ImageObject::iccProfile()``
      - About 32 bytes plus the length of the returned bytes.
@@ -1773,8 +1818,8 @@ inside PDFium until you ``unset()`` it, and form field values (and text passed t
 are built in PDFium's memory, so a value of hundreds of megabytes can exhaust process memory before
 the extension can throw ``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
 and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages,
-removed page objects until the document is freed, and newly created ``PathObject``\ s until they
-are inserted or destroyed, stay in PDFium's memory too.
+removed page objects until the document is freed, and newly created ``PathObject``\ s and
+``ImageObject``\ s until they are inserted or destroyed, stay in PDFium's memory too.
 
 .. note::
 
@@ -1817,11 +1862,22 @@ A call made while another thread is using PDFium throws :php:exc:`Pdfium\\BusyEx
 nothing, so you can safely retry. To render in parallel, use several processes, for example
 PHP-FPM workers.
 
-- ``Bitmap`` methods never throw ``BusyException``.
+- ``Bitmap`` methods (including ``fromPngString()``, ``fromPngFile()``, ``fromJpegString()`` and
+  ``fromJpegFile()``) never throw ``BusyException``.
+- ``Document::fromImages()`` acquires the PDFium lock to create the document before opening any
+  stream, then drops it while reading each file, validating JPEG headers and decoding each PNG,
+  and re-acquires it to append each page. Contention on an append throws ``BusyException`` after
+  the current and earlier streams have already been read, so avoid non-replayable streams (or
+  decode them into ``Bitmap`` instances, which drops JPEG passthrough and enforces ``Bitmap``
+  limits).
+- ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
+  ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
+- ``ImageObject::loadJpegFile()`` checks editability before opening the stream, then releases the
+  PDFium lock while reading it and validating the JPEG header. Contention when it re-acquires the
+  lock throws ``BusyException`` after the stream has been read, so buffer non-replayable streams
+  and pass the bytes to ``loadJpegString()``.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field or page
   object, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for the
   other thread to finish.
-- ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
-  ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium
   busy forever and hang when it frees a document or page.

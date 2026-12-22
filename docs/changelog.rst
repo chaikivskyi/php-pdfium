@@ -19,6 +19,13 @@ Unreleased
 - Extract embedded images from ``ImageObject``: raw and mask/matrix-rendered bitmaps, raw and
   decoded stream bytes, filter lists, pixel dimensions, ``ImageMetadata``, ``ColorSpace`` and
   decoded ICC profiles.
+- Decode PNG and JPEG bytes or files into bitmaps with ``Bitmap::fromPngString()``,
+  ``fromPngFile()``, ``fromJpegString()`` and ``fromJpegFile()``.
+- Create image objects and replace image data in place with ``ImageObject::create()``,
+  ``setBitmap()``, ``loadJpegString()`` and ``loadJpegFile()``; JPEGs are embedded without
+  re-encoding.
+- Build a PDF directly from ``Bitmap`` instances and JPEG/PNG files with
+  ``Document::fromImages()``.
 - Remove a page object and insert it again, to reorder it or move it to another page.
 - Write edited pages back on save, page copies, flatten, clip and n-up; see :ref:`page-write-back`.
 

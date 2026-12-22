@@ -18,9 +18,10 @@ others as follows:
    * - Class
      - How you get or use it
    * - :php:class:`Document`
-     - :php:meth:`Document::fromFile`, :php:meth:`Document::fromString` or
-       :php:meth:`Document::create`; or :php:meth:`Document::extractPages`,
-       :php:meth:`Document::merge` or :php:meth:`Document::nUp`, which return a new one.
+     - :php:meth:`Document::fromFile`, :php:meth:`Document::fromString`,
+       :php:meth:`Document::fromImages` or :php:meth:`Document::create`; or
+       :php:meth:`Document::extractPages`, :php:meth:`Document::merge` or
+       :php:meth:`Document::nUp`, which return a new one.
    * - :php:class:`Rect`
      - Create it with ``new`` and pass it to :php:meth:`TextPage::textIn`,
        :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`,
@@ -36,7 +37,9 @@ others as follows:
      - Returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
        :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
        :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
-       :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`.
+       :php:meth:`Bitmap::create`, :php:meth:`Bitmap::fromPixels`,
+       :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
+       :php:meth:`Bitmap::fromJpegString` or :php:meth:`Bitmap::fromJpegFile`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
@@ -54,6 +57,11 @@ others as follows:
      - Create a detached path with :php:meth:`PathObject::create` or
        :php:meth:`PathObject::fromRect` and insert it with :php:meth:`Page::insertObject`, or get
        existing ones from a page.
+   * - :php:class:`ImageObject`
+     - Create a detached image bound to a document with :php:meth:`ImageObject::create`, load data
+       with :php:meth:`ImageObject::setBitmap`, :php:meth:`ImageObject::loadJpegString` or
+       :php:meth:`ImageObject::loadJpegFile`, and insert it with :php:meth:`Page::insertObject`, or
+       get existing ones from a page.
    * - Everything else
      - Get it from the document.
 
@@ -153,6 +161,37 @@ Documents
       :throws FormatException: The data is not a PDF or is corrupted.
       :throws PasswordException: A password is needed, or the password is wrong.
       :throws UnsupportedException: The document uses encryption PDFium does not support.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:staticmethod:: fromImages(array $images, float $dpi = 72.0) -> Document
+
+      Returns a new document with one page per entry in ``$images``, in order (array keys are
+      ignored). Each entry is a :php:class:`Bitmap` or a path to a JPEG or PNG file read through
+      PHP streams, so stream wrappers and ``open_basedir`` apply. Each page is sized in points to
+      the image's pixel size × ``72 / $dpi``.
+
+      JPEG files (identified by their ``FF D8`` signature) are embedded as ``/DCTDecode`` without
+      re-encoding; PNG files (identified by the PNG signature) are decoded to a bitmap, preserving
+      alpha. See :ref:`page-objects` for the ``libjpeg`` header check, pixel ceiling and truncation
+      caveat, and :ref:`threads` for lock release during reads and decoding. The returned document
+      has no metadata beyond what PDFium writes, as :php:meth:`create` does.
+
+      :param array $images: :php:class:`Bitmap` instances or JPEG/PNG file paths.
+      :param float $dpi: Resolution used to convert pixels to points; finite and greater than ``0``.
+      :rtype: Document
+      :throws \\ValueError: ``$images`` is empty, contains an empty path or a path with a NUL byte,
+         or ``$dpi`` is not finite, not greater than ``0``, or produces a page size outside the
+         valid 32-bit float range.
+      :throws \\TypeError: An element of ``$images`` is not a :php:class:`Bitmap` or ``string``.
+      :throws FileException: A path cannot be read, is too long, or is outside ``open_basedir``.
+      :throws FormatException: A file is empty, not a recognised JPEG or PNG, is corrupted, is a
+         JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside ``Bitmap``
+         dimension limits.
+      :throws MemoryException: The input list, a file, or decoding a PNG does not fit under
+         ``memory_limit``, or PDFium/``libpng`` runs out of memory creating the document, page,
+         image, bitmap wrapper or PNG reader.
+      :throws PdfiumException: PDFium cannot set the image bitmap or matrix, insert the image
+         object, or generate page content.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Information
@@ -1454,8 +1493,9 @@ Pages
    .. php:method:: insertObject(PageObject $object, ?int $index = null) -> void
 
       Puts a detached object (a removed object from any page of this document, or a newly created
-      :php:class:`PathObject`) on this page at ``$index`` in drawing order. Later objects move up
-      one index. A newly created ``PathObject`` becomes bound to this document once inserted.
+      :php:class:`PathObject` or :php:class:`ImageObject`) on this page at ``$index`` in drawing
+      order. Later objects move up one index. A newly created ``PathObject`` becomes bound to this
+      document once inserted; a newly created ``ImageObject`` is already bound to its document.
 
       :param PageObject $object: A detached object: :php:meth:`PageObject::isDetached` is
          ``true``.
@@ -1463,8 +1503,8 @@ Pages
          on top (drawn last).
       :throws \\ValueError: The object is not detached, belongs to another document, or the index
          is out of range.
-      :throws MemoryException: The object is a newly created ``PathObject`` and the document's
-         object table would not fit under ``memory_limit``.
+      :throws MemoryException: The object is a newly created ``PathObject`` or ``ImageObject`` and
+         the document's object table would not fit under ``memory_limit``.
       :throws FormatException: PDFium cannot read the page's object list.
       :throws PdfiumException: The object is gone, the page is deleted or its position unknown,
          another ``Page`` refuses the edit (see :ref:`page-copies`), or PDFium cannot insert the
@@ -1607,10 +1647,11 @@ Page objects
 
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
    :php:meth:`Page::removeObject`, :php:meth:`FormXObject::objects`,
-   :php:meth:`FormXObject::object`, :php:meth:`PathObject::create` or
-   :php:meth:`PathObject::fromRect`. It is abstract: ``new`` does not work, and an object is one of
-   the six subclasses below. An object on a page keeps its page and document alive; a removed object
-   keeps its document alive; a newly created ``PathObject`` keeps neither alive until inserted.
+   :php:meth:`FormXObject::object`, :php:meth:`PathObject::create`,
+   :php:meth:`PathObject::fromRect` or :php:meth:`ImageObject::create`. It is abstract: ``new``
+   does not work, and an object is one of the six subclasses below. An object on a page keeps its
+   page and document alive; a removed object or a newly created ``ImageObject`` keeps its document
+   alive; a newly created ``PathObject`` keeps neither alive until inserted.
 
    Each call that lists objects returns new ones, so two objects for the same content are not
    ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
@@ -1882,8 +1923,8 @@ Page objects
    .. php:method:: isDetached() -> bool
 
       Returns whether the object is detached: newly created (:php:meth:`PathObject::create`,
-      :php:meth:`PathObject::fromRect`) or removed (:php:meth:`remove`,
-      :php:meth:`Page::removeObject`) and not inserted onto a page.
+      :php:meth:`PathObject::fromRect`, :php:meth:`ImageObject::create`) or removed
+      (:php:meth:`remove`, :php:meth:`Page::removeObject`) and not inserted onto a page.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
@@ -2093,8 +2134,63 @@ Page objects
 .. php:class:: ImageObject
 
    An image object. Extends :php:class:`PageObject`. PDFium reports no fill or stroke colour for
-   it, unless it is an image mask, which paints with the fill colour. See :ref:`page-objects` for
-   how PDFium handles masks, matrices, detached images, CMYK and ICC profiles.
+   it, unless it is an image mask, which paints with the fill colour. Images from
+   :php:meth:`create` start detached and empty; load data with :php:meth:`setBitmap`,
+   :php:meth:`loadJpegString` or :php:meth:`loadJpegFile`, and position them with
+   :php:meth:`~PageObject::setMatrix`. See :ref:`page-objects` for masks, matrices, detached and
+   empty images, CMYK, ICC profiles and cache invalidation.
+
+   .. php:staticmethod:: create(Document $document) -> ImageObject
+
+      Creates a detached, empty image object bound to ``$document`` (see :ref:`page-objects` for
+      lifetime and empty-image behaviour).
+
+      :param Document $document: The document that owns the image object.
+      :rtype: ImageObject
+      :throws MemoryException: PDFium cannot create the image object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setBitmap(Bitmap $bitmap) -> void
+
+      Replaces the image's pixel data from ``$bitmap``.
+
+      :param Bitmap $bitmap: The pixel data to store.
+      :throws MemoryException: The loaded-page list does not fit under ``memory_limit``, or PDFium
+         cannot wrap the bitmap.
+      :throws UnsupportedException: The image is inside a form XObject.
+      :throws PdfiumException: The object is gone, another ``Page`` refuses the edit, or PDFium
+         cannot set the bitmap.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: loadJpegString(string $bytes) -> void
+
+      Replaces the image with raw JPEG bytes (``/DCTDecode``) without re-encoding. See
+      :ref:`page-objects` for header validation and the truncation caveat.
+
+      :param string $bytes: Raw JPEG bytes.
+      :throws \\ValueError: ``$bytes`` is empty or is 2 GiB or more.
+      :throws FormatException: The JPEG is invalid, corrupted, has a side above 65,500 pixels, or
+         PDFium cannot load it.
+      :throws MemoryException: The loaded-page list does not fit under ``memory_limit``.
+      :throws UnsupportedException: The image is inside a form XObject.
+      :throws PdfiumException: The object is gone or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: loadJpegFile(string $path) -> void
+
+      Reads a JPEG through PHP streams (``open_basedir`` and stream wrappers apply) and replaces
+      the image as :php:meth:`loadJpegString` does. Checks editability before opening the file; see
+      :ref:`threads`.
+
+      :param string $path: Path or stream URL.
+      :throws \\ValueError: ``$path`` is empty or contains a NUL byte.
+      :throws FileException: The path cannot be read, is too long, or is outside ``open_basedir``.
+      :throws FormatException: The file is empty, is 2 GiB or more, is invalid or corrupted, has a
+         side above 65,500 pixels, or PDFium cannot load it.
+      :throws MemoryException: The file or loaded-page list does not fit under ``memory_limit``.
+      :throws UnsupportedException: The image is inside a form XObject.
+      :throws PdfiumException: The object is gone or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: rotatedBounds() -> Quad
 
@@ -4149,9 +4245,12 @@ Rendering
    A pixel buffer, returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
    :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
    :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
-   :php:meth:`Bitmap::create` or :php:meth:`Bitmap::fromPixels`. Save or encode it as PNG or JPEG,
-   read its raw pixels, fill rectangles with :php:meth:`fillRect`, and convert between pixel and
-   page coordinates with :php:meth:`toPage` and :php:meth:`toPixel`.
+   :php:meth:`Bitmap::create`, :php:meth:`Bitmap::fromPixels`, :php:meth:`Bitmap::fromPngString`,
+   :php:meth:`Bitmap::fromPngFile`, :php:meth:`Bitmap::fromJpegString` or
+   :php:meth:`Bitmap::fromJpegFile`. Save or encode it as PNG or JPEG, read its raw pixels, fill
+   rectangles with :php:meth:`fillRect`, and convert between pixel and page coordinates with
+   :php:meth:`toPage` and :php:meth:`toPixel`. Dimensions are limited to 1..65,500 per side and
+   100,000,000 pixels total; see :ref:`memory-limit` for decode buffer costs.
 
    .. php:staticmethod:: create(int $width, int $height, BitmapFormat $format = BitmapFormat::Bgra) -> Bitmap
 
@@ -4180,6 +4279,63 @@ Rendering
          ``$stride`` is smaller than a row (``$width`` × bytes per pixel) or is 2 GiB or more, or
          ``strlen($pixels)`` does not equal ``$stride * $height``.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
+
+   .. php:staticmethod:: fromPngString(string $bytes) -> Bitmap
+
+      Decodes a PNG from bytes into a tightly packed 8-bit bitmap. Greyscale (1, 2, 4, 8 or 16-bit)
+      without alpha or ``tRNS`` becomes ``Gray``; RGB (8 or 16-bit) or opaque palette becomes
+      ``Bgr``; RGBA, greyscale with alpha, or any PNG with ``tRNS`` becomes ``Bgra`` with straight
+      alpha. Handles Adam7 interlacing; applies no gamma or ICC conversion.
+
+      :param string $bytes: Raw PNG bytes.
+      :rtype: Bitmap
+      :throws \\ValueError: ``$bytes`` is empty.
+      :throws FormatException: ``$bytes`` is not a valid PNG or its dimensions are outside
+         ``Bitmap`` limits.
+      :throws MemoryException: The decoded bitmap and row pointers would not fit under
+         ``memory_limit``, or ``libpng`` fails to allocate its reader.
+
+   .. php:staticmethod:: fromPngFile(string $path) -> Bitmap
+
+      Reads a PNG through PHP streams (``open_basedir`` and stream wrappers apply) and decodes it
+      as :php:meth:`fromPngString` does.
+
+      :param string $path: Path or stream URL.
+      :rtype: Bitmap
+      :throws \\ValueError: ``$path`` is empty or contains a NUL byte.
+      :throws FileException: The path cannot be read, is too long, or is outside ``open_basedir``.
+      :throws FormatException: The file is empty or invalid (same checks as
+         :php:meth:`fromPngString`).
+      :throws MemoryException: The file does not fit under ``memory_limit`` (plus the checks in
+         :php:meth:`fromPngString`).
+
+   .. php:staticmethod:: fromJpegString(string $bytes) -> Bitmap
+
+      Decodes a JPEG from bytes into a tightly packed 8-bit bitmap. Greyscale becomes ``Gray``;
+      CMYK/YCCK and RGB/YCbCr become ``Bgr`` (honouring Adobe APP14 inversion for CMYK/YCCK). EXIF
+      orientation is not applied.
+
+      :param string $bytes: Raw JPEG bytes.
+      :rtype: Bitmap
+      :throws \\ValueError: ``$bytes`` is empty.
+      :throws FormatException: ``$bytes`` is not a valid JPEG or its dimensions are outside
+         ``Bitmap`` limits.
+      :throws MemoryException: The decoded bitmap or temporary decode buffers would not fit under
+         ``memory_limit``, or a decode size overflows.
+
+   .. php:staticmethod:: fromJpegFile(string $path) -> Bitmap
+
+      Reads a JPEG through PHP streams (``open_basedir`` and stream wrappers apply) and decodes it
+      as :php:meth:`fromJpegString` does.
+
+      :param string $path: Path or stream URL.
+      :rtype: Bitmap
+      :throws \\ValueError: ``$path`` is empty or contains a NUL byte.
+      :throws FileException: The path cannot be read, is too long, or is outside ``open_basedir``.
+      :throws FormatException: The file is empty or invalid (same checks as
+         :php:meth:`fromJpegString`).
+      :throws MemoryException: The file does not fit under ``memory_limit`` (plus the checks in
+         :php:meth:`fromJpegString`).
 
    .. php:method:: width() -> int
 
@@ -4235,9 +4391,9 @@ Rendering
       :php:class:`TextPage`, :php:meth:`Page::linkAt` and :php:meth:`Page::formFieldAt` use them.
       Uses the transform snapshotted when :php:meth:`Page::render` or
       :php:meth:`Page::renderWithMatrix` created the bitmap, so later page edits or freeing the
-      document do not affect it. Returns ``null`` on bitmaps without a page render transform
-      (:php:meth:`create`, :php:meth:`fromPixels`, pattern bitmaps and image bitmaps), or if the
-      page is empty or the render transform is not invertible.
+      document do not affect it. Returns ``null`` on bitmaps not created by :php:meth:`Page::render`
+      or :php:meth:`Page::renderWithMatrix`, or if the page is empty or the render transform is not
+      invertible.
       Does not clamp out-of-bounds coordinates.
 
       :param float $x: Pixel x coordinate.
@@ -4250,9 +4406,9 @@ Rendering
 
       Converts an unrotated PDF page point to rounded integer pixel coordinates ``[int $x, int $y]``
       (top-left origin), using the transform snapshotted by :php:meth:`Page::render` or
-      :php:meth:`Page::renderWithMatrix`. Returns ``null`` on bitmaps without a page render
-      transform (:php:meth:`create`, :php:meth:`fromPixels`, pattern bitmaps and image bitmaps), or
-      if the page is empty or the render transform is not invertible.
+      :php:meth:`Page::renderWithMatrix`. Returns ``null`` on bitmaps not created by
+      :php:meth:`Page::render` or :php:meth:`Page::renderWithMatrix`, or if the page is empty or
+      the render transform is not invertible.
       Does not clamp out-of-bounds coordinates. Rounds to the nearest pixel corner as PDFium's
       ``FPDF_PageToDevice()`` does, so a point in the right or bottom half of a pixel gives the
       next pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
@@ -4665,6 +4821,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - when PDFium cannot copy pages, edit pages, write a document, encode a bitmap, flatten a page,
      set the document language, add, delete or change an attachment, or change an annotation;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
+   - when :php:meth:`Document::fromImages` cannot set an image bitmap or matrix, insert the image
+     object, or generate page content;
    - when a :php:class:`FormField` cannot be read or changed;
    - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
@@ -4715,6 +4873,14 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:meth:`PageObject::strokePattern`) cannot be read;
    - an :php:class:`ImageObject`'s pixel size, metadata, stream data, filters, ICC profile or
      bitmap cannot be read;
+   - :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
+     :php:meth:`Bitmap::fromJpegString` or :php:meth:`Bitmap::fromJpegFile` receives invalid data,
+     dimensions outside ``Bitmap`` limits, or an empty file (for the file methods);
+   - :php:meth:`Document::fromImages` receives an empty, unrecognised, invalid or oversized image
+     file;
+   - :php:meth:`ImageObject::loadJpegString` or :php:meth:`ImageObject::loadJpegFile` receives a
+     JPEG that fails validation or cannot be loaded by PDFium (or, for ``loadJpegFile()``, an empty
+     file or one of 2 GiB or more);
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, or call
      ``trailerEnds()`` or ``isLinearized()`` on one;
@@ -4740,18 +4906,24 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    The operation would go over ``memory_limit``. Thrown instead of PHP's fatal out-of-memory error.
    See :ref:`memory-limit`.
 
-   Also thrown when PDFium cannot create a document, a path object or a clip path; raising
-   ``memory_limit`` does not help then.
+   Also thrown when PDFium cannot create a document, a page, a path object, an image object, a
+   bitmap wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode
+   size overflows; raising ``memory_limit`` does not help then.
 
-   These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::extractPages`,
-   :php:meth:`Document::merge`, :php:meth:`Document::insertPages` when it copies pages within
-   one document, :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect` and
-   :php:meth:`Page::clip`.
+   These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
+   :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
+   :php:meth:`Document::insertPages` when it copies pages within one document,
+   :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
+   :php:meth:`ImageObject::create`, :php:meth:`ImageObject::setBitmap`, :php:meth:`Page::clip`,
+   :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
+   :php:meth:`Bitmap::fromJpegString` and :php:meth:`Bitmap::fromJpegFile`.
 
 .. php:exception:: BusyException
 
    ZTS PHP only. Another thread is using PDFium, and the call did nothing. Retrying is safe, except
-   that :php:meth:`Document::fromFile` has already read the file. See :ref:`threads`.
+   that :php:meth:`Document::fromFile` has already read the file,
+   :php:meth:`ImageObject::loadJpegFile` may already have read its stream, and
+   :php:meth:`Document::fromImages` may already have read one or more streams. See :ref:`threads`.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
    :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField` and

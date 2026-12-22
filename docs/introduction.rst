@@ -17,6 +17,7 @@ What it does
 - Render pages, part of a page or through an affine transform to PNG, JPEG or raw pixels at
   fractional DPI up to 2400, in colour, grey or a custom colour scheme, on any background or
   transparent, and map between pixel and page coordinates.
+- Decode PNG and JPEG files or bytes into bitmaps.
 - List, extract, add, change and delete embedded files (attachments).
 - List digital signatures and read their details.
 - Check whether a document is tagged, and read or set its language.
@@ -24,13 +25,14 @@ What it does
   remove form fields as Widget annotations; you cannot add them.
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
-- List a page's content objects (text, paths, images, shadings and nested form XObjects), with their
-  bounds, matrices, colours, line style, tiling patterns, clip paths and content marks; extract
-  embedded images (bitmaps, raw and decoded streams, filters, metadata and ICC profiles); create
-  and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+- List a page's content objects (text, paths, images, shadings and nested form XObjects), with
+  their bounds, matrices, colours, line style, tiling patterns, clip paths and content marks;
+  create and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+- Extract, create and replace embedded images (bitmaps, JPEG passthrough, raw and decoded
+  streams, filters, metadata and ICC profiles).
 - Edit pages: delete, add, copy in from another document, move, rotate, clip and set their boxes.
-- Split, merge and create documents, lay out several pages on one sheet, and save (full or
-  incremental).
+- Split, merge and create documents (including from images), lay out several pages on one sheet,
+  and save (full or incremental).
 - Open large local files without loading them whole into memory.
 
 Requirements:
@@ -217,6 +219,9 @@ Create, split, merge and save
    $blank = Document::create();
    $blank->addPage(595, 842);
 
+   // A new document with one page per image, sized at 150 DPI:
+   Document::fromImages(['/tmp/scan1.jpg', '/tmp/scan2.png'], dpi: 150)->save('/tmp/scans.pdf');
+
    // Encrypted sources must opt in; the result is unencrypted:
    $doc->extractPages([0], removeSecurity: true);
 
@@ -261,6 +266,8 @@ Page objects
 .. code-block:: php
 
    use Pdfium\Color;
+   use Pdfium\ImageObject;
+   use Pdfium\Matrix;
    use Pdfium\PathObject;
 
    $page = $doc->page(0);
@@ -269,6 +276,11 @@ Page objects
            $o->setFillColor(new Color(200, 0, 0));
        }
    }
+   $logo = ImageObject::create($doc);
+   $logo->loadJpegFile('/tmp/logo.jpg');
+   $logo->setMatrix(new Matrix(120, 0, 0, 60, 40, 700));
+   $page->insertObject($logo);
+
    $page->insertObject($page->removeObject(0));   // draw the first object on top
    $doc->save('/tmp/recoloured.pdf');
 
