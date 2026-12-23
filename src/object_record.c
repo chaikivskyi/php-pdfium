@@ -37,6 +37,7 @@ pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOB
 	r->ph = parent ? NULL : ph;
 	r->parent = parent;
 	r->refs = 1;
+	r->tracked = true;
 	pdfium_doc_handle_addref(h);
 	if (parent) {
 		parent->refs++;
@@ -49,13 +50,22 @@ pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOB
 
 pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj)
 {
+	return pdfium_object_record_create_owned(NULL, obj);
+}
+
+pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj)
+{
 	pdfium_object_record *r = emalloc(sizeof(*r));
 
 	r->obj = obj;
-	r->h = NULL;
+	r->h = h;
 	r->ph = NULL;
 	r->parent = NULL;
 	r->refs = 1;
+	r->tracked = false;
+	if (h) {
+		pdfium_doc_handle_addref(h);
+	}
 	return r;
 }
 
@@ -79,13 +89,18 @@ void pdfium_object_record_release(pdfium_object_record *r)
 	if (--r->refs) {
 		return;
 	}
-	if (!r->h) {
+	if (!r->tracked) {
 		if (r->obj) {
 			pdfium_enter_wait();
 			FPDFPageObj_Destroy(r->obj);
 			pdfium_leave();
 		}
+		pdfium_doc_handle *h = r->h;
+
 		efree(r);
+		if (h) {
+			pdfium_doc_handle_release(h);
+		}
 		return;
 	}
 	pdfium_doc_handle *h = r->h;
@@ -154,11 +169,15 @@ void pdfium_object_record_detach(pdfium_object_record *r)
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph)
 {
 	ZEND_ASSERT(pdfium_object_record_detached(r));
-	if (!r->h) {
-		r->h = ph->h;
-		pdfium_doc_handle_addref(r->h);
+	if (!r->tracked) {
+		if (!r->h) {
+			r->h = ph->h;
+			pdfium_doc_handle_addref(r->h);
+		}
+		ZEND_ASSERT(r->h == ph->h);
 		ZEND_ASSERT(r->h->objects.nNumUsed < r->h->objects.nTableSize);
 		zend_hash_index_add_new_ptr(&r->h->objects, record_key(r->obj), r);
+		r->tracked = true;
 	} else {
 		zend_hash_index_del(&r->h->detached, record_key(r->obj));
 	}
@@ -183,7 +202,7 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 	pdfium_object_record *inner;
 
 	ZEND_ASSERT(pdfium_object_record_detached(r));
-	if (!h) {
+	if (!r->tracked) {
 		r->obj = NULL;
 		return;
 	}

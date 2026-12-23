@@ -521,6 +521,32 @@ final class Document implements \Countable, \IteratorAggregate
     public static function merge(array $documents, bool $removeSecurity = false): Document {}
 
     /**
+     * A new document with one page per entry in $images, in order (array keys are ignored). Each
+     * entry is a Bitmap or a path to a JPEG or PNG file read through PHP streams, so stream
+     * wrappers and open_basedir apply. Each page is sized in points to the image's pixel size ×
+     * 72 / $dpi. JPEG files (FF D8 signature) are embedded as /DCTDecode without re-encoding or
+     * Bitmap's 100,000,000-pixel ceiling; PNG files are decoded to a bitmap, preserving alpha. It
+     * has no metadata beyond what PDFium writes, as create() does.
+     *
+     * @param array $images Bitmap instances or JPEG/PNG file paths
+     * @throws \ValueError when $images is empty, contains an empty path or a path with a null byte,
+     *         or $dpi is not finite, not greater than 0, or yields a page size outside the valid
+     *         32-bit float range
+     * @throws \TypeError when an element of $images is not a Bitmap or string
+     * @throws FileException when a path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when a file is empty, not a recognised JPEG or PNG, is corrupted, is
+     *         a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
+     *         Bitmap dimension limits
+     * @throws MemoryException when the input list, a file, or decoding a PNG does not fit under
+     *         memory_limit, or PDFium/libpng runs out of memory creating the document, page, image,
+     *         bitmap wrapper or PNG reader
+     * @throws PdfiumException when PDFium cannot set the image bitmap or matrix, insert the image
+     *         object, or generate page content
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromImages(array $images, float $dpi = 72.0): Document {}
+
+    /**
      * Writes the bytes toString() returns through PHP streams, so open_basedir and stream
      * wrappers apply. A new file at a plain local path left partly written by a failed write is
      * removed; an existing one is replaced by renaming a complete copy over it where possible.
@@ -1692,14 +1718,14 @@ final class Page
 
     /**
      * Puts a detached object (a removed object from any page of this document, or a newly created
-     * PathObject) on this page at $index in drawing order, or on top when $index is null. Later
-     * objects move up one index. A newly created PathObject becomes bound to this document once
-     * inserted.
+     * PathObject or ImageObject) on this page at $index in drawing order, or on top when $index is
+     * null. Later objects move up one index. A newly created PathObject becomes bound to this
+     * document once inserted; a newly created ImageObject is already bound to its document.
      *
      * @throws \ValueError when $object is not detached, belongs to another document, or $index is
      *         outside 0..objectCount()
-     * @throws MemoryException when $object is a newly created PathObject and the document's object
-     *         table would not fit under memory_limit
+     * @throws MemoryException when $object is a newly created PathObject or ImageObject and the
+     *         document's object table would not fit under memory_limit
      * @throws FormatException when the page's object list cannot be read
      * @throws PdfiumException when $object is gone, the page was deleted or its position is unknown,
      *         another Page refuses the edit, or PDFium cannot insert the object
@@ -2758,6 +2784,57 @@ final class Bitmap
      */
     public static function fromPixels(string $pixels, int $width, int $height, BitmapFormat $format, ?int $stride = null): Bitmap {}
 
+    /**
+     * Decodes a PNG from bytes into a tightly packed 8-bit bitmap. Greyscale (1, 2, 4, 8 or 16-bit)
+     * without alpha or tRNS becomes Gray; RGB (8 or 16-bit) or opaque palette becomes Bgr; RGBA,
+     * greyscale with alpha, or any PNG with tRNS becomes Bgra with straight alpha. Handles Adam7
+     * interlacing; applies no gamma or ICC conversion.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid PNG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap and row pointers would not fit under
+     *         memory_limit, or libpng fails to allocate its reader
+     */
+    public static function fromPngString(string $bytes): Bitmap {}
+
+    /**
+     * Reads a PNG through PHP streams (open_basedir and stream wrappers apply) and decodes it as
+     * fromPngString() does.
+     *
+     * @throws \ValueError when $path is empty or contains a null byte
+     * @throws FileException when $path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty or invalid (same checks as fromPngString())
+     * @throws MemoryException when the file does not fit under memory_limit (plus the checks in
+     *         fromPngString())
+     */
+    public static function fromPngFile(string $path): Bitmap {}
+
+    /**
+     * Decodes a JPEG from bytes into a tightly packed 8-bit bitmap. Greyscale becomes Gray;
+     * CMYK/YCCK and RGB/YCbCr become Bgr (honouring Adobe APP14 inversion for CMYK/YCCK). EXIF
+     * orientation is not applied.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid JPEG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap or temporary decode buffers would not fit
+     *         under memory_limit, or a decode size overflows
+     */
+    public static function fromJpegString(string $bytes): Bitmap {}
+
+    /**
+     * Reads a JPEG through PHP streams (open_basedir and stream wrappers apply) and decodes it as
+     * fromJpegString() does.
+     *
+     * @throws \ValueError when $path is empty or contains a null byte
+     * @throws FileException when $path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty or invalid (same checks as fromJpegString())
+     * @throws MemoryException when the file does not fit under memory_limit (plus the checks in
+     *         fromJpegString())
+     */
+    public static function fromJpegFile(string $path): Bitmap {}
+
     public function width(): int {}
 
     public function height(): int {}
@@ -2790,9 +2867,8 @@ final class Bitmap
      * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
      * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
      * when Page::render() or Page::renderWithMatrix() created the bitmap. Returns null on bitmaps
-     * without a page render transform (create(), fromPixels(), pattern bitmaps and image bitmaps),
-     * or if the page is empty or the render transform is not invertible. Does not clamp
-     * out-of-bounds coordinates.
+     * not created by Page::render() or Page::renderWithMatrix(), or if the page is empty or the
+     * render transform is not invertible. Does not clamp out-of-bounds coordinates.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws \ArithmeticError when the result is not finite
@@ -2802,9 +2878,9 @@ final class Bitmap
     /**
      * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
      * (top-left origin), from the transform snapshotted when Page::render() or
-     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps without a page render
-     * transform (create(), fromPixels(), pattern bitmaps and image bitmaps), or if the page is
-     * empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps not created by
+     * Page::render() or Page::renderWithMatrix(), or if the page is empty or the render transform
+     * is not invertible. Does not clamp out-of-bounds coordinates.
      * Rounds to the nearest pixel corner as PDFium's
      * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
      * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
@@ -2973,11 +3049,11 @@ enum BlendMode: string
 /**
  * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
  * from Page::objects(), Page::object(), Page::removeObject(), FormXObject::objects(),
- * FormXObject::object(), PathObject::create() and PathObject::fromRect(); they cannot be created
- * with new. An object on a page keeps its page and document alive; a removed object keeps its
- * document alive; a newly created PathObject keeps neither alive until inserted. Each listing
- * returns new objects, so two for the same content are not ==; compare what they read, such as
- * bounds().
+ * FormXObject::object(), PathObject::create(), PathObject::fromRect() and ImageObject::create();
+ * they cannot be created with new. An object on a page keeps its page and document alive; a removed
+ * object or a newly created ImageObject keeps its document alive; a newly created PathObject keeps
+ * neither alive until inserted. Each listing returns new objects, so two for the same content are
+ * not ==; compare what they read, such as bounds().
  *
  * Edits reach the file when the page is written back, which can lose content or convert colours.
  * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
@@ -3232,8 +3308,9 @@ abstract class PageObject
     public function setActive(bool $active = true): void {}
 
     /**
-     * Whether the object is detached: newly created (PathObject::create(), PathObject::fromRect())
-     * or removed (remove(), Page::removeObject()) and not inserted onto a page.
+     * Whether the object is detached: newly created (PathObject::create(), PathObject::fromRect(),
+     * ImageObject::create()) or removed (remove(), Page::removeObject()) and not inserted onto a
+     * page.
      *
      * @throws PdfiumException when the object is gone
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3417,13 +3494,66 @@ final class PathObject extends PageObject
 
 /**
  * An image object. PDFium reports no fill or stroke colour for it, unless it is an image mask,
- * which paints with the fill colour.
+ * which paints with the fill colour. New images from create() start detached and empty; call
+ * setBitmap(), loadJpegString() or loadJpegFile() to supply image data and setMatrix() to position
+ * them. Mutators keep the object's matrix and invalidate cached images across loaded pages.
  *
  * @strict-properties
  * @not-serializable
  */
 final class ImageObject extends PageObject
 {
+    /**
+     * Creates a detached, empty image object bound to $document. It keeps $document alive until
+     * destroyed.
+     *
+     * @throws MemoryException when PDFium cannot create the image object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function create(Document $document): ImageObject {}
+
+    /**
+     * Replaces the image's pixel data from $bitmap.
+     *
+     * @throws MemoryException when the loaded-page list does not fit under memory_limit, or PDFium
+     *         cannot wrap the bitmap
+     * @throws UnsupportedException when the image is inside a form XObject
+     * @throws PdfiumException when the object is gone, another Page refuses the edit, or PDFium
+     *         cannot set the bitmap
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBitmap(Bitmap $bitmap): void {}
+
+    /**
+     * Replaces the image with raw JPEG bytes (/DCTDecode) without re-encoding or Bitmap's
+     * 100,000,000-pixel ceiling.
+     *
+     * @throws \ValueError when $bytes is empty or is 2 GiB or more
+     * @throws FormatException when the JPEG is invalid, corrupted, has a side above 65,500 pixels,
+     *         or PDFium cannot load it
+     * @throws MemoryException when the loaded-page list does not fit under memory_limit
+     * @throws UnsupportedException when the image is inside a form XObject
+     * @throws PdfiumException when the object is gone or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function loadJpegString(string $bytes): void {}
+
+    /**
+     * Reads a JPEG through PHP streams (open_basedir and stream wrappers apply) and replaces the
+     * image as loadJpegString() does. Checks editability first, then releases the PDFium lock while
+     * reading the file and validating its header.
+     *
+     * @throws \ValueError when $path is empty or contains a null byte
+     * @throws FileException when $path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty, is 2 GiB or more, is invalid or corrupted,
+     *         has a side above 65,500 pixels, or PDFium cannot load it
+     * @throws MemoryException when the file or loaded-page list does not fit under memory_limit
+     * @throws UnsupportedException when the image is inside a form XObject
+     * @throws PdfiumException when the object is gone or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function loadJpegFile(string $path): void {}
+
     /**
      * The four corners of the object's transformed box, in the order PDFium gives them and in the
      * same space as bounds().

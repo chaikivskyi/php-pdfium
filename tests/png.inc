@@ -96,3 +96,32 @@ function bitmap_pixel(Pdfium\Bitmap $b, int $x, int $y, ?int $bpp = null): array
     $off = $y * $b->stride() + $x * $bpp;
     return array_values(unpack('C*', substr($b->pixels(), $off, $bpp)));
 }
+
+function png_chunk(string $type, string $data): string
+{
+    return pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
+}
+
+function png_build(
+    int $w,
+    int $h,
+    int $bitDepth,
+    int $colorType,
+    string $rawScanlines,
+    array $extraChunks = [],
+    int $interlace = 0,
+): string {
+    $ihdr = pack('NNCCCCC', $w, $h, $bitDepth, $colorType, 0, 0, $interlace);
+    $png = "\x89PNG\r\n\x1a\n" . png_chunk('IHDR', $ihdr);
+    foreach ($extraChunks as $type => $data) {
+        $png .= png_chunk($type, $data);
+    }
+    $png .= png_chunk('IDAT', $rawScanlines === '' ? '' : gzcompress($rawScanlines));
+    return $png . png_chunk('IEND', '');
+}
+
+/** Whether an RGBA pixel matches rgba(255, 0, 0, 128) composited over solid blue. */
+function is_half_red_over_blue(array $px): bool
+{
+    return $px[0] >= 110 && $px[0] <= 145 && $px[1] <= 10 && $px[2] >= 110 && $px[2] <= 145 && $px[3] === 255;
+}
