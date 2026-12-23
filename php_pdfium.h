@@ -295,6 +295,8 @@ static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
 	return (pdfium_form_field *) ((char *) obj - XtOffsetOf(pdfium_form_field, std));
 }
 
+pdfium_doc_handle *pdfium_doc_handle_create(zend_string *buffer);
+zend_object *pdfium_document_new(pdfium_doc_handle *h);
 void pdfium_doc_handle_addref(pdfium_doc_handle *h);
 void pdfium_doc_handle_release(pdfium_doc_handle *h);
 FPDF_FORMHANDLE pdfium_doc_handle_form(pdfium_doc_handle *h);

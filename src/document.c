@@ -60,7 +60,7 @@ const char pdfium_read_failed_message[] = "The document's file could not be read
 										  "a read failed, or the file changed or was truncated after the document "
 										  "was opened";
 
-static pdfium_doc_handle *doc_handle_create(zend_string *buffer)
+pdfium_doc_handle *pdfium_doc_handle_create(zend_string *buffer)
 {
 	pdfium_doc_handle *h = ecalloc(1, sizeof(*h));
 
@@ -115,7 +115,7 @@ void pdfium_doc_handle_release(pdfium_doc_handle *h)
 	efree(h);
 }
 
-static zend_object *new_document(pdfium_doc_handle *h)
+zend_object *pdfium_document_new(pdfium_doc_handle *h)
 {
 	zval zv;
 
@@ -155,8 +155,8 @@ static void load_into(zend_object *obj, zend_string *password, zval *return_valu
 
 static void load_lazily(const char *path, zend_string *password, zval *return_value)
 {
-	pdfium_doc_handle *h = doc_handle_create(NULL);
-	zend_object *obj = new_document(h);
+	pdfium_doc_handle *h = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(h);
 
 	if (!pdfium_local_open(&h->file, path)) {
 		OBJ_RELEASE(obj);
@@ -191,7 +191,7 @@ ZEND_METHOD(Pdfium_Document, fromFile)
 	if (!bytes) {
 		RETURN_THROWS();
 	}
-	load_into(new_document(doc_handle_create(bytes)), password, return_value);
+	load_into(pdfium_document_new(pdfium_doc_handle_create(bytes)), password, return_value);
 }
 
 ZEND_METHOD(Pdfium_Document, fromString)
@@ -209,7 +209,7 @@ ZEND_METHOD(Pdfium_Document, fromString)
 		RETURN_THROWS();
 	}
 
-	load_into(new_document(doc_handle_create(zend_string_copy(bytes))), password, return_value);
+	load_into(pdfium_document_new(pdfium_doc_handle_create(zend_string_copy(bytes))), password, return_value);
 }
 
 ZEND_METHOD(Pdfium_Document, pageCount)
@@ -619,8 +619,8 @@ ZEND_METHOD(Pdfium_Document, extractPages)
 	if (!indexes) {
 		RETURN_THROWS();
 	}
-	pdfium_doc_handle *out = doc_handle_create(NULL);
-	zend_object *obj = new_document(out);
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
 
 	if (!pdfium_enter()) {
 		OBJ_RELEASE(obj);
@@ -736,8 +736,8 @@ ZEND_METHOD(Pdfium_Document, merge)
 	}
 	ZEND_HASH_FOREACH_END();
 
-	pdfium_doc_handle *out = doc_handle_create(NULL);
-	zend_object *obj = new_document(out);
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
 
 	if (!pdfium_enter()) {
 		OBJ_RELEASE(obj);
@@ -796,8 +796,8 @@ ZEND_METHOD(Pdfium_Document, create)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 
-	pdfium_doc_handle *out = doc_handle_create(NULL);
-	zend_object *obj = new_document(out);
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
 
 	if (!pdfium_enter()) {
 		OBJ_RELEASE(obj);
@@ -853,8 +853,8 @@ ZEND_METHOD(Pdfium_Document, nUp)
 		zend_argument_value_error(4, "must be at least 1");
 		RETURN_THROWS();
 	}
-	pdfium_doc_handle *out = doc_handle_create(NULL);
-	zend_object *obj = new_document(out);
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
 
 	if (!pdfium_enter()) {
 		OBJ_RELEASE(obj);

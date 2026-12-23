@@ -521,6 +521,32 @@ final class Document implements \Countable, \IteratorAggregate
     public static function merge(array $documents, bool $removeSecurity = false): Document {}
 
     /**
+     * A new document with one page per entry in $images, in order (array keys are ignored). Each
+     * entry is a Bitmap or a path to a JPEG or PNG file read through PHP streams, so stream
+     * wrappers and open_basedir apply. Each page is sized in points to the image's pixel size ×
+     * 72 / $dpi. JPEG files (FF D8 signature) are embedded as /DCTDecode without re-encoding or
+     * Bitmap's 100,000,000-pixel ceiling; PNG files are decoded to a bitmap, preserving alpha. It
+     * has no metadata beyond what PDFium writes, as create() does.
+     *
+     * @param array $images Bitmap instances or JPEG/PNG file paths
+     * @throws \ValueError when $images is empty, contains an empty path or a path with a null byte,
+     *         or $dpi is not finite, not greater than 0, or yields a page size outside the valid
+     *         32-bit float range
+     * @throws \TypeError when an element of $images is not a Bitmap or string
+     * @throws FileException when a path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when a file is empty, not a recognised JPEG or PNG, is corrupted, is
+     *         a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
+     *         Bitmap dimension limits
+     * @throws MemoryException when the input list, a file, or decoding a PNG does not fit under
+     *         memory_limit, or PDFium/libpng runs out of memory creating the document, page, image,
+     *         bitmap wrapper or PNG reader
+     * @throws PdfiumException when PDFium cannot set the image bitmap or matrix, insert the image
+     *         object, or generate page content
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromImages(array $images, float $dpi = 72.0): Document {}
+
+    /**
      * Writes the bytes toString() returns through PHP streams, so open_basedir and stream
      * wrappers apply. A new file at a plain local path left partly written by a failed write is
      * removed; an existing one is replaced by renaming a complete copy over it where possible.
@@ -3527,6 +3553,7 @@ final class ImageObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function loadJpegFile(string $path): void {}
+
     /**
      * The four corners of the object's transformed box, in the order PDFium gives them and in the
      * same space as bounds().
