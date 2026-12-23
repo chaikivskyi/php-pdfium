@@ -141,11 +141,6 @@ ZEND_METHOD(Pdfium_ImageObject, metadata)
 	}
 }
 
-static bool string_fits(size_t len)
-{
-	return len <= SIZE_MAX - sizeof(zend_string) && pdfium_memory_fits(sizeof(zend_string) + len);
-}
-
 typedef unsigned long (*image_data_getter)(FPDF_PAGEOBJECT image_object, void *buffer, unsigned long buflen);
 
 static void image_data_return(INTERNAL_FUNCTION_PARAMETERS, image_data_getter get, const char *oom_what,
@@ -163,7 +158,7 @@ static void image_data_return(INTERNAL_FUNCTION_PARAMETERS, image_data_getter ge
 		pdfium_leave();
 		RETURN_NULL();
 	}
-	if (!string_fits(len)) {
+	if (!pdfium_string_fits(len)) {
 		pdfium_leave();
 		pdfium_memory_throw(oom_what);
 		RETURN_THROWS();
@@ -200,7 +195,7 @@ static bool filter_append(zval *into, FPDF_PAGEOBJECT obj, int index, bool *oom)
 	if (!len) {
 		return true;
 	}
-	if (!string_fits(len)) {
+	if (!pdfium_string_fits(len)) {
 		*oom = true;
 		return false;
 	}
@@ -281,7 +276,7 @@ ZEND_METHOD(Pdfium_ImageObject, iccProfile)
 		pdfium_leave();
 		RETURN_NULL();
 	}
-	if (!string_fits(out_len)) {
+	if (!pdfium_string_fits(out_len)) {
 		pdfium_leave();
 		pdfium_memory_throw("reading the image's ICC profile");
 		RETURN_THROWS();

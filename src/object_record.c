@@ -84,6 +84,11 @@ static void record_unlink(pdfium_object_record *r)
 	}
 }
 
+void pdfium_object_record_addref(pdfium_object_record *r)
+{
+	r->refs++;
+}
+
 void pdfium_object_record_release(pdfium_object_record *r)
 {
 	if (--r->refs) {
@@ -104,6 +109,16 @@ void pdfium_object_record_release(pdfium_object_record *r)
 	if (h) {
 		pdfium_doc_handle_release(h);
 	}
+}
+
+bool pdfium_object_record_freed(const pdfium_object_record *r)
+{
+	for (; r; r = r->parent) {
+		if (!r->obj) {
+			return true;
+		}
+	}
+	return false;
 }
 
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)

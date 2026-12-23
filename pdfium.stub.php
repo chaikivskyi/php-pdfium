@@ -949,7 +949,8 @@ final readonly class Char
     public ?string $fontName;
     public ?int $fontWeight;
     /**
-     * The PDF font descriptor flags (PDF 1.7, 9.8.2); 0 when unknown.
+     * The PDF font descriptor flags (PDF 1.7, 9.8.2); 0 when unknown. Unlike Font::flags(), this
+     * value is not masked to 0x7FFFF.
      */
     public int $fontFlags;
     /**
@@ -2974,8 +2975,8 @@ enum PathSegmentType
 }
 
 /**
- * One logical segment of a path or clip path. See the behaviour docs for Bezier grouping, Unknown
- * entries and non-finite skipping.
+ * One logical segment of a path, clip path or glyph outline. See the behaviour docs for Bezier
+ * grouping, Unknown entries and non-finite skipping.
  */
 final readonly class PathSegment
 {
@@ -3381,7 +3382,7 @@ enum TextRenderMode
 }
 
 /**
- * A text object. The extension does not expose its font yet.
+ * A text object.
  *
  * @strict-properties
  * @not-serializable
@@ -3439,6 +3440,194 @@ final class TextObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function renderedBitmap(float $scale = 1.0): ?Bitmap {}
+
+    /**
+     * The font used by this text object.
+     *
+     * @throws FormatException when PDFium cannot read the font
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function font(): Font {}
+}
+
+/**
+ * A font used by a TextObject. It keeps that object's handle alive, and becomes unusable if its
+ * page is deleted, clipped or flattened, its position is unknown, or inserting the text object (or
+ * an enclosing form XObject) fails.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class Font
+{
+    /**
+     * ISO 32000-1 Table 123: all glyphs have the same width.
+     *
+     * @var int
+     */
+    public const FLAG_FIXED_PITCH = 1;
+    /**
+     * ISO 32000-1 Table 123: glyphs have serifs.
+     *
+     * @var int
+     */
+    public const FLAG_SERIF = 2;
+    /**
+     * ISO 32000-1 Table 123: font contains glyphs outside the Adobe standard Latin character set.
+     *
+     * @var int
+     */
+    public const FLAG_SYMBOLIC = 4;
+    /**
+     * ISO 32000-1 Table 123: glyphs resemble cursive handwriting.
+     *
+     * @var int
+     */
+    public const FLAG_SCRIPT = 8;
+    /**
+     * ISO 32000-1 Table 123: font uses the Adobe standard Latin character set or a subset of it.
+     *
+     * @var int
+     */
+    public const FLAG_NONSYMBOLIC = 32;
+    /**
+     * ISO 32000-1 Table 123: glyphs have dominant vertical strokes that are slanted.
+     *
+     * @var int
+     */
+    public const FLAG_ITALIC = 64;
+    /**
+     * ISO 32000-1 Table 123: font contains no lowercase letters.
+     *
+     * @var int
+     */
+    public const FLAG_ALL_CAP = 65536;
+    /**
+     * ISO 32000-1 Table 123: lowercase letters are scaled-down uppercase forms.
+     *
+     * @var int
+     */
+    public const FLAG_SMALL_CAP = 131072;
+    /**
+     * ISO 32000-1 Table 123: bold glyphs are drawn with extra pixels at small text sizes.
+     *
+     * @var int
+     */
+    public const FLAG_FORCE_BOLD = 262144;
+
+    private function __construct() {}
+
+    /**
+     * The font's PostScript base name as UTF-8, or null when unavailable.
+     *
+     * @throws FormatException when PDFium reports an inconsistent name length
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function baseName(): ?string {}
+
+    /**
+     * The font's family name as UTF-8, or null when unavailable.
+     *
+     * @throws FormatException when PDFium reports an inconsistent name length
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function familyName(): ?string {}
+
+    /**
+     * Whether the font is embedded in the PDF document (Type 3 fonts report true; see the
+     * behaviour docs).
+     *
+     * @throws FormatException when PDFium cannot determine whether the font is embedded
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isEmbedded(): bool {}
+
+    /**
+     * The decoded font program bytes (or substitute font bytes when not embedded), or null when
+     * unavailable (for example for Type 3 fonts).
+     *
+     * @throws FormatException when PDFium fails to read the font data
+     * @throws MemoryException when the font data would not fit under memory_limit
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function data(): ?string {}
+
+    /**
+     * The font descriptor flags defined in ISO 32000-1 Table 123, masked to the 19 defined bits
+     * (0x7FFFF).
+     *
+     * @throws FormatException when PDFium cannot read the font flags
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function flags(): int {}
+
+    /**
+     * The font weight (for example 400 or 700), or null when unavailable.
+     *
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function weight(): ?int {}
+
+    /**
+     * The italic angle in degrees counter-clockwise from vertical, or null when unavailable.
+     *
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function italicAngle(): ?int {}
+
+    /**
+     * The maximum distance above the baseline in points at $fontSize, or null when unavailable.
+     * Normalises -0.0 to 0.0 on input and output.
+     *
+     * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function ascent(float $fontSize): ?float {}
+
+    /**
+     * The maximum distance below the baseline in points at $fontSize (typically negative), or null
+     * when unavailable. Normalises -0.0 to 0.0 on input and output.
+     *
+     * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function descent(float $fontSize): ?float {}
+
+    /**
+     * The advance width of the single Unicode character $char in points at $fontSize, or null when
+     * unavailable. Normalises -0.0 to 0.0 on input and output.
+     *
+     * @throws \ValueError when $char is not a single valid UTF-8 character, or $fontSize is not
+     *         finite, is negative, or does not fit in a 32-bit float
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function glyphWidth(string $char, float $fontSize): ?float {}
+
+    /**
+     * The outline segments of the single Unicode character $char at font size 1, or null when
+     * unavailable (for example for space, a missing glyph, or a Type 3 font). Multiply the
+     * coordinates by the font size to match glyphWidth().
+     *
+     * @return list<PathSegment>|null
+     * @throws \ValueError when $char is not a single valid UTF-8 character
+     * @throws MemoryException when the glyph path segments would not fit under memory_limit
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function glyphPath(string $char): ?array {}
 }
 
 /**

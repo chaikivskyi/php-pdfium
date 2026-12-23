@@ -48,16 +48,6 @@ void pdfium_page_object_free_obj(zend_object *obj)
 	zend_object_std_dtor(obj);
 }
 
-static bool record_freed(const pdfium_object_record *r)
-{
-	for (; r; r = r->parent) {
-		if (!r->obj) {
-			return true;
-		}
-	}
-	return false;
-}
-
 static pdfium_object_record *page_object_record(zval *zv)
 {
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zv))->rec;
@@ -66,7 +56,7 @@ static pdfium_object_record *page_object_record(zval *zv)
 		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(zv)->name));
 		return NULL;
 	}
-	if (record_freed(r)) {
+	if (pdfium_object_record_freed(r)) {
 		zend_throw_exception(pdfium_ce_exception, "The page object is gone: PDFium freed it when inserting it failed",
 			0);
 		return NULL;
@@ -74,28 +64,39 @@ static pdfium_object_record *page_object_record(zval *zv)
 	return r;
 }
 
-pdfium_object_record *pdfium_page_object_enter(zval *self)
+bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner)
 {
-	pdfium_object_record *r = page_object_record(self);
-
-	if (!r) {
-		return NULL;
+	if (pdfium_object_record_freed(r)) {
+		zend_throw_exception_ex(pdfium_ce_exception, 0, "The %s is gone: PDFium freed %s when inserting it failed",
+			noun, owner);
+		return false;
 	}
 	pdfium_page_handle *ph = pdfium_object_record_page(r);
 
 	if (!ph) {
-		return pdfium_enter() ? r : NULL;
+		return pdfium_enter();
 	}
 	if (!pdfium_page_handle_enter(ph)) {
-		return NULL;
+		return false;
 	}
 	if (ph->replaced_by) {
 		pdfium_leave();
-		zend_throw_exception_ex(pdfium_ce_exception, 0,
-			"The page object is gone: its page was %s; list the objects again", ph->replaced_by);
+		zend_throw_exception_ex(pdfium_ce_exception, 0, "The %s is gone: its page was %s; list the objects again", noun,
+			ph->replaced_by);
+		return false;
+	}
+	return true;
+}
+
+pdfium_object_record *pdfium_page_object_enter(zval *self)
+{
+	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(self))->rec;
+
+	if (!r) {
+		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(self)->name));
 		return NULL;
 	}
-	return r;
+	return pdfium_object_record_enter(r, "page object", "it") ? r : NULL;
 }
 
 static zend_class_entry *page_object_class(FPDF_PAGEOBJECT obj)
@@ -1250,7 +1251,7 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 	}
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zo))->rec;
 
-	if (!r || record_freed(r) || !pdfium_object_record_detached(r) || (r->h && r->h != list.h)) {
+	if (!r || pdfium_object_record_freed(r) || !pdfium_object_record_detached(r) || (r->h && r->h != list.h)) {
 		pdfium_leave();
 		if (!page_object_record(zo)) {
 			RETURN_THROWS();

@@ -12,8 +12,6 @@ enum { SEG_TYPE, SEG_POINT, SEG_CONTROL1, SEG_CONTROL2, SEG_CLOSES };
 
 static const char *const fill_mode_cases[] = {"None", "Alternate", "Winding"};
 
-typedef FPDF_PATHSEGMENT (*segment_getter)(const void *ctx, int index);
-
 ZEND_METHOD(Pdfium_PathSegment, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -32,8 +30,8 @@ typedef struct {
 	bool closes;
 } logical_segment;
 
-static bool is_bezier_triple(segment_getter get, const void *ctx, int raw_count, int i, FPDF_PATHSEGMENT *s2, float *x1,
-	float *y1, float *x2, float *y2)
+static bool is_bezier_triple(pdfium_segment_getter get, const void *ctx, int raw_count, int i, FPDF_PATHSEGMENT *s2,
+	float *x1, float *y1, float *x2, float *y2)
 {
 	if (raw_count - i < 3) {
 		return false;
@@ -55,7 +53,7 @@ static bool is_bezier_triple(segment_getter get, const void *ctx, int raw_count,
 	return true;
 }
 
-static bool segment_next(segment_getter get, const void *ctx, int raw_count, int *pos, logical_segment *out)
+static bool segment_next(pdfium_segment_getter get, const void *ctx, int raw_count, int *pos, logical_segment *out)
 {
 	while (*pos < raw_count) {
 		int i = *pos;
@@ -108,7 +106,8 @@ static bool segment_next(segment_getter get, const void *ctx, int raw_count, int
 	return false;
 }
 
-static void segment_list_measure(segment_getter get, const void *ctx, int raw_count, int *seg_count, int *point_count)
+static void segment_list_measure(pdfium_segment_getter get, const void *ctx, int raw_count, int *seg_count,
+	int *point_count)
 {
 	int i = 0, segs = 0, pts = 0;
 	logical_segment s;
@@ -164,7 +163,7 @@ static void segment_append(zval *out, const logical_segment *s)
 	add_next_index_zval(out, &seg);
 }
 
-static void segment_list_fill(zval *out, segment_getter get, const void *ctx, int raw_count, int seg_count)
+static void segment_list_fill(zval *out, pdfium_segment_getter get, const void *ctx, int raw_count, int seg_count)
 {
 	if (seg_count <= 0) {
 		ZVAL_EMPTY_ARRAY(out);
@@ -179,6 +178,28 @@ static void segment_list_fill(zval *out, segment_getter get, const void *ctx, in
 	}
 }
 
+const char *pdfium_path_segments_fill(zval *return_value, pdfium_segment_getter get, const void *ctx, int raw_count,
+	const char *oom_what)
+{
+	if (raw_count <= 0) {
+		ZVAL_EMPTY_ARRAY(return_value);
+		return NULL;
+	}
+	int seg_count, point_count;
+	size_t bytes;
+
+	segment_list_measure(get, ctx, raw_count, &seg_count, &point_count);
+	if (seg_count <= 0) {
+		ZVAL_EMPTY_ARRAY(return_value);
+		return NULL;
+	}
+	if (!segment_list_bytes(seg_count, point_count, &bytes) || !pdfium_memory_fits(bytes)) {
+		return oom_what;
+	}
+	segment_list_fill(return_value, get, ctx, raw_count, seg_count);
+	return NULL;
+}
+
 static FPDF_PATHSEGMENT path_segment_get(const void *ctx, int index)
 {
 	return FPDFPath_GetPathSegment(*(const FPDF_PAGEOBJECT *) ctx, index);
@@ -186,8 +207,6 @@ static FPDF_PATHSEGMENT path_segment_get(const void *ctx, int index)
 
 ZEND_METHOD(Pdfium_PathObject, segments)
 {
-	const char *oom = NULL;
-
 	ZEND_PARSE_PARAMETERS_NONE();
 	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
 
@@ -195,22 +214,9 @@ ZEND_METHOD(Pdfium_PathObject, segments)
 		RETURN_THROWS();
 	}
 	int raw_count = FPDFPath_CountSegments(r->obj);
+	const char *oom =
+		pdfium_path_segments_fill(return_value, path_segment_get, &r->obj, raw_count, "reading the path segments");
 
-	if (raw_count <= 0) {
-		ZVAL_EMPTY_ARRAY(return_value);
-	} else {
-		int seg_count, point_count;
-		size_t bytes;
-
-		segment_list_measure(path_segment_get, &r->obj, raw_count, &seg_count, &point_count);
-		if (seg_count <= 0) {
-			ZVAL_EMPTY_ARRAY(return_value);
-		} else if (!segment_list_bytes(seg_count, point_count, &bytes) || !pdfium_memory_fits(bytes)) {
-			oom = "reading the path segments";
-		} else {
-			segment_list_fill(return_value, path_segment_get, &r->obj, raw_count, seg_count);
-		}
-	}
 	pdfium_leave_or_throw(return_value, oom);
 }
 
