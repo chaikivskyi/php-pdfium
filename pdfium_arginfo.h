@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 9a9a3bde1e368fead79db422d98df9a2a830ea75 */
+ * Stub hash: 316c060953c77f5acd69c9df54a5feef5293515f */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -863,6 +863,20 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PathObject_isStroked arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_ImageObject_create, 0, 1, Pdfium\\ImageObject, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ImageObject_setBitmap, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, bitmap, Pdfium\\Bitmap, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ImageObject_loadJpegString, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, bytes, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_ImageObject_loadJpegFile arginfo_class_Pdfium_Bitmap_savePng
+
 #define arginfo_class_Pdfium_ImageObject_rotatedBounds arginfo_class_Pdfium_TextObject_rotatedBounds
 
 #define arginfo_class_Pdfium_ImageObject_pixelWidth arginfo_class_Pdfium_Document_pageCount
@@ -1147,6 +1161,10 @@ ZEND_METHOD(Pdfium_PathObject, setDrawMode);
 ZEND_METHOD(Pdfium_PathObject, segments);
 ZEND_METHOD(Pdfium_PathObject, fillMode);
 ZEND_METHOD(Pdfium_PathObject, isStroked);
+ZEND_METHOD(Pdfium_ImageObject, create);
+ZEND_METHOD(Pdfium_ImageObject, setBitmap);
+ZEND_METHOD(Pdfium_ImageObject, loadJpegString);
+ZEND_METHOD(Pdfium_ImageObject, loadJpegFile);
 ZEND_METHOD(Pdfium_ImageObject, pixelWidth);
 ZEND_METHOD(Pdfium_ImageObject, pixelHeight);
 ZEND_METHOD(Pdfium_ImageObject, metadata);
@@ -1571,6 +1589,10 @@ static const zend_function_entry class_Pdfium_PathObject_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_ImageObject_methods[] = {
+	ZEND_ME(Pdfium_ImageObject, create, arginfo_class_Pdfium_ImageObject_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_ImageObject, setBitmap, arginfo_class_Pdfium_ImageObject_setBitmap, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, loadJpegString, arginfo_class_Pdfium_ImageObject_loadJpegString, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ImageObject, loadJpegFile, arginfo_class_Pdfium_ImageObject_loadJpegFile, ZEND_ACC_PUBLIC)
 #if (PHP_VERSION_ID >= 80400)
 	ZEND_RAW_FENTRY("rotatedBounds", zim_Pdfium_TextObject_rotatedBounds, arginfo_class_Pdfium_ImageObject_rotatedBounds, ZEND_ACC_PUBLIC, NULL, NULL)
 #else

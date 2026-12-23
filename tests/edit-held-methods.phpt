@@ -8,6 +8,8 @@ require __DIR__ . '/pdf.inc';
 function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj, Pdfium\FormXObject $form, Pdfium\TextObject $textObj, Pdfium\ImageObject $imageObj): array
 {
     $rect = new Pdfium\Rect(0, 0, 612, 792);
+    $bmp = Pdfium\Bitmap::create(1, 1);
+    $jpeg = $bmp->toJpeg();
     return [
         'Page::index' => fn () => $page->index(),
         'Page::width' => fn () => $page->width(),
@@ -98,6 +100,9 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj,
         'ImageObject::iccProfile' => fn () => $imageObj->iccProfile(),
         'ImageObject::bitmap' => fn () => $imageObj->bitmap(),
         'ImageObject::renderedBitmap' => fn () => $imageObj->renderedBitmap(),
+        'ImageObject::setBitmap' => fn () => $imageObj->setBitmap($bmp),
+        'ImageObject::loadJpegString' => fn () => $imageObj->loadJpegString($jpeg),
+        'ImageObject::loadJpegFile' => fn () => $imageObj->loadJpegFile('nonexistent.jpg'),
         'FormXObject::objectCount' => fn () => $form->objectCount(),
         'FormXObject::objects' => fn () => $form->objects(),
         'FormXObject::object' => fn () => $form->object(0),

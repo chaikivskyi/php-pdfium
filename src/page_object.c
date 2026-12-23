@@ -134,6 +134,15 @@ zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOB
 	return Z_OBJ(zv);
 }
 
+zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handle *h, FPDF_PAGEOBJECT obj)
+{
+	zval zv;
+
+	object_init_ex(&zv, ce);
+	pdfium_page_object_from_obj(Z_OBJ(zv))->rec = pdfium_object_record_create_owned(h, obj);
+	return Z_OBJ(zv);
+}
+
 static bool page_list_enter(zval *self, object_list *list)
 {
 	list->ph = pdfium_this_page(self);
@@ -1164,7 +1173,7 @@ ZEND_METHOD(Pdfium_PageObject, remove)
 	if (pdfium_object_record_detached(r)) {
 		pdfium_leave();
 		zend_throw_exception(pdfium_ce_exception,
-			r->h ? "The page object is already removed" : "The page object is not on a page", 0);
+			r->tracked ? "The page object is already removed" : "The page object is not on a page", 0);
 		RETURN_THROWS();
 	}
 	remove_leave(r, r->ph);
@@ -1274,11 +1283,12 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 		pdfium_page_edit_refused_throw(list.ph);
 		RETURN_THROWS();
 	}
-	if (!r->h && !pdfium_object_record_reserve_objects(list.h)) {
+	if (!r->tracked && !pdfium_object_record_reserve_objects(list.h)) {
 		pdfium_leave();
 		pdfium_memory_throw("inserting the page object");
 		RETURN_THROWS();
 	}
+	bool empty_image = pdfium_image_obj_is_empty(r->obj);
 	bool ok = FPDFPage_InsertObjectAtIndex(list.ph->page, r->obj, append ? (size_t) count : (size_t) index);
 
 	pdfium_leave();
@@ -1291,6 +1301,9 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 		pdfium_object_record_forget(r);
 		zend_throw_exception(pdfium_ce_exception, "Cannot insert the page object", 0);
 		RETURN_THROWS();
+	}
+	if (empty_image) {
+		list.ph->may_have_empty_images = true;
 	}
 	pdfium_object_record_attach(r, list.ph);
 	pdfium_page_mark_dirty(list.ph);

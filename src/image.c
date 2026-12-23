@@ -6,6 +6,10 @@
 #include <fpdf_edit.h>
 #include "zend_enum.h"
 #include "zend_exceptions.h"
+#include <limits.h>
+#include <string.h>
+
+#define PDFIUM_JPEG_MAX_BYTES 0x80000000ULL
 
 enum {
 	IMG_META_WIDTH,
@@ -43,6 +47,11 @@ bool pdfium_image_slots_match(void)
 		"width height horizontalDpi verticalDpi bitsPerPixel colorSpace markedContentId");
 }
 
+static bool image_pixel_size(FPDF_PAGEOBJECT obj, unsigned int *width, unsigned int *height)
+{
+	return FPDFImageObj_GetImagePixelSize(obj, width, height) && *width && *height;
+}
+
 static void pixel_size_return(INTERNAL_FUNCTION_PARAMETERS, bool want_width)
 {
 	unsigned int width = 0, height = 0;
@@ -53,7 +62,7 @@ static void pixel_size_return(INTERNAL_FUNCTION_PARAMETERS, bool want_width)
 	if (!r) {
 		RETURN_THROWS();
 	}
-	bool ok = FPDFImageObj_GetImagePixelSize(r->obj, &width, &height);
+	bool ok = image_pixel_size(r->obj, &width, &height);
 
 	pdfium_leave();
 	if (!ok) {
@@ -100,7 +109,7 @@ ZEND_METHOD(Pdfium_ImageObject, metadata)
 	bool ok = FPDFImageObj_GetImageMetadata(r->obj, ph ? ph->page : NULL, &meta);
 
 	pdfium_leave();
-	if (!ok) {
+	if (!ok || !meta.width || !meta.height) {
 		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the image's metadata", 0);
 		RETURN_THROWS();
 	}
@@ -320,6 +329,12 @@ ZEND_METHOD(Pdfium_ImageObject, renderedBitmap)
 		pdfium_leave();
 		RETURN_NULL();
 	}
+	unsigned int width = 0, height = 0;
+
+	if (!image_pixel_size(r->obj, &width, &height)) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
 	pdfium_page_handle *ph = pdfium_object_record_page(r);
 	FPDF_BITMAP bmp = FPDFImageObj_GetRenderedBitmap(r->h->doc, ph ? ph->page : NULL, r->obj);
 
@@ -328,4 +343,284 @@ ZEND_METHOD(Pdfium_ImageObject, renderedBitmap)
 		RETURN_NULL();
 	}
 	pdfium_bitmap_from_fpdf(return_value, bmp, "the rendered image bitmap");
+}
+
+#define PDFIUM_LOADED_PAGES_STACK 64
+
+typedef struct {
+	FPDF_PAGE stack[PDFIUM_LOADED_PAGES_STACK];
+	FPDF_PAGE *pages;
+	int count;
+} loaded_pages;
+
+bool pdfium_image_obj_is_empty(FPDF_PAGEOBJECT obj)
+{
+	unsigned int w = 0, h = 0;
+
+	return FPDFPageObj_GetType(obj) == FPDF_PAGEOBJ_IMAGE && !image_pixel_size(obj, &w, &h);
+}
+
+static bool collect_loaded_pages(pdfium_doc_handle *h, loaded_pages *lp)
+{
+	lp->pages = NULL;
+	lp->count = 0;
+	if (!h) {
+		return true;
+	}
+	size_t count = 0;
+
+	for (pdfium_page_handle *ph = h->pages; ph; ph = ph->next) {
+		if (ph->page) {
+			count++;
+		}
+	}
+	if (count == 0) {
+		return true;
+	}
+	FPDF_PAGE *pages = lp->stack;
+
+	if (count > PDFIUM_LOADED_PAGES_STACK) {
+		if (count > (size_t) INT_MAX || count > SIZE_MAX / sizeof(FPDF_PAGE) ||
+			!pdfium_memory_fits(count * sizeof(FPDF_PAGE))) {
+			return false;
+		}
+		pages = safe_emalloc(count, sizeof(FPDF_PAGE), 0);
+	}
+	int i = 0;
+
+	for (pdfium_page_handle *ph = h->pages; ph; ph = ph->next) {
+		if (ph->page) {
+			pages[i++] = ph->page;
+		}
+	}
+	lp->pages = pages;
+	lp->count = i;
+	return true;
+}
+
+static void release_loaded_pages(loaded_pages *lp)
+{
+	if (lp->pages && lp->pages != lp->stack) {
+		efree(lp->pages);
+	}
+	lp->pages = NULL;
+	lp->count = 0;
+}
+
+typedef struct {
+	const unsigned char *data;
+	size_t len;
+} jpeg_mem_reader;
+
+static int jpeg_mem_get_block(void *param, unsigned long position, unsigned char *buf, unsigned long size)
+{
+	const jpeg_mem_reader *src = param;
+
+	if (position > src->len || size > src->len - position) {
+		return 0;
+	}
+	if (size > 0) {
+		memcpy(buf, src->data + position, size);
+	}
+	return 1;
+}
+
+static bool pdfium_image_set_bitmap_raw(FPDF_PAGE *pages, int page_count, FPDF_PAGEOBJECT obj, unsigned char *pixels,
+	int width, int height, int stride, int format, bool *oom)
+{
+	FPDF_BITMAP bmp = FPDFBitmap_CreateEx(width, height, format, pixels, stride);
+
+	if (!bmp) {
+		*oom = true;
+		return false;
+	}
+	bool ok = FPDFImageObj_SetBitmap(pages, page_count, obj, bmp);
+
+	FPDFBitmap_Destroy(bmp);
+	return ok;
+}
+
+static bool pdfium_image_load_jpeg_mem(FPDF_PAGE *pages, int page_count, FPDF_PAGEOBJECT obj, const unsigned char *data,
+	size_t len, unsigned int *out_w, unsigned int *out_h)
+{
+	jpeg_mem_reader src = {.data = data, .len = len};
+	FPDF_FILEACCESS access = {
+		.m_FileLen = (unsigned long) len,
+		.m_GetBlock = jpeg_mem_get_block,
+		.m_Param = &src,
+	};
+
+	if (!FPDFImageObj_LoadJpegFileInline(pages, page_count, obj, &access)) {
+		return false;
+	}
+	unsigned int w = 0, h = 0;
+
+	if (!image_pixel_size(obj, &w, &h)) {
+		return false;
+	}
+	if (out_w) {
+		*out_w = w;
+	}
+	if (out_h) {
+		*out_h = h;
+	}
+	return true;
+}
+
+static bool check_jpeg_file_size(size_t len)
+{
+	if (len >= PDFIUM_JPEG_MAX_BYTES) {
+		zend_throw_exception(pdfium_ce_format_exception, "JPEG file is too large for PDFium (2 GiB or more)", 0);
+		return false;
+	}
+	return true;
+}
+
+static bool check_jpeg_header_or_throw(const unsigned char *data, size_t len)
+{
+	if (!pdfium_jpeg_header_ok(data, len)) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
+		return false;
+	}
+	return true;
+}
+
+static void image_load_jpeg(zval *self, const unsigned char *data, size_t len)
+{
+	if (!check_jpeg_header_or_throw(data, len)) {
+		return;
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(self);
+
+	if (!r) {
+		return;
+	}
+	loaded_pages lp;
+
+	if (!collect_loaded_pages(r->h, &lp)) {
+		pdfium_leave();
+		pdfium_memory_throw("loading the JPEG image");
+		return;
+	}
+	bool ok = pdfium_image_load_jpeg_mem(lp.pages, lp.count, r->obj, data, len, NULL, NULL);
+
+	release_loaded_pages(&lp);
+	pdfium_leave();
+	if (!ok) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
+		return;
+	}
+	pdfium_page_handle *ph = pdfium_object_record_page(r);
+
+	if (ph) {
+		pdfium_page_mark_dirty(ph);
+	}
+}
+
+ZEND_METHOD(Pdfium_ImageObject, create)
+{
+	zval *zdoc;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zdoc, pdfium_ce_document)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_doc_handle *h = pdfium_this_document(zdoc);
+
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT obj = FPDFPageObj_NewImageObj(h->doc);
+
+	pdfium_leave();
+	if (!obj) {
+		pdfium_out_of_memory_throw("creating the image object");
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(pdfium_page_object_new_owned(pdfium_ce_image_object, h, obj));
+}
+
+ZEND_METHOD(Pdfium_ImageObject, setBitmap)
+{
+	zval *zb;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zb, pdfium_ce_bitmap)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_bitmap *bmp = pdfium_bitmap_from_obj(Z_OBJ_P(zb));
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	loaded_pages lp;
+
+	if (!collect_loaded_pages(r->h, &lp)) {
+		pdfium_leave();
+		pdfium_memory_throw("setting the image bitmap");
+		RETURN_THROWS();
+	}
+	bool oom = false;
+	bool ok = pdfium_image_set_bitmap_raw(lp.pages, lp.count, r->obj, bmp->pixels, bmp->width, bmp->height, bmp->stride,
+		bmp->format, &oom);
+
+	release_loaded_pages(&lp);
+	if (oom) {
+		pdfium_leave();
+		pdfium_out_of_memory_throw("setting the image bitmap");
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r, ok, "bitmap");
+}
+
+ZEND_METHOD(Pdfium_ImageObject, loadJpegString)
+{
+	zend_string *bytes;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_STR(bytes)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!ZSTR_LEN(bytes)) {
+		zend_argument_value_error(1, "must not be empty");
+		RETURN_THROWS();
+	}
+	if (ZSTR_LEN(bytes) >= PDFIUM_JPEG_MAX_BYTES) {
+		zend_argument_value_error(1, "must be less than 2 GiB");
+		RETURN_THROWS();
+	}
+	image_load_jpeg(ZEND_THIS, (const unsigned char *) ZSTR_VAL(bytes), ZSTR_LEN(bytes));
+}
+
+ZEND_METHOD(Pdfium_ImageObject, loadJpegFile)
+{
+	char *path;
+	size_t path_len;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_PATH(path, path_len)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_path_given(path_len)) {
+		RETURN_THROWS();
+	}
+	// Fail fast before running stream I/O; image_load_jpeg() re-checks under the lock after reading
+	// because a stream wrapper can mutate or detach the object or a competing Page handle.
+	if (!pdfium_page_object_enter_edit(ZEND_THIS)) {
+		RETURN_THROWS();
+	}
+	pdfium_leave();
+	zend_string *bytes = pdfium_read_file(path);
+
+	if (!bytes) {
+		RETURN_THROWS();
+	}
+	if (!ZSTR_LEN(bytes)) {
+		zend_string_release(bytes);
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image: file is empty", 0);
+		RETURN_THROWS();
+	}
+	if (!check_jpeg_file_size(ZSTR_LEN(bytes))) {
+		zend_string_release(bytes);
+		RETURN_THROWS();
+	}
+	image_load_jpeg(ZEND_THIS, (const unsigned char *) ZSTR_VAL(bytes), ZSTR_LEN(bytes));
+	zend_string_release(bytes);
 }

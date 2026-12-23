@@ -427,6 +427,102 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 	return true;
 }
 
+#define PDFIUM_EMPTY_IMAGES_STACK 16
+
+typedef struct {
+	FPDF_PAGEOBJECT stack[PDFIUM_EMPTY_IMAGES_STACK];
+	FPDF_PAGEOBJECT *list;
+	int count;
+	int cap;
+} empty_images_guard;
+
+static void empty_images_reset(empty_images_guard *g)
+{
+	g->list = g->stack;
+	g->count = 0;
+	g->cap = PDFIUM_EMPTY_IMAGES_STACK;
+}
+
+static void restore_empty_images(empty_images_guard *g)
+{
+	for (int i = 0; i < g->count; i++) {
+		FPDFPageObj_SetIsActive(g->list[i], true);
+	}
+	if (g->list != g->stack) {
+		efree(g->list);
+	}
+	empty_images_reset(g);
+}
+
+static bool empty_images_push(empty_images_guard *g, FPDF_PAGEOBJECT obj)
+{
+	if (g->count == g->cap) {
+		if (g->cap > INT_MAX / 2 || (size_t) (g->cap * 2) > SIZE_MAX / sizeof(FPDF_PAGEOBJECT)) {
+			return false;
+		}
+		int new_cap = g->cap * 2;
+		size_t bytes = (size_t) new_cap * sizeof(FPDF_PAGEOBJECT);
+
+		if (!pdfium_memory_fits(bytes)) {
+			return false;
+		}
+		if (g->list == g->stack) {
+			FPDF_PAGEOBJECT *buf = emalloc(bytes);
+
+			memcpy(buf, g->stack, (size_t) g->count * sizeof(FPDF_PAGEOBJECT));
+			g->list = buf;
+		} else {
+			g->list = erealloc(g->list, bytes);
+		}
+		g->cap = new_cap;
+	}
+	if (FPDFPageObj_SetIsActive(obj, false)) {
+		g->list[g->count++] = obj;
+	}
+	return true;
+}
+
+// PDFium crashes when rendering a live page holding an inserted unpopulated ImageObject.
+// Temporarily deactivate active empty images during rendering and restore them before leaving PDFium.
+static bool hide_empty_images(pdfium_page_handle *p, empty_images_guard *g)
+{
+	empty_images_reset(g);
+	if (!p->may_have_empty_images) {
+		return true;
+	}
+	int count = FPDFPage_CountObjects(p->page);
+	bool found_empty = false;
+
+	for (int i = 0; i < count; i++) {
+		FPDF_PAGEOBJECT obj = FPDFPage_GetObject(p->page, i);
+		FPDF_BOOL active = 0;
+
+		if (!obj || !pdfium_image_obj_is_empty(obj)) {
+			continue;
+		}
+		found_empty = true;
+		if (!FPDFPageObj_GetIsActive(obj, &active) || !active) {
+			continue;
+		}
+		if (!empty_images_push(g, obj)) {
+			restore_empty_images(g);
+			pdfium_memory_throw("rendering the page");
+			return false;
+		}
+	}
+	if (!found_empty) {
+		p->may_have_empty_images = false;
+	}
+	return true;
+}
+
+static void render_surface_abort(render_surface *s)
+{
+	FPDFBitmap_Destroy(s->bitmap);
+	pdfium_leave();
+	efree(s->pixels);
+}
+
 static void render_surface_finish(zval *return_value, render_surface *s, int w, int h, bool has_transform,
 	const double *to_page, const double *to_pixel)
 {
@@ -568,7 +664,12 @@ ZEND_METHOD(Pdfium_Page, render)
 	bool draw_forms = forms_is_null ? opts.annotations : forms;
 	FPDF_FORMHANDLE form = draw_forms ? pdfium_page_form(p) : NULL;
 	int flags = render_flags(&opts, fill_to_stroke);
+	empty_images_guard empty;
 
+	if (!hide_empty_images(p, &empty)) {
+		render_surface_abort(&s);
+		RETURN_THROWS();
+	}
 	if (color_scheme) {
 		IFSDK_PAUSE pause = {.version = 1, .NeedToPauseNow = never_pause};
 		int status = FPDF_RenderPageBitmapWithColorScheme_Start(s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags,
@@ -582,9 +683,8 @@ ZEND_METHOD(Pdfium_Page, render)
 		 * progressive renderer only fails on an unusable page), so tests cannot pin
 		 * this branch. */
 		if (status == FPDF_RENDER_FAILED) {
-			FPDFBitmap_Destroy(s.bitmap);
-			pdfium_leave();
-			efree(s.pixels);
+			restore_empty_images(&empty);
+			render_surface_abort(&s);
 			zend_throw_exception(pdfium_ce_exception, "Cannot render the page with colour scheme", 0);
 			RETURN_THROWS();
 		}
@@ -594,6 +694,7 @@ ZEND_METHOD(Pdfium_Page, render)
 	if (form) {
 		FPDF_FFLDraw(form, s.bitmap, p->page, -x0, -y0, page_w, page_h, rot, flags);
 	}
+	restore_empty_images(&empty);
 	double to_page[MATRIX_SLOTS], to_pixel[MATRIX_SLOTS];
 	bool has_transform = page_wf > 0 && page_hf > 0 &&
 		capture_transform(p->page, -x0, -y0, page_w, page_h, rot, w, h, to_page, to_pixel);
@@ -721,10 +822,17 @@ ZEND_METHOD(Pdfium_Page, renderWithMatrix)
 		pdfium_leave();
 		RETURN_THROWS();
 	}
+	empty_images_guard empty;
+
+	if (!hide_empty_images(p, &empty)) {
+		render_surface_abort(&s);
+		RETURN_THROWS();
+	}
 	FS_RECTF clip = {.left = 0.0f, .top = 0.0f, .right = (float) w, .bottom = (float) h};
 	int flags = render_flags(&opts, false);
 
 	FPDF_RenderPageBitmapWithMatrix(s.bitmap, p->page, &fs, &clip, flags);
+	restore_empty_images(&empty);
 
 	double d[MATRIX_SLOTS], to_pixel[MATRIX_SLOTS], to_page[MATRIX_SLOTS];
 	bool has_transform = page_display_matrix(p->page, d);

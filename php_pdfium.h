@@ -62,7 +62,7 @@ typedef struct pdfium_page_handle {
 	uint32_t refs;
 	int index;
 	pdfium_page_state state;
-	bool dirty, held;
+	bool dirty, held, may_have_empty_images;
 	bool outdated;
 	uint64_t text_removals;
 	struct pdfium_page_handle *prev, *next;
@@ -124,12 +124,14 @@ typedef struct {
 	zend_object std;
 } pdfium_annotation;
 // On a page (ph), inside a form XObject (parent), or detached (neither). Each pointer holds a ref.
+// tracked is false for newly created objects not yet inserted onto a page.
 typedef struct pdfium_object_record {
 	FPDF_PAGEOBJECT obj;
 	pdfium_doc_handle *h;
 	pdfium_page_handle *ph;
 	struct pdfium_object_record *parent;
 	uint32_t refs;
+	bool tracked;
 } pdfium_object_record;
 
 static inline bool pdfium_object_record_detached(const pdfium_object_record *r)
@@ -395,6 +397,7 @@ void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *wh
 bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
 	int *stride, int *format);
 bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len);
+bool pdfium_image_obj_is_empty(FPDF_PAGEOBJECT obj);
 
 static inline bool pdfium_is_jpeg_magic(const unsigned char *data, size_t len)
 {
@@ -430,9 +433,11 @@ pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
 bool pdfium_packed_array_bytes(int count, size_t *out);
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj);
+zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
 	pdfium_object_record *parent);
 pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj);
+pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 void pdfium_object_record_release(pdfium_object_record *r);
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
 bool pdfium_object_record_reserve(pdfium_doc_handle *h);
