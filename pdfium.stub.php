@@ -2758,6 +2758,57 @@ final class Bitmap
      */
     public static function fromPixels(string $pixels, int $width, int $height, BitmapFormat $format, ?int $stride = null): Bitmap {}
 
+    /**
+     * Decodes a PNG from bytes into a tightly packed 8-bit bitmap. Greyscale (1, 2, 4, 8 or 16-bit)
+     * without alpha or tRNS becomes Gray; RGB (8 or 16-bit) or opaque palette becomes Bgr; RGBA,
+     * greyscale with alpha, or any PNG with tRNS becomes Bgra with straight alpha. Handles Adam7
+     * interlacing; applies no gamma or ICC conversion.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid PNG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap and row pointers would not fit under
+     *         memory_limit, or libpng fails to allocate its reader
+     */
+    public static function fromPngString(string $bytes): Bitmap {}
+
+    /**
+     * Reads a PNG through PHP streams (open_basedir and stream wrappers apply) and decodes it as
+     * fromPngString() does.
+     *
+     * @throws \ValueError when $path is empty or contains a null byte
+     * @throws FileException when $path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty or invalid (same checks as fromPngString())
+     * @throws MemoryException when the file does not fit under memory_limit (plus the checks in
+     *         fromPngString())
+     */
+    public static function fromPngFile(string $path): Bitmap {}
+
+    /**
+     * Decodes a JPEG from bytes into a tightly packed 8-bit bitmap. Greyscale becomes Gray;
+     * CMYK/YCCK and RGB/YCbCr become Bgr (honouring Adobe APP14 inversion for CMYK/YCCK). EXIF
+     * orientation is not applied.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid JPEG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap or temporary decode buffers would not fit
+     *         under memory_limit, or a decode size overflows
+     */
+    public static function fromJpegString(string $bytes): Bitmap {}
+
+    /**
+     * Reads a JPEG through PHP streams (open_basedir and stream wrappers apply) and decodes it as
+     * fromJpegString() does.
+     *
+     * @throws \ValueError when $path is empty or contains a null byte
+     * @throws FileException when $path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty or invalid (same checks as fromJpegString())
+     * @throws MemoryException when the file does not fit under memory_limit (plus the checks in
+     *         fromJpegString())
+     */
+    public static function fromJpegFile(string $path): Bitmap {}
+
     public function width(): int {}
 
     public function height(): int {}
@@ -2790,9 +2841,8 @@ final class Bitmap
      * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
      * TextPage, Page::linkAt() and Page::formFieldAt() use them, from the transform snapshotted
      * when Page::render() or Page::renderWithMatrix() created the bitmap. Returns null on bitmaps
-     * without a page render transform (create(), fromPixels(), pattern bitmaps and image bitmaps),
-     * or if the page is empty or the render transform is not invertible. Does not clamp
-     * out-of-bounds coordinates.
+     * not created by Page::render() or Page::renderWithMatrix(), or if the page is empty or the
+     * render transform is not invertible. Does not clamp out-of-bounds coordinates.
      *
      * @throws \ValueError when $x or $y is not finite
      * @throws \ArithmeticError when the result is not finite
@@ -2802,9 +2852,9 @@ final class Bitmap
     /**
      * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
      * (top-left origin), from the transform snapshotted when Page::render() or
-     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps without a page render
-     * transform (create(), fromPixels(), pattern bitmaps and image bitmaps), or if the page is
-     * empty or the render transform is not invertible. Does not clamp out-of-bounds coordinates.
+     * Page::renderWithMatrix() created the bitmap. Returns null on bitmaps not created by
+     * Page::render() or Page::renderWithMatrix(), or if the page is empty or the render transform
+     * is not invertible. Does not clamp out-of-bounds coordinates.
      * Rounds to the nearest pixel corner as PDFium's
      * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
      * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,

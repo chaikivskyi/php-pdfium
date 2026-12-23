@@ -474,11 +474,17 @@ function try_every_write_back(Pdfium\Document $doc, Pdfium\Page $page, string $t
     echo 'still edited: ', color($page->object(0)->fillColor()), "\n";
 }
 
-function pixel_rgba(Pdfium\Bitmap $bmp, int $x, int $y): string
+/** @return array{0:int,1:int,2:int,3:int} */
+function rgba_tuple(Pdfium\Bitmap $bmp, int $x, int $y): array
 {
     $off = ($y * $bmp->stride()) + $x * 4;
     $px = unpack('Cb/Cg/Cr/Ca', substr($bmp->pixels(), $off, 4));
-    return "$px[r],$px[g],$px[b],$px[a]";
+    return [$px['r'], $px['g'], $px['b'], $px['a']];
+}
+
+function pixel_rgba(Pdfium\Bitmap $bmp, int $x, int $y): string
+{
+    return implode(',', rgba_tuple($bmp, $x, $y));
 }
 
 function fmt_pt(?Pdfium\Point $p): string
@@ -505,6 +511,17 @@ function dump_path(Pdfium\PathObject $p): void
 {
     echo 'mode=', $p->fillMode()->name, ' stroked=', $p->isStroked() ? 'true' : 'false', "\n";
     dump_segments($p->segments());
+}
+
+function expect_throws(string $label, string $class, callable $fn, ?string $substr = null): void
+{
+    try {
+        $fn();
+        echo "$label: did not throw\n";
+    } catch (Throwable $e) {
+        $ok = $e instanceof $class && ($substr === null || str_contains($e->getMessage(), $substr));
+        echo "$label: ", $ok ? 'ok' : $e::class . ': ' . $e->getMessage(), "\n";
+    }
 }
 
 function expect_oom(

@@ -392,6 +392,21 @@ bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
 void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what);
+bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
+	int *stride, int *format);
+bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len);
+
+static inline bool pdfium_is_jpeg_magic(const unsigned char *data, size_t len)
+{
+	return len >= 2 && data[0] == 0xFF && data[1] == 0xD8;
+}
+
+static inline bool pdfium_is_png_magic(const unsigned char *data, size_t len)
+{
+	static const unsigned char sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
+	return len >= sizeof(sig) && memcmp(data, sig, sizeof(sig)) == 0;
+}
 
 void pdfium_attachment_free_obj(zend_object *obj);
 bool pdfium_attachment_slots_match(void);

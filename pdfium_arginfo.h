@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: a05dcc6598422c7c59133fcbb72f877faea3901f */
+ * Stub hash: 9a9a3bde1e368fead79db422d98df9a2a830ea75 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -679,6 +679,18 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_fromPixels, 0
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, stride, IS_LONG, 1, "null")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_fromPngString, 0, 1, Pdfium\\Bitmap, 0)
+	ZEND_ARG_TYPE_INFO(0, bytes, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Bitmap_fromPngFile, 0, 1, Pdfium\\Bitmap, 0)
+	ZEND_ARG_TYPE_INFO(0, path, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Bitmap_fromJpegString arginfo_class_Pdfium_Bitmap_fromPngString
+
+#define arginfo_class_Pdfium_Bitmap_fromJpegFile arginfo_class_Pdfium_Bitmap_fromPngFile
+
 #define arginfo_class_Pdfium_Bitmap_width arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_Bitmap_height arginfo_class_Pdfium_Document_pageCount
@@ -1076,6 +1088,10 @@ ZEND_METHOD(Pdfium_PageIterator, valid);
 ZEND_METHOD(Pdfium_Bitmap, __construct);
 ZEND_METHOD(Pdfium_Bitmap, create);
 ZEND_METHOD(Pdfium_Bitmap, fromPixels);
+ZEND_METHOD(Pdfium_Bitmap, fromPngString);
+ZEND_METHOD(Pdfium_Bitmap, fromPngFile);
+ZEND_METHOD(Pdfium_Bitmap, fromJpegString);
+ZEND_METHOD(Pdfium_Bitmap, fromJpegFile);
 ZEND_METHOD(Pdfium_Bitmap, width);
 ZEND_METHOD(Pdfium_Bitmap, height);
 ZEND_METHOD(Pdfium_Bitmap, format);
@@ -1472,6 +1488,10 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_ME(Pdfium_Bitmap, __construct, arginfo_class_Pdfium_Bitmap___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_Bitmap, create, arginfo_class_Pdfium_Bitmap_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Bitmap, fromPixels, arginfo_class_Pdfium_Bitmap_fromPixels, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Bitmap, fromPngString, arginfo_class_Pdfium_Bitmap_fromPngString, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Bitmap, fromPngFile, arginfo_class_Pdfium_Bitmap_fromPngFile, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Bitmap, fromJpegString, arginfo_class_Pdfium_Bitmap_fromJpegString, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Bitmap, fromJpegFile, arginfo_class_Pdfium_Bitmap_fromJpegFile, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Bitmap, width, arginfo_class_Pdfium_Bitmap_width, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, height, arginfo_class_Pdfium_Bitmap_height, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Bitmap, format, arginfo_class_Pdfium_Bitmap_format, ZEND_ACC_PUBLIC)
