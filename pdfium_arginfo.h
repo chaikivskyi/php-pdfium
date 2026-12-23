@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 09109e70368db49e940aa955c8465e657f8bf478 */
+ * Stub hash: d84ee0b425963cea88f67ec930e591c47fd53010 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -829,6 +829,17 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_TextObject_text arginfo_class_Pdfium_Page_text
+
+#define arginfo_class_Pdfium_TextObject_fontSize arginfo_class_Pdfium_Page_width
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_renderMode, 0, 0, Pdfium\\TextRenderMode, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_renderedBitmap, 0, 0, Pdfium\\Bitmap, 1)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, scale, IS_DOUBLE, 0, "1.0")
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_create, 0, 2, Pdfium\\PathObject, 0)
 	ZEND_ARG_TYPE_INFO(0, x, IS_DOUBLE, 0)
 	ZEND_ARG_TYPE_INFO(0, y, IS_DOUBLE, 0)
@@ -1157,6 +1168,10 @@ ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_PageObject, clipPaths);
 ZEND_METHOD(Pdfium_PageObject, transformClipPath);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
+ZEND_METHOD(Pdfium_TextObject, text);
+ZEND_METHOD(Pdfium_TextObject, fontSize);
+ZEND_METHOD(Pdfium_TextObject, renderMode);
+ZEND_METHOD(Pdfium_TextObject, renderedBitmap);
 ZEND_METHOD(Pdfium_PathObject, create);
 ZEND_METHOD(Pdfium_PathObject, fromRect);
 ZEND_METHOD(Pdfium_PathObject, moveTo);
@@ -1578,6 +1593,10 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 
 static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 	ZEND_ME(Pdfium_TextObject, rotatedBounds, arginfo_class_Pdfium_TextObject_rotatedBounds, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, text, arginfo_class_Pdfium_TextObject_text, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, fontSize, arginfo_class_Pdfium_TextObject_fontSize, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, renderMode, arginfo_class_Pdfium_TextObject_renderMode, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, renderedBitmap, arginfo_class_Pdfium_TextObject_renderedBitmap, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -3379,6 +3398,31 @@ static zend_class_entry *register_class_Pdfium_PageObject(void)
 	class_entry = zend_register_internal_class_ex(&ce, NULL);
 	class_entry->ce_flags |= ZEND_ACC_ABSTRACT|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_TextRenderMode(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\TextRenderMode", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Unknown", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Fill", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Stroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillStroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Invisible", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "StrokeClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillStrokeClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Clip", NULL);
 
 	return class_entry;
 }

@@ -28,6 +28,7 @@ zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_annotation;
 zend_class_entry *pdfium_ce_page_object;
 zend_class_entry *pdfium_ce_text_object;
+zend_class_entry *pdfium_ce_text_render_mode;
 zend_class_entry *pdfium_ce_path_object;
 zend_class_entry *pdfium_ce_image_object;
 zend_class_entry *pdfium_ce_color_space;
@@ -279,6 +280,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&page_object_handlers, XtOffsetOf(pdfium_page_object, std), pdfium_page_object_free_obj);
 	pdfium_ce_page_object = register_class_Pdfium_PageObject();
 	pdfium_ce_page_object->create_object = page_object_create;
+	pdfium_ce_text_render_mode = register_class_Pdfium_TextRenderMode();
 	pdfium_ce_text_object = register_class_Pdfium_TextObject(pdfium_ce_page_object);
 	pdfium_ce_path_object = register_class_Pdfium_PathObject(pdfium_ce_page_object);
 	pdfium_ce_image_object = register_class_Pdfium_ImageObject(pdfium_ce_page_object);

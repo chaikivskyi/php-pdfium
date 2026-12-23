@@ -15,7 +15,6 @@
 #define SPAN_BYTES 512
 #define RECT_BYTES 160
 #define ANGLE_STEPS 1e4
-#define UNMAPPED_MARK 0xFFFE
 #define POINTS_KEPT 256
 
 enum {
@@ -253,7 +252,7 @@ static unsigned int code_point(unsigned int prev, unsigned int u, unsigned int n
 	if (hyphen) {
 		return '-';
 	}
-	if (u == UNMAPPED_MARK) {
+	if (u == PDFIUM_UNMAPPED_MARK) {
 		return 0;
 	}
 	if (pdfium_high_surrogate(u) && pdfium_low_surrogate(next)) {
@@ -328,7 +327,7 @@ static zend_string *units_to_utf8(unsigned short *units, size_t count)
 	size_t kept = 0;
 
 	for (size_t i = 0; i < count; i++) {
-		if (units[i] != UNMAPPED_MARK) {
+		if (units[i] != PDFIUM_UNMAPPED_MARK) {
 			units[kept++] = units[i];
 		}
 	}
@@ -392,7 +391,7 @@ static void mark_text_hyphens(FPDF_TEXTPAGE tp, int chars, unsigned short *units
 	text_run run = {.tp = tp, .chars = chars};
 
 	for (size_t at = 0; at < count; at++) {
-		if (units[at] == UNMAPPED_MARK && joined_hyphen(tp, char_at(&run, (int) at))) {
+		if (units[at] == PDFIUM_UNMAPPED_MARK && joined_hyphen(tp, char_at(&run, (int) at))) {
 			units[at] = '-';
 		}
 	}
@@ -681,7 +680,7 @@ static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
 		pc->line = y;
 		if (joined_hyphen(tp, c)) {
 			pc->unit = '-';
-		} else if (unit && unit < UNMAPPED_MARK && in_text(&run, c)) {
+		} else if (unit && unit < PDFIUM_UNMAPPED_MARK && in_text(&run, c)) {
 			pc->unit = (unsigned short) unit;
 		}
 	}
@@ -829,7 +828,7 @@ static size_t pack_units(const unsigned short *from, size_t size, unsigned short
 	for (size_t i = 0; i < size; i++) {
 		bool gap = gap_unit(from[i]);
 
-		if ((first && from[i] == UNMAPPED_MARK) || (gap && run)) {
+		if ((first && from[i] == PDFIUM_UNMAPPED_MARK) || (gap && run)) {
 			continue;
 		}
 		run = gap;
@@ -868,8 +867,9 @@ static size_t unit_end(const unsigned short *text, size_t size, size_t at)
 {
 	size_t end = at + 1;
 
-	for (size_t i = end; gap_unit(text[at]) && i < size && (gap_unit(text[i]) || text[i] == UNMAPPED_MARK); i++) {
-		if (text[i] != UNMAPPED_MARK) {
+	for (size_t i = end; gap_unit(text[at]) && i < size && (gap_unit(text[i]) || text[i] == PDFIUM_UNMAPPED_MARK);
+		i++) {
+		if (text[i] != PDFIUM_UNMAPPED_MARK) {
 			end = i + 1;
 		}
 	}

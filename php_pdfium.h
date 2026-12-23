@@ -33,6 +33,12 @@ typedef struct {
 	bool editing;
 } pdfium_fill;
 
+typedef struct {
+	struct pdfium_page_handle *ph;
+	FPDF_TEXTPAGE tp;
+	bool stale;
+} pdfium_text_cache;
+
 typedef struct pdfium_doc_handle {
 	FPDF_DOCUMENT doc;
 	FPDF_FORMHANDLE form;
@@ -44,6 +50,7 @@ typedef struct pdfium_doc_handle {
 	uint32_t refs;
 	uint64_t attachment_changes;
 	struct pdfium_page_handle *pages;
+	pdfium_text_cache text_cache;
 	uint64_t annotation_removals;
 	uint64_t form_changes;
 	HashTable objects;
@@ -180,6 +187,7 @@ extern zend_class_entry *pdfium_ce_signature;
 extern zend_class_entry *pdfium_ce_annotation;
 extern zend_class_entry *pdfium_ce_page_object;
 extern zend_class_entry *pdfium_ce_text_object;
+extern zend_class_entry *pdfium_ce_text_render_mode;
 extern zend_class_entry *pdfium_ce_path_object;
 extern zend_class_entry *pdfium_ce_image_object;
 extern zend_class_entry *pdfium_ce_color_space;
@@ -306,6 +314,9 @@ void pdfium_page_handle_addref(pdfium_page_handle *ph);
 FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph);
 int pdfium_page_rotation(FPDF_PAGE page);
 void pdfium_page_handle_release(pdfium_page_handle *ph);
+void pdfium_page_close_text_cache(pdfium_page_handle *ph);
+void pdfium_page_outdate_text_cache(pdfium_page_handle *ph);
+FPDF_TEXTPAGE pdfium_page_text_cache(pdfium_page_handle *ph);
 bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason);
 bool pdfium_page_usable(pdfium_page_handle *ph);
 bool pdfium_page_handle_enter(pdfium_page_handle *ph);
@@ -395,6 +406,11 @@ bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
 void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what);
+typedef enum { PDFIUM_SCALE_OK, PDFIUM_SCALE_SIDE, PDFIUM_SCALE_TOTAL, PDFIUM_SCALE_MEMORY } pdfium_scale_status;
+pdfium_scale_status pdfium_bitmap_scaled_bounds_check(float left, float bottom, float right, float top, float scale,
+	int *out_w, int *out_h);
+void pdfium_bitmap_scaled_bounds_throw(pdfium_scale_status status, int w, int h, uint32_t arg, const char *what,
+	const char *oom_what);
 bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
 	int *stride, int *format);
 bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len);
@@ -480,6 +496,8 @@ bool pdfium_local_open(pdfium_local_file *f, const char *path);
 void pdfium_local_close(pdfium_local_file *f);
 void pdfium_io_request_start(void);
 void pdfium_write_and_release(zend_string *data, const char *path);
+
+#define PDFIUM_UNMAPPED_MARK 0xFFFE
 
 static inline bool pdfium_high_surrogate(uint32_t u)
 {

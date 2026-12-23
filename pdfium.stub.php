@@ -3365,7 +3365,23 @@ abstract class PageObject
 }
 
 /**
- * A text object. The extension does not expose its text, font or font size.
+ * The text rendering mode of a TextObject, matching PDFium's FPDF_TEXTRENDERMODE_* constants.
+ */
+enum TextRenderMode
+{
+    case Unknown;
+    case Fill;
+    case Stroke;
+    case FillStroke;
+    case Invisible;
+    case FillClip;
+    case StrokeClip;
+    case FillStrokeClip;
+    case Clip;
+}
+
+/**
+ * A text object. The extension does not expose its font yet.
  *
  * @strict-properties
  * @not-serializable
@@ -3381,6 +3397,48 @@ final class TextObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotatedBounds(): Quad {}
+
+    /**
+     * The object's text as UTF-8. Joined hyphens become "-" and other U+0002 or U+FFFE markers are
+     * omitted to match Page::text(). Inactive objects return "".
+     *
+     * @throws FormatException when PDFium cannot load the page's text
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws PdfiumException when the object is detached or gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function text(): string {}
+
+    /**
+     * The object's font size in points.
+     *
+     * @throws FormatException when PDFium cannot read the font size, or reports one that is not finite
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontSize(): float {}
+
+    /**
+     * The object's text rendering mode.
+     *
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderMode(): TextRenderMode {}
+
+    /**
+     * A Bitmap rasterisation of the text object in BitmapFormat::Bgra scaled by $scale, or null
+     * when unavailable or empty.
+     *
+     * @throws \ValueError when $scale is not finite, not greater than 0, does not fit in a 32-bit
+     *         float (including values that round to 0), or scales the object's bounds above 65,500
+     *         pixels per side or 100,000,000 total pixels
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderedBitmap(float $scale = 1.0): ?Bitmap {}
 }
 
 /**

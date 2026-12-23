@@ -65,12 +65,14 @@ FPDF_PAGE pdfium_page_reload(pdfium_page_handle *ph)
 {
 	page_outdate_others(ph);
 	ph->outdated = true;
+	pdfium_page_close_text_cache(ph);
 	return FPDF_LoadPage(ph->h->doc, ph->index);
 }
 
 void pdfium_page_mark_dirty(pdfium_page_handle *ph)
 {
 	ph->dirty = true;
+	pdfium_page_outdate_text_cache(ph);
 	if (!ph->held && ph->h->document_alive) {
 		pdfium_page_handle_addref(ph);
 		ph->held = true;
@@ -192,6 +194,7 @@ bool pdfium_page_write_back(pdfium_page_handle *ph)
 	if (lost) {
 		return false;
 	}
+	pdfium_page_close_text_cache(ph);
 	if (!colors_to_rgb(ph->page) || !FPDFPage_GenerateContent(ph->page)) {
 		return false;
 	}
