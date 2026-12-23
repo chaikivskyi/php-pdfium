@@ -612,6 +612,17 @@ bool pdfium_page_handle_enter(pdfium_page_handle *ph)
 	return pdfium_page_usable(ph) && pdfium_enter();
 }
 
+bool pdfium_page_check_unreplaced(const pdfium_page_handle *ph)
+{
+	if (!ph->replaced_by) {
+		return true;
+	}
+	pdfium_leave();
+	zend_throw_exception_ex(pdfium_ce_exception, 0, "Page %d was %s through another Page: call Document::page() again",
+		ph->index, ph->replaced_by);
+	return false;
+}
+
 bool pdfium_page_enter(zval *self)
 {
 	return pdfium_page_handle_enter(pdfium_this_page(self));

@@ -22,10 +22,15 @@ static zend_ulong record_key(FPDF_PAGEOBJECT obj)
 #endif
 }
 
+pdfium_object_record *pdfium_object_record_find(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj)
+{
+	return zend_hash_index_find_ptr(&h->objects, record_key(obj));
+}
+
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
 	pdfium_object_record *parent)
 {
-	pdfium_object_record *r = zend_hash_index_find_ptr(&h->objects, record_key(obj));
+	pdfium_object_record *r = pdfium_object_record_find(h, obj);
 
 	if (r) {
 		r->refs++;

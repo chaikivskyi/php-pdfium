@@ -117,13 +117,19 @@ static zend_class_entry *page_object_class(FPDF_PAGEOBJECT obj)
 	}
 }
 
-static zend_object *page_object_new(const object_list *list, FPDF_PAGEOBJECT obj)
+zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_record *rec)
 {
 	zval zv;
 
-	object_init_ex(&zv, page_object_class(obj));
-	pdfium_page_object_from_obj(Z_OBJ(zv))->rec = pdfium_object_record_get(list->h, obj, list->ph, list->form);
+	object_init_ex(&zv, ce);
+	pdfium_page_object_from_obj(Z_OBJ(zv))->rec = rec;
 	return Z_OBJ(zv);
+}
+
+static zend_object *page_object_new(const object_list *list, FPDF_PAGEOBJECT obj)
+{
+	return pdfium_page_object_new_record(page_object_class(obj),
+		pdfium_object_record_get(list->h, obj, list->ph, list->form));
 }
 
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj)
@@ -152,13 +158,7 @@ static bool page_list_enter(zval *self, object_list *list)
 	if (!pdfium_page_handle_enter(list->ph)) {
 		return false;
 	}
-	if (list->ph->replaced_by) {
-		pdfium_leave();
-		zend_throw_exception_ex(pdfium_ce_exception, 0,
-			"Page %d was %s through another Page: call Document::page() again", list->ph->index, list->ph->replaced_by);
-		return false;
-	}
-	return true;
+	return pdfium_page_check_unreplaced(list->ph);
 }
 
 static bool form_list_enter(zval *self, object_list *list)
@@ -191,11 +191,16 @@ bool pdfium_packed_array_bytes(int count, size_t *out)
 }
 
 // Upper bound: PHP keeps the old table while filling the doubled one.
-static size_t records_bytes(const object_list *list, int count)
+size_t pdfium_object_records_bytes(pdfium_doc_handle *h, int count)
 {
-	size_t entries = (size_t) zend_hash_num_elements(&list->h->objects) + (size_t) count;
+	size_t entries = (size_t) zend_hash_num_elements(&h->objects) + (size_t) count;
 
 	return (size_t) count * sizeof(pdfium_object_record) + entries * 3 * (sizeof(Bucket) + 2 * sizeof(uint32_t));
+}
+
+static size_t records_bytes(const object_list *list, int count)
+{
+	return pdfium_object_records_bytes(list->h, count);
 }
 
 static FPDF_PAGEOBJECT list_get(const object_list *list, int index)

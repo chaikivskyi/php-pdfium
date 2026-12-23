@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 56dc8949c91aeb8cccf4e9b9d06d5dd476567a44 */
+ * Stub hash: f13b6c32330103f4d516a5a8fb268d56ce15df65 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -638,6 +638,10 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_charIndexA
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, yTolerance, IS_DOUBLE, 0, "0.0")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextPage_textObject, 0, 1, Pdfium\\TextObject, 1)
+	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textIn, 0, 1, IS_STRING, 0)
 	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
 ZEND_END_ARG_INFO()
@@ -1140,6 +1144,7 @@ ZEND_METHOD(Pdfium_TextPage, text);
 ZEND_METHOD(Pdfium_TextPage, charCount);
 ZEND_METHOD(Pdfium_TextPage, chars);
 ZEND_METHOD(Pdfium_TextPage, charIndexAt);
+ZEND_METHOD(Pdfium_TextPage, textObject);
 ZEND_METHOD(Pdfium_TextPage, textIn);
 ZEND_METHOD(Pdfium_TextPage, textInEach);
 ZEND_METHOD(Pdfium_TextPage, search);
@@ -1554,6 +1559,7 @@ static const zend_function_entry class_Pdfium_TextPage_methods[] = {
 	ZEND_ME(Pdfium_TextPage, charCount, arginfo_class_Pdfium_TextPage_charCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, chars, arginfo_class_Pdfium_TextPage_chars, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, charIndexAt, arginfo_class_Pdfium_TextPage_charIndexAt, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, textObject, arginfo_class_Pdfium_TextPage_textObject, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textIn, arginfo_class_Pdfium_TextPage_textIn, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textInEach, arginfo_class_Pdfium_TextPage_textInEach, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, search, arginfo_class_Pdfium_TextPage_search, ZEND_ACC_PUBLIC)

@@ -331,6 +331,7 @@ FPDF_TEXTPAGE pdfium_page_text_cache(pdfium_page_handle *ph);
 bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason);
 bool pdfium_page_usable(pdfium_page_handle *ph);
 bool pdfium_page_handle_enter(pdfium_page_handle *ph);
+bool pdfium_page_check_unreplaced(const pdfium_page_handle *ph);
 bool pdfium_page_enter(zval *self);
 void pdfium_text_page_free_obj(zend_object *obj);
 bool pdfium_text_slots_match(void);
@@ -462,8 +463,11 @@ bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
 bool pdfium_packed_array_bytes(int count, size_t *out);
+zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_record *rec);
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj);
 zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
+size_t pdfium_object_records_bytes(pdfium_doc_handle *h, int count);
+pdfium_object_record *pdfium_object_record_find(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
 	pdfium_object_record *parent);
 pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj);

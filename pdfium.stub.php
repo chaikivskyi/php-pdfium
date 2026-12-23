@@ -2598,7 +2598,8 @@ final class FormField
 /**
  * The page's text as PDFium read it once. It keeps its page and document alive, and its methods
  * throw as the Page's do once the page is deleted or its position unknown. They also throw once a
- * text object or form XObject is removed through its Page or one sharing its copy.
+ * text object or form XObject is removed through its Page or one sharing its copy. After clip() or
+ * flatten() on that Page (or one sharing its copy), textObject() also throws PdfiumException.
  *
  * @strict-properties
  * @not-serializable
@@ -2627,7 +2628,7 @@ final class TextPage
     /**
      * The characters of text(), in the same order: all of them, or $length of them from the character
      * index $start, fewer when the text ends first; a null $length means every character from $start.
-     * The character index is the one search(), webLinks() and charIndexAt() use; the returned list
+     * The character index is the one search(), webLinks(), charIndexAt() and textObject() use; the returned list
      * starts at 0 for the character at $start. PDFium counts a character outside the Basic Multilingual
      * Plane as two; the second one's text is empty.
      *
@@ -2648,6 +2649,20 @@ final class TextPage
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function charIndexAt(float $x, float $y, float $xTolerance = 0.0, float $yTolerance = 0.0): ?int {}
+
+    /**
+     * The text object holding the character at $index, or null for generated characters (such as
+     * inserted spaces and line breaks) or objects that cannot be located on the page (including
+     * those nested deeper than 100 FormXObject levels).
+     *
+     * @throws \ValueError when $index is outside 0..charCount()-1
+     * @throws MemoryException when the object wrapper or record table would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown after a failed
+     *         edit, it was replaced by clip() or flatten() through its Page or one sharing its
+     *         copy, or a text object or form XObject was removed since textPage() was called
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function textObject(int $index): ?TextObject {}
 
     /**
      * The text of the characters whose centre is inside the rectangle or on its edge, as UTF-8.
@@ -3049,8 +3064,9 @@ enum BlendMode: string
 
 /**
  * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
- * from Page::objects(), Page::object(), Page::removeObject(), FormXObject::objects(),
- * FormXObject::object(), PathObject::create(), PathObject::fromRect() and ImageObject::create();
+ * from Page::objects(), Page::object(), Page::removeObject(), TextPage::textObject(),
+ * FormXObject::objects(), FormXObject::object(), PathObject::create(), PathObject::fromRect() and
+ * ImageObject::create();
  * they cannot be created with new. An object on a page keeps its page and document alive; a removed
  * object or a newly created ImageObject keeps its document alive; a newly created PathObject keeps
  * neither alive until inserted. Each listing returns new objects, so two for the same content are
