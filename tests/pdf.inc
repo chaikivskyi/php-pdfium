@@ -540,11 +540,11 @@ function font_file(string $name = 'PdfiumTestText.ttf'): string
     return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
 }
 
-/** Adds $content to the page, 20 points from the left. */
-function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string $content, float $y, float $size = 20.0): Pdfium\TextObject
+/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
+function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
 {
     $text = Pdfium\TextObject::create($doc, $font, $size);
-    $text->setText($content);
+    is_array($content) ? $text->setCharcodes($content) : $text->setText($content);
     $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, 20, $y));
     $page->insertObject($text);
     return $text;

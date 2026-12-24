@@ -3493,6 +3493,37 @@ final class TextObject extends PageObject
     public function setText(string $text): void {}
 
     /**
+     * Replaces the object's text with raw character codes of its font, without any mapping from
+     * Unicode.
+     *
+     * @param int[] $charcodes
+     * @throws \TypeError when $charcodes contains anything but int
+     * @throws \ValueError when $charcodes is empty, or a code is not between 0 and 4294967295
+     * @throws MemoryException when the codes would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setCharcodes(array $charcodes): void {}
+
+    /**
+     * Places each character after the first at an offset from the object's origin, in text space
+     * along the direction of the text. Set the text first: replacing it resets the positions.
+     * Existing text with character or word spacing (Tc, Tw) is saved with other positions.
+     *
+     * @param float[] $positions one offset fewer than the object has characters
+     * @throws \TypeError when $positions contains anything but int or float
+     * @throws \ValueError when $positions is empty, or a position is not finite or does not fit in a
+     *         32-bit float
+     * @throws MemoryException when the positions would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit,
+     *         which includes a wrong number of positions
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setPositions(array $positions): void {}
+
+    /**
      * Sets the object's font size in points.
      *
      * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float

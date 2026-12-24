@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 5730e1e60cfae766a25ad2e4dd3ba52c6020757a */
+ * Stub hash: cfca514871c5492f4401f6d6f88f4d33dc7da479 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -857,6 +857,14 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setText,
 	ZEND_ARG_TYPE_INFO(0, text, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setCharcodes, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, charcodes, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setPositions, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, positions, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setFontSize, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, fontSize, IS_DOUBLE, 0)
 ZEND_END_ARG_INFO()
@@ -1251,6 +1259,8 @@ ZEND_METHOD(Pdfium_TextObject, renderMode);
 ZEND_METHOD(Pdfium_TextObject, renderedBitmap);
 ZEND_METHOD(Pdfium_TextObject, font);
 ZEND_METHOD(Pdfium_TextObject, setText);
+ZEND_METHOD(Pdfium_TextObject, setCharcodes);
+ZEND_METHOD(Pdfium_TextObject, setPositions);
 ZEND_METHOD(Pdfium_TextObject, setFontSize);
 ZEND_METHOD(Pdfium_TextObject, setRenderMode);
 ZEND_METHOD(Pdfium_Font, standard);
@@ -1697,6 +1707,8 @@ static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 	ZEND_ME(Pdfium_TextObject, renderedBitmap, arginfo_class_Pdfium_TextObject_renderedBitmap, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, font, arginfo_class_Pdfium_TextObject_font, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, setText, arginfo_class_Pdfium_TextObject_setText, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setCharcodes, arginfo_class_Pdfium_TextObject_setCharcodes, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setPositions, arginfo_class_Pdfium_TextObject_setPositions, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, setFontSize, arginfo_class_Pdfium_TextObject_setFontSize, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, setRenderMode, arginfo_class_Pdfium_TextObject_setRenderMode, ZEND_ACC_PUBLIC)
 	ZEND_FE_END

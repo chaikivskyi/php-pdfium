@@ -281,6 +281,111 @@ ZEND_METHOD(Pdfium_TextObject, setText)
 	pdfium_page_object_edit_done(r, ok, "text");
 }
 
+static void *number_list_alloc(HashTable *ht, size_t size, const char *what)
+{
+	size_t count = zend_hash_num_elements(ht);
+
+	if (!count) {
+		zend_argument_value_error(1, "must not be empty");
+		return NULL;
+	}
+	return pdfium_fits_or_throw(count * size, what) ? safe_emalloc(count, size, 0) : NULL;
+}
+
+static bool charcodes_read(HashTable *ht, uint32_t *codes)
+{
+	zval *zv;
+	size_t n = 0;
+
+	ZEND_HASH_FOREACH_VAL(ht, zv)
+	{
+		ZVAL_DEREF(zv);
+		if (Z_TYPE_P(zv) != IS_LONG) {
+			zend_argument_type_error(1, "must contain only int, %s given", zend_zval_type_name(zv));
+			return false;
+		}
+		if (Z_LVAL_P(zv) < 0 || (uint64_t) Z_LVAL_P(zv) > UINT32_MAX) {
+			zend_argument_value_error(1, "must contain only integers between 0 and 4294967295");
+			return false;
+		}
+		codes[n++] = (uint32_t) Z_LVAL_P(zv);
+	}
+	ZEND_HASH_FOREACH_END();
+	return true;
+}
+
+ZEND_METHOD(Pdfium_TextObject, setCharcodes)
+{
+	HashTable *ht;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_ARRAY_HT(ht)
+	ZEND_PARSE_PARAMETERS_END();
+	uint32_t *codes = number_list_alloc(ht, sizeof(*codes), "setting the character codes");
+
+	if (!codes) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = charcodes_read(ht, codes) ? pdfium_page_object_enter_edit(ZEND_THIS) : NULL;
+
+	if (!r) {
+		efree(codes);
+		RETURN_THROWS();
+	}
+	bool ok = FPDFText_SetCharcodes(r->obj, codes, zend_hash_num_elements(ht));
+
+	efree(codes);
+	pdfium_page_object_edit_done(r, ok, "character codes");
+}
+
+static bool positions_read(HashTable *ht, float *positions)
+{
+	zval *zv;
+	size_t n = 0;
+
+	ZEND_HASH_FOREACH_VAL(ht, zv)
+	{
+		ZVAL_DEREF(zv);
+		if (Z_TYPE_P(zv) != IS_LONG && Z_TYPE_P(zv) != IS_DOUBLE) {
+			zend_argument_type_error(1, "must contain only int or float, %s given", zend_zval_type_name(zv));
+			return false;
+		}
+		double d = zval_get_double(zv);
+
+		if (!zend_finite(d) || !pdfium_fits_float(d)) {
+			zend_argument_value_error(1, "must contain only numbers that are finite and fit in a 32-bit float");
+			return false;
+		}
+		positions[n++] = (float) d + 0.0f;
+	}
+	ZEND_HASH_FOREACH_END();
+	return true;
+}
+
+ZEND_METHOD(Pdfium_TextObject, setPositions)
+{
+	HashTable *ht;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_ARRAY_HT(ht)
+	ZEND_PARSE_PARAMETERS_END();
+	float *positions = number_list_alloc(ht, sizeof(*positions), "setting the character positions");
+
+	if (!positions) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = positions_read(ht, positions) ? pdfium_page_object_enter_edit(ZEND_THIS) : NULL;
+
+	if (!r) {
+		efree(positions);
+		RETURN_THROWS();
+	}
+	bool ok = FPDFText_SetPositions(r->obj, positions, zend_hash_num_elements(ht));
+
+	efree(positions);
+	pdfium_page_object_edit_done(r, ok, "character positions");
+}
+
 ZEND_METHOD(Pdfium_TextObject, setFontSize)
 {
 	double size;
