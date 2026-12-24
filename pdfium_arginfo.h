@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: f13b6c32330103f4d516a5a8fb268d56ce15df65 */
+ * Stub hash: 805aa876f1134ef1d85d744519926b9c49cc64ca */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -847,6 +847,25 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_font, 0, 0, Pdfium\\Font, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_standard, 0, 2, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_load, 0, 3, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, data, IS_STRING, 0)
+	ZEND_ARG_OBJ_INFO(0, type, Pdfium\\FontType, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, cid, _IS_BOOL, 0, "true")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_loadCidType2, 0, 4, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, data, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, toUnicodeCMap, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, cidToGidMap, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Font___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Font_baseName arginfo_class_Pdfium_Document_language
@@ -1212,6 +1231,9 @@ ZEND_METHOD(Pdfium_TextObject, fontSize);
 ZEND_METHOD(Pdfium_TextObject, renderMode);
 ZEND_METHOD(Pdfium_TextObject, renderedBitmap);
 ZEND_METHOD(Pdfium_TextObject, font);
+ZEND_METHOD(Pdfium_Font, standard);
+ZEND_METHOD(Pdfium_Font, load);
+ZEND_METHOD(Pdfium_Font, loadCidType2);
 ZEND_METHOD(Pdfium_Font, __construct);
 ZEND_METHOD(Pdfium_Font, baseName);
 ZEND_METHOD(Pdfium_Font, familyName);
@@ -1655,6 +1677,9 @@ static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_Font_methods[] = {
+	ZEND_ME(Pdfium_Font, standard, arginfo_class_Pdfium_Font_standard, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Font, load, arginfo_class_Pdfium_Font_load, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Font, loadCidType2, arginfo_class_Pdfium_Font_loadCidType2, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Font, __construct, arginfo_class_Pdfium_Font___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_Font, baseName, arginfo_class_Pdfium_Font_baseName, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Font, familyName, arginfo_class_Pdfium_Font_familyName, ZEND_ACC_PUBLIC)
@@ -3508,6 +3533,17 @@ static zend_class_entry *register_class_Pdfium_TextObject(zend_class_entry *clas
 	class_entry = zend_register_internal_class_ex(&ce, class_entry_Pdfium_PageObject);
 	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FontType(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FontType", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Type1", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "TrueType", NULL);
 
 	return class_entry;
 }

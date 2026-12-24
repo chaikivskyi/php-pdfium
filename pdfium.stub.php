@@ -3468,15 +3468,63 @@ final class TextObject extends PageObject
 }
 
 /**
- * A font used by a TextObject. It keeps that object's handle alive, and becomes unusable if its
- * page is deleted, clipped or flattened, its position is unknown, or inserting the text object (or
- * an enclosing form XObject) fails.
+ * The format of the font program passed to Font::load().
+ */
+enum FontType
+{
+    case Type1;
+    case TrueType;
+}
+
+/**
+ * A font loaded into a Document, or used by a TextObject. A loaded font keeps its document alive and
+ * does not depend on any page. A font from TextObject::font() keeps that object's handle alive, and
+ * becomes unusable if its page is deleted, clipped or flattened, its position is unknown, or
+ * inserting the text object (or an enclosing form XObject) fails.
  *
  * @strict-properties
  * @not-serializable
  */
 final class Font
 {
+    /**
+     * Loads one of the 14 standard fonts, such as "Helvetica-Bold", without embedding it. PDFium
+     * also accepts some aliases: "Arial" gives Helvetica.
+     *
+     * @throws \ValueError when $name contains a null byte
+     * @throws PdfiumException when PDFium does not know the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function standard(Document $document, string $name): Font {}
+
+    /**
+     * Embeds a font program in $document. PDFium copies $data outside memory_limit and does not
+     * check that it matches $type.
+     *
+     * @param bool $cid true makes every character of the font usable, but characters that share a
+     *        glyph, often the space and hyphen, read back as one of them; false is for Type 1
+     *        fonts, which other viewers misread with true, and for plain ASCII text in TrueType fonts:
+     *        it gets the apostrophe and backtick wrong, and loses accented letters and most other
+     *        characters without an error
+     * @throws \ValueError when $data is empty or is 4 GiB or more
+     * @throws FormatException when PDFium cannot load the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function load(Document $document, string $data, FontType $type, bool $cid = true): Font {}
+
+    /**
+     * Embeds a TrueType font program as a CIDFontType2 font with your own ToUnicode CMap and
+     * CIDToGIDMap instead of generated ones.
+     *
+     * @param string $toUnicodeCMap the CMap program that maps character codes to Unicode
+     * @param string $cidToGidMap two big-endian bytes per CID: its glyph index
+     * @throws \ValueError when an argument is empty, $data or $cidToGidMap is 4 GiB or more,
+     *         $toUnicodeCMap contains a null byte, or $cidToGidMap has an odd number of bytes
+     * @throws FormatException when PDFium cannot load the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function loadCidType2(Document $document, string $data, string $toUnicodeCMap, string $cidToGidMap): Font {}
+
     /**
      * ISO 32000-1 Table 123: all glyphs have the same width.
      *

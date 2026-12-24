@@ -4,7 +4,9 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
+#include "zend_enum.h"
 #include "zend_exceptions.h"
+#include <string.h>
 
 ZEND_METHOD(Pdfium_Font, __construct)
 {
@@ -17,11 +19,32 @@ void pdfium_font_free_obj(zend_object *obj)
 
 	if (f->rec) {
 		pdfium_object_record_release(f->rec);
+	} else if (f->font) {
+		pdfium_enter_wait();
+		FPDFFont_Close(f->font);
+		pdfium_leave();
+	}
+	if (f->h) {
+		pdfium_doc_handle_release(f->h);
 	}
 	zend_object_std_dtor(obj);
 }
 
-static FPDF_FONT font_enter(zval *self)
+void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_object_record *rec)
+{
+	object_init_ex(out, pdfium_ce_font);
+	pdfium_font *f = pdfium_font_from_obj(Z_OBJ_P(out));
+
+	f->font = font;
+	f->h = h;
+	pdfium_doc_handle_addref(h);
+	if (rec) {
+		f->rec = rec;
+		pdfium_object_record_addref(rec);
+	}
+}
+
+FPDF_FONT pdfium_font_enter(zval *self)
 {
 	pdfium_font *f = pdfium_font_from_obj(Z_OBJ_P(self));
 
@@ -29,7 +52,121 @@ static FPDF_FONT font_enter(zval *self)
 		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(self)->name));
 		return NULL;
 	}
-	return pdfium_object_record_enter(f->rec, "font", "its text object") ? f->font : NULL;
+	bool entered = f->rec ? pdfium_object_record_enter(f->rec, "font", "its text object") : pdfium_enter();
+
+	return entered ? f->font : NULL;
+}
+
+bool pdfium_font_size_arg(double size, uint32_t arg, float *out)
+{
+	if (!zend_finite(size) || size < 0.0 || !pdfium_fits_float(size)) {
+		zend_argument_value_error(arg, "must be finite, not negative, and fit in a 32-bit float");
+		return false;
+	}
+	*out = (float) size + 0.0f;
+	return true;
+}
+
+static void font_loaded_return(zval *return_value, pdfium_doc_handle *h, FPDF_FONT font, zend_class_entry *error_ce,
+	const char *error)
+{
+	pdfium_leave();
+	if (!font) {
+		zend_throw_exception(error_ce, error, 0);
+		RETURN_THROWS();
+	}
+	pdfium_font_init(return_value, h, font, NULL);
+}
+
+static bool font_bytes_arg(const zend_string *s, uint32_t arg)
+{
+	if (!ZSTR_LEN(s)) {
+		zend_argument_value_error(arg, "must not be empty");
+		return false;
+	}
+	if ((uint64_t) ZSTR_LEN(s) > UINT32_MAX) {
+		zend_argument_value_error(arg, "must be less than 4 GiB");
+		return false;
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Font, standard)
+{
+	zval *zdoc;
+	zend_string *name;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_OBJECT_OF_CLASS(zdoc, pdfium_ce_document)
+	Z_PARAM_PATH_STR(name)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_doc_handle *h = pdfium_this_document(zdoc);
+
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_FONT font = FPDFText_LoadStandardFont(h->doc, ZSTR_VAL(name));
+
+	font_loaded_return(return_value, h, font, pdfium_ce_exception, "Cannot load the standard font");
+}
+
+ZEND_METHOD(Pdfium_Font, load)
+{
+	zval *zdoc;
+	zend_string *data;
+	zend_object *type;
+	bool cid = true;
+
+	ZEND_PARSE_PARAMETERS_START(3, 4)
+	Z_PARAM_OBJECT_OF_CLASS(zdoc, pdfium_ce_document)
+	Z_PARAM_STR(data)
+	Z_PARAM_OBJ_OF_CLASS(type, pdfium_ce_font_type)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(cid)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!font_bytes_arg(data, 2)) {
+		RETURN_THROWS();
+	}
+	pdfium_doc_handle *h = pdfium_this_document(zdoc);
+	int fpdf_type = zend_string_equals_literal(Z_STR_P(zend_enum_fetch_case_name(type)), "Type1") ? FPDF_FONT_TYPE1
+																								  : FPDF_FONT_TRUETYPE;
+
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_FONT font =
+		FPDFText_LoadFont(h->doc, (const uint8_t *) ZSTR_VAL(data), (uint32_t) ZSTR_LEN(data), fpdf_type, cid);
+
+	font_loaded_return(return_value, h, font, pdfium_ce_format_exception, "Cannot load the font");
+}
+
+ZEND_METHOD(Pdfium_Font, loadCidType2)
+{
+	zval *zdoc;
+	zend_string *data, *cmap, *map;
+
+	ZEND_PARSE_PARAMETERS_START(4, 4)
+	Z_PARAM_OBJECT_OF_CLASS(zdoc, pdfium_ce_document)
+	Z_PARAM_STR(data)
+	Z_PARAM_PATH_STR(cmap)
+	Z_PARAM_STR(map)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!font_bytes_arg(data, 2) || !font_bytes_arg(cmap, 3) || !font_bytes_arg(map, 4)) {
+		RETURN_THROWS();
+	}
+	if (ZSTR_LEN(map) % 2) {
+		zend_argument_value_error(4, "must have an even number of bytes");
+		RETURN_THROWS();
+	}
+	pdfium_doc_handle *h = pdfium_this_document(zdoc);
+
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	FPDF_FONT font = FPDFText_LoadCidType2Font(h->doc, (const uint8_t *) ZSTR_VAL(data), (uint32_t) ZSTR_LEN(data),
+		ZSTR_VAL(cmap), (const uint8_t *) ZSTR_VAL(map), (uint32_t) ZSTR_LEN(map));
+
+	font_loaded_return(return_value, h, font, pdfium_ce_format_exception, "Cannot load the font");
 }
 
 typedef size_t (*font_name_getter)(FPDF_FONT font, char *buffer, size_t length);
@@ -38,7 +175,7 @@ static void font_name_return(INTERNAL_FUNCTION_PARAMETERS, font_name_getter get,
 	const char *fail_what)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -93,7 +230,7 @@ ZEND_METHOD(Pdfium_Font, familyName)
 ZEND_METHOD(Pdfium_Font, isEmbedded)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -111,7 +248,7 @@ ZEND_METHOD(Pdfium_Font, isEmbedded)
 ZEND_METHOD(Pdfium_Font, data)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -144,7 +281,7 @@ ZEND_METHOD(Pdfium_Font, data)
 ZEND_METHOD(Pdfium_Font, flags)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -162,7 +299,7 @@ ZEND_METHOD(Pdfium_Font, flags)
 ZEND_METHOD(Pdfium_Font, weight)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -181,7 +318,7 @@ ZEND_METHOD(Pdfium_Font, italicAngle)
 	int angle = 0;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -195,16 +332,6 @@ ZEND_METHOD(Pdfium_Font, italicAngle)
 	RETURN_LONG(angle);
 }
 
-static bool font_size_arg(double size, uint32_t arg, float *out)
-{
-	if (!zend_finite(size) || size < 0.0 || !pdfium_fits_float(size)) {
-		zend_argument_value_error(arg, "must be finite, not negative, and fit in a 32-bit float");
-		return false;
-	}
-	*out = (float) size + 0.0f;
-	return true;
-}
-
 typedef FPDF_BOOL (*font_metric_getter)(FPDF_FONT font, float font_size, float *out);
 
 static void font_metric_return(INTERNAL_FUNCTION_PARAMETERS, font_metric_getter get)
@@ -215,10 +342,10 @@ static void font_metric_return(INTERNAL_FUNCTION_PARAMETERS, font_metric_getter 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 	Z_PARAM_DOUBLE(size)
 	ZEND_PARSE_PARAMETERS_END();
-	if (!font_size_arg(size, 1, &fsize)) {
+	if (!pdfium_font_size_arg(size, 1, &fsize)) {
 		RETURN_THROWS();
 	}
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -253,10 +380,10 @@ ZEND_METHOD(Pdfium_Font, glyphWidth)
 	Z_PARAM_STR(ch)
 	Z_PARAM_DOUBLE(size)
 	ZEND_PARSE_PARAMETERS_END();
-	if (!pdfium_utf8_single_char_arg(ch, 1, &cp) || !font_size_arg(size, 2, &fsize)) {
+	if (!pdfium_utf8_single_char_arg(ch, 1, &cp) || !pdfium_font_size_arg(size, 2, &fsize)) {
 		RETURN_THROWS();
 	}
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();
@@ -286,7 +413,7 @@ ZEND_METHOD(Pdfium_Font, glyphPath)
 	if (!pdfium_utf8_single_char_arg(ch, 1, &cp)) {
 		RETURN_THROWS();
 	}
-	FPDF_FONT font = font_enter(ZEND_THIS);
+	FPDF_FONT font = pdfium_font_enter(ZEND_THIS);
 
 	if (!font) {
 		RETURN_THROWS();

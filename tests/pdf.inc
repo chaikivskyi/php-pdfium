@@ -143,6 +143,17 @@ function font_pdf(string $baseFont): string
     ]);
 }
 
+function to_unicode_cmap(array $map): string
+{
+    $chars = '';
+    foreach ($map as $code => $cp) {
+        $chars .= sprintf("<%04X> <%04X>\n", $code, $cp);
+    }
+    return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Test def\n/CMapType 2 def\n"
+        . "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+        . count($map) . " beginbfchar\n{$chars}endbfchar\nendcmap\nend\nend\n";
+}
+
 function js_pdf(string $names, array $extra): string
 {
     return nav_pdf("/Names << /JavaScript << /Names [$names] >> >>", $extra);
@@ -522,6 +533,11 @@ function expect_throws(string $label, string $class, callable $fn, ?string $subs
         $ok = $e instanceof $class && ($substr === null || str_contains($e->getMessage(), $substr));
         echo "$label: ", $ok ? 'ok' : $e::class . ': ' . $e->getMessage(), "\n";
     }
+}
+
+function font_file(string $name = 'PdfiumTestText.ttf'): string
+{
+    return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
 }
 
 function expect_oom(

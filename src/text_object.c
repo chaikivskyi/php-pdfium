@@ -215,10 +215,5 @@ ZEND_METHOD(Pdfium_TextObject, font)
 		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the text object's font", 0);
 		RETURN_THROWS();
 	}
-	object_init_ex(return_value, pdfium_ce_font);
-	pdfium_font *f = pdfium_font_from_obj(Z_OBJ_P(return_value));
-
-	f->font = font;
-	f->rec = r;
-	pdfium_object_record_addref(r);
+	pdfium_font_init(return_value, r->h, font, r);
 }

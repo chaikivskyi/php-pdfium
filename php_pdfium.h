@@ -151,6 +151,7 @@ typedef struct {
 } pdfium_page_object;
 typedef struct {
 	FPDF_FONT font;
+	pdfium_doc_handle *h;
 	pdfium_object_record *rec;
 	zend_object std;
 } pdfium_font;
@@ -194,6 +195,7 @@ extern zend_class_entry *pdfium_ce_page_object;
 extern zend_class_entry *pdfium_ce_text_object;
 extern zend_class_entry *pdfium_ce_text_render_mode;
 extern zend_class_entry *pdfium_ce_font;
+extern zend_class_entry *pdfium_ce_font_type;
 extern zend_class_entry *pdfium_ce_path_object;
 extern zend_class_entry *pdfium_ce_image_object;
 extern zend_class_entry *pdfium_ce_color_space;
@@ -458,6 +460,9 @@ bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
 void pdfium_font_free_obj(zend_object *obj);
+void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_object_record *rec);
+FPDF_FONT pdfium_font_enter(zval *self);
+bool pdfium_font_size_arg(double size, uint32_t arg, float *out);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);

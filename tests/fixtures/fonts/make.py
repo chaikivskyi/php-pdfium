@@ -1,4 +1,5 @@
 import os
+import random
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -26,7 +27,35 @@ def build(family, path):
     fb.setupPost()
     fb.save(path)
 
+
+def scribble(rng):
+    pen = TTGlyphPen(None)
+    pen.moveTo((0, 0))
+    for _ in range(39):
+        pen.lineTo((rng.randrange(600), rng.randrange(800)))
+    pen.closePath()
+    return pen.glyph()
+
+
+def build_text(family, path):
+    rng = random.Random(0)
+    codes = [*range(0x20, 0x7F), *range(0x400, 0x460), 0x1F600]
+    names = {code: f"u{code:04X}" for code in codes}
+    order = [".notdef", *names.values()]
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(names)
+    fb.setupGlyf({name: square(0) if name in (".notdef", names[0x20]) else scribble(rng) for name in order})
+    fb.setupHorizontalMetrics({name: (600, 0) for name in order})
+    fb.setupHorizontalHeader(ascent=800, descent=-200)
+    fb.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family})
+    fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
+    fb.setupPost()
+    fb.save(path)
+
+
 here = os.path.dirname(os.path.abspath(__file__))
 build("PdfiumTestSquare", os.path.join(here, "PdfiumTestSquare.ttf"))
 os.makedirs(os.path.join(here, "..", "fonts-standard"), exist_ok=True)
 build("Arial", os.path.join(here, "..", "fonts-standard", "Arial.ttf"))
+build_text("PdfiumTestText", os.path.join(here, "PdfiumTestText.ttf"))
