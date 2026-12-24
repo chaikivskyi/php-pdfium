@@ -63,6 +63,13 @@ others as follows:
        with :php:meth:`ImageObject::setBitmap`, :php:meth:`ImageObject::loadJpegString` or
        :php:meth:`ImageObject::loadJpegFile`, and insert it with :php:meth:`Page::insertObject`, or
        get existing ones from a page.
+   * - :php:class:`Font`
+     - Load it into a document with :php:meth:`Font::standard`, :php:meth:`Font::load` or
+       :php:meth:`Font::loadCidType2`, or get it from a text object.
+   * - :php:class:`TextObject`
+     - Create detached text with :php:meth:`TextObject::create`, fill it with
+       :php:meth:`TextObject::setText`, and insert it with :php:meth:`Page::insertObject`, or get
+       existing ones from a page.
    * - Everything else
      - Get it from the document.
 
@@ -767,7 +774,7 @@ Documents
       :throws PdfiumException: PDFium cannot copy the pages, or write an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null) -> string
+   .. php:method:: toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false) -> string
 
       Returns the whole document as a PDF file in a string: a full copy, unless ``$incremental``
       is ``true``.
@@ -780,6 +787,9 @@ Documents
       :param ?int $version: PDF header version from ``10`` (1.0) to ``17`` (1.7); ``null`` lets
          PDFium choose, and out-of-range values are ignored. Ignored on incremental saves; see
          :ref:`pdfium-defaults`.
+      :param bool $subsetFonts: ``true`` embeds only the glyphs used from fonts loaded since the
+         document was opened. Do not use it on a document with copied pages: PDFium can damage
+         their text. See :ref:`font-subsetting`.
       :rtype: string
       :throws \\ValueError: ``$version`` does not fit a 32-bit integer.
       :throws MemoryException: The result would not fit under ``memory_limit``.
@@ -789,7 +799,7 @@ Documents
       :throws PdfiumException: PDFium cannot write the document or an edited page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
-   .. php:method:: save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null) -> void
+   .. php:method:: save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false) -> void
 
       Writes :php:meth:`toString` to a file, replacing it if it exists. Stream wrappers and
       ``open_basedir`` work here.
@@ -801,6 +811,7 @@ Documents
       :param bool $removeSecurity: Same as :php:meth:`toString`.
       :param bool $incremental: Same as :php:meth:`toString`; see :ref:`pdfium-defaults`.
       :param ?int $version: Same as :php:meth:`toString`; see :ref:`pdfium-defaults`.
+      :param bool $subsetFonts: Same as :php:meth:`toString`; see :ref:`font-subsetting`.
       :throws \\ValueError: The path is empty or contains a NUL byte, or ``$version`` does not fit
          a 32-bit integer.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
@@ -1494,9 +1505,9 @@ Pages
    .. php:method:: insertObject(PageObject $object, ?int $index = null) -> void
 
       Puts a detached object (a removed object from any page of this document, or a newly created
-      :php:class:`PathObject` or :php:class:`ImageObject`) on this page at ``$index`` in drawing
-      order. Later objects move up one index. A newly created ``PathObject`` becomes bound to this
-      document once inserted; a newly created ``ImageObject`` is already bound to its document.
+      :php:class:`PathObject`, :php:class:`ImageObject` or :php:class:`TextObject`) on this page at
+      ``$index`` in drawing order. Later objects move up one index. A newly created ``PathObject``
+      becomes bound to this document once inserted; the other two already are bound to theirs.
 
       :param PageObject $object: A detached object: :php:meth:`PageObject::isDetached` is
          ``true``.
@@ -1504,8 +1515,8 @@ Pages
          on top (drawn last).
       :throws \\ValueError: The object is not detached, belongs to another document, or the index
          is out of range.
-      :throws MemoryException: The object is a newly created ``PathObject`` or ``ImageObject`` and
-         the document's object table would not fit under ``memory_limit``.
+      :throws MemoryException: The object is newly created and the document's object table would not
+         fit under ``memory_limit``.
       :throws FormatException: PDFium cannot read the page's object list.
       :throws PdfiumException: The object is gone, the page is deleted or its position unknown,
          another ``Page`` refuses the edit (see :ref:`page-copies`), or PDFium cannot insert the
@@ -1649,11 +1660,10 @@ Page objects
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
    :php:meth:`Page::removeObject`, :php:meth:`TextPage::textObject`,
    :php:meth:`FormXObject::objects`, :php:meth:`FormXObject::object`,
-   :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect` or
-   :php:meth:`ImageObject::create`. It is abstract: ``new``
-   does not work, and an object is one of the six subclasses below. An object on a page keeps its
-   page and document alive; a removed object or a newly created ``ImageObject`` keeps its document
-   alive; a newly created ``PathObject`` keeps neither alive until inserted.
+   :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
+   :php:meth:`ImageObject::create` or :php:meth:`TextObject::create`. It is abstract: ``new``
+   does not work, and an object is one of the six subclasses below. See
+   :ref:`page-objects` for what an object keeps alive.
 
    Each call that lists objects returns new ones, so two objects for the same content are not
    ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
@@ -1925,8 +1935,9 @@ Page objects
    .. php:method:: isDetached() -> bool
 
       Returns whether the object is detached: newly created (:php:meth:`PathObject::create`,
-      :php:meth:`PathObject::fromRect`, :php:meth:`ImageObject::create`) or removed
-      (:php:meth:`remove`, :php:meth:`Page::removeObject`) and not inserted onto a page.
+      :php:meth:`PathObject::fromRect`, :php:meth:`ImageObject::create`,
+      :php:meth:`TextObject::create`) or removed (:php:meth:`remove`,
+      :php:meth:`Page::removeObject`) and not inserted onto a page.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
@@ -1990,8 +2001,92 @@ Page objects
 
 .. php:class:: TextObject
 
-   A text object. Extends :php:class:`PageObject`. See :ref:`page-objects` for text caching,
+   A text object. Extends :php:class:`PageObject`. Text from :php:meth:`create` starts detached and
+   empty; fill it with :php:meth:`setText` and position it with :php:meth:`~PageObject::setMatrix`.
+   See :ref:`writing-text` for fonts and lost characters, and :ref:`page-objects` for text caching,
    detached objects and bitmap limits.
+
+   .. php:staticmethod:: create(Document $document, Font $font, float $fontSize) -> TextObject
+
+      Creates a detached text object without text, bound to ``$document``. It keeps ``$document``
+      alive, but you can free ``$font`` right away.
+
+      :param Document $document: The document that owns the text object.
+      :param Font $font: A font loaded into ``$document``, or one that a text object of
+         ``$document`` uses.
+      :param float $fontSize: Size in points. ``0`` and negative sizes are accepted.
+      :rtype: TextObject
+      :throws \\ValueError: ``$font`` belongs to another document, or ``$fontSize`` is not finite or
+         does not fit in a 32-bit float.
+      :throws MemoryException: PDFium cannot create the text object.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setText(string $text) -> void
+
+      Replaces the object's text, encoded with its own font. Characters the font lacks are lost
+      without an error, and an ``ActualText`` entry in :php:meth:`PageObject::marks` keeps the old
+      text; see :ref:`writing-text`.
+
+      :param string $text: UTF-8 text.
+      :throws \\ValueError: ``$text`` is empty, is not valid UTF-8, or contains a NUL byte.
+      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws UnsupportedException: The text is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setCharcodes(array $charcodes) -> void
+
+      Replaces the object's text with raw character codes of its font, without any mapping from
+      Unicode. Use it with :php:meth:`Font::loadCidType2`.
+
+      :param list<int> $charcodes: Codes from ``0`` to ``4294967295``.
+      :throws \\TypeError: ``$charcodes`` contains anything but ``int``.
+      :throws \\ValueError: ``$charcodes`` is empty, or a code is out of range.
+      :throws MemoryException: The codes would not fit under ``memory_limit``.
+      :throws UnsupportedException: The text is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setPositions(array $positions) -> void
+
+      Places each character after the first at an offset from the object's origin, before its matrix
+      applies, along the direction of the text. Set the text first, as replacing it resets the
+      positions. Existing text with character or word spacing is saved with other positions; see
+      :ref:`writing-text`.
+
+      :param list<float> $positions: One offset fewer than the object has characters.
+      :throws \\TypeError: ``$positions`` contains anything but ``int`` or ``float``.
+      :throws \\ValueError: ``$positions`` is empty, or a position is not finite or does not fit in a
+         32-bit float.
+      :throws MemoryException: The positions would not fit under ``memory_limit``.
+      :throws UnsupportedException: The text is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit,
+         which includes a wrong number of positions.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setFontSize(float $fontSize) -> void
+
+      Sets the object's font size.
+
+      :param float $fontSize: Size in points, ``0`` or more.
+      :throws \\ValueError: ``$fontSize`` is not finite, is negative, or does not fit in a 32-bit
+         float.
+      :throws UnsupportedException: The text is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setRenderMode(TextRenderMode $mode) -> void
+
+      Sets the object's text rendering mode. A page with active text in a clip mode cannot be
+      saved, and leaving a clip mode drops the clip; see :ref:`page-write-back`. For the stroke
+      modes, see :ref:`writing-text`.
+
+      :param TextRenderMode $mode: Any case but ``Unknown``.
+      :throws \\ValueError: ``$mode`` is ``TextRenderMode::Unknown``.
+      :throws UnsupportedException: The text is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: rotatedBounds() -> Quad
 
@@ -2060,8 +2155,8 @@ Page objects
 
 .. php:class:: TextRenderMode
 
-   An enum of text rendering modes returned by :php:meth:`TextObject::renderMode`, matching
-   PDFium's ``FPDF_TEXTRENDERMODE_*`` constants.
+   An enum of text rendering modes for :php:meth:`TextObject::renderMode` and
+   :php:meth:`TextObject::setRenderMode`, matching PDFium's ``FPDF_TEXTRENDERMODE_*`` constants.
 
    .. list-table::
       :header-rows: 1
@@ -2089,11 +2184,60 @@ Page objects
         - Add text to the clip path without drawing (``7 Tr``).
 
 
+.. php:class:: FontType
+
+   An enum of font program formats for :php:meth:`Font::load`, with the cases ``Type1`` and
+   ``TrueType``. Use ``TrueType`` for OpenType fonts (``.otf``) too: with ``Type1`` they load, but
+   cannot be subset.
+
+
 .. php:class:: Font
 
-   A font used by a :php:class:`TextObject`. It keeps that object's handle alive, even after
-   removal, and throws :php:exc:`PdfiumException` once invalidated; see :ref:`lifetimes` and
-   :ref:`page-objects`.
+   A font loaded into a :php:class:`Document`, or used by a :php:class:`TextObject`. A loaded font
+   depends on no page. A font from :php:meth:`TextObject::font` keeps that object's handle alive,
+   even after removal, and throws :php:exc:`PdfiumException` once invalidated; see
+   :ref:`lifetimes` and :ref:`page-objects`.
+
+   .. php:staticmethod:: standard(Document $document, string $name) -> Font
+
+      Loads one of the 14 standard fonts, such as ``Helvetica-Bold``, without embedding it. PDFium
+      also accepts some aliases: ``Arial`` gives Helvetica.
+
+      :param Document $document: The document to load the font into.
+      :param string $name: The font name, without spaces.
+      :rtype: Font
+      :throws \\ValueError: ``$name`` contains a NUL byte.
+      :throws PdfiumException: PDFium does not know the font.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:staticmethod:: load(Document $document, string $data, FontType $type, bool $cid = true) -> Font
+
+      Embeds a font program in ``$document``. See :ref:`writing-text` for which loader and ``$cid``
+      to use.
+
+      :param Document $document: The document to load the font into.
+      :param string $data: The bytes of the font file.
+      :param FontType $type: The format of ``$data``. PDFium does not check that they match.
+      :param bool $cid: ``true`` lets you write every character of the font up to ``U+FFFF``. Pass
+         ``false`` for Type 1 fonts; it loses most characters outside ASCII.
+      :rtype: Font
+      :throws \\ValueError: ``$data`` is empty or is 4 GiB or more.
+      :throws FormatException: PDFium cannot load the font.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:staticmethod:: loadCidType2(Document $document, string $data, string $toUnicodeCMap, string $cidToGidMap) -> Font
+
+      Embeds a TrueType font program with your own character mapping instead of a generated one.
+
+      :param Document $document: The document to load the font into.
+      :param string $data: The bytes of the font file.
+      :param string $toUnicodeCMap: The CMap program that maps character codes to Unicode.
+      :param string $cidToGidMap: Two big-endian bytes per CID: its glyph index.
+      :rtype: Font
+      :throws \\ValueError: A string is empty or is 4 GiB or more, ``$toUnicodeCMap`` contains a NUL
+         byte, or ``$cidToGidMap`` has an odd number of bytes.
+      :throws FormatException: PDFium cannot load the font.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
    The bits of :php:meth:`flags`, as defined by ISO 32000-1 Table 123:
 
@@ -5098,11 +5242,14 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    Also thrown on its own:
 
    - when PDFium cannot copy pages, edit pages, write a document, encode a bitmap, flatten a page,
-     set the document language, add, delete or change an attachment, or change an annotation;
+     set the document language, add, delete or change an attachment, or change an annotation or a
+     page object;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
    - when :php:meth:`Document::fromImages` cannot set an image bitmap or matrix, insert the image
      object, or generate page content;
    - when a :php:class:`FormField` cannot be read or changed;
+   - when :php:meth:`Font::standard` gets a name PDFium does not know;
+   - by :php:meth:`TextObject::text` on a detached object;
    - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
    - when :php:meth:`Attachment::contents` fails partway through reading a file;
@@ -5156,6 +5303,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      bitmap cannot be read;
    - a :php:class:`TextObject`'s text, font size, rendered bitmap or font, or a
      :php:class:`Font`'s base name, family name, embedded flag, font data or flags cannot be read;
+   - :php:meth:`Font::load` or :php:meth:`Font::loadCidType2` receives data PDFium cannot load as a
+     font;
    - :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
      :php:meth:`Bitmap::fromJpegString` or :php:meth:`Bitmap::fromJpegFile` receives invalid data,
      dimensions outside ``Bitmap`` limits, or an empty file (for the file methods);
@@ -5182,6 +5331,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:meth:`Document::merge` or :php:meth:`Document::nUp` gets an encrypted document without
      ``removeSecurity: true``;
    - :php:meth:`Page::addAnnotation` gets a type PDFium cannot create;
+   - you edit an object inside a :php:class:`FormXObject`;
+   - an edited page holds content PDFium cannot write back; see :ref:`page-write-back`;
    - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper.
 
 .. php:exception:: MemoryException
@@ -5189,17 +5340,18 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    The operation would go over ``memory_limit``. Thrown instead of PHP's fatal out-of-memory error.
    See :ref:`memory-limit`.
 
-   Also thrown when PDFium cannot create a document, a page, a path object, an image object, a
-   bitmap wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode
-   size overflows; raising ``memory_limit`` does not help then.
+   Also thrown when PDFium cannot create a document, a page, a path, image or text object, a bitmap
+   wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode size
+   overflows; raising ``memory_limit`` does not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
    :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
    :php:meth:`Document::insertPages` when it copies pages within one document,
    :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
-   :php:meth:`ImageObject::create`, :php:meth:`ImageObject::setBitmap`, :php:meth:`Page::clip`,
-   :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
-   :php:meth:`Bitmap::fromJpegString` and :php:meth:`Bitmap::fromJpegFile`.
+   :php:meth:`ImageObject::create`, :php:meth:`ImageObject::setBitmap`,
+   :php:meth:`TextObject::create`, :php:meth:`Page::clip`, :php:meth:`Bitmap::fromPngString`,
+   :php:meth:`Bitmap::fromPngFile`, :php:meth:`Bitmap::fromJpegString` and
+   :php:meth:`Bitmap::fromJpegFile`.
 
 .. php:exception:: BusyException
 

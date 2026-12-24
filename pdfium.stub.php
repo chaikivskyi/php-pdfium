@@ -1725,14 +1725,14 @@ final class Page
 
     /**
      * Puts a detached object (a removed object from any page of this document, or a newly created
-     * PathObject or ImageObject) on this page at $index in drawing order, or on top when $index is
-     * null. Later objects move up one index. A newly created PathObject becomes bound to this
-     * document once inserted; a newly created ImageObject is already bound to its document.
+     * PathObject, ImageObject or TextObject) on this page at $index in drawing order, or on top when
+     * $index is null. Later objects move up one index. A newly created PathObject becomes bound to
+     * this document once inserted; the other two already are bound to theirs.
      *
      * @throws \ValueError when $object is not detached, belongs to another document, or $index is
      *         outside 0..objectCount()
-     * @throws MemoryException when $object is a newly created PathObject or ImageObject and the
-     *         document's object table would not fit under memory_limit
+     * @throws MemoryException when $object is newly created and the document's object table would not
+     *         fit under memory_limit
      * @throws FormatException when the page's object list cannot be read
      * @throws PdfiumException when $object is gone, the page was deleted or its position is unknown,
      *         another Page refuses the edit, or PDFium cannot insert the object
@@ -3071,12 +3071,12 @@ enum BlendMode: string
 /**
  * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
  * from Page::objects(), Page::object(), Page::removeObject(), TextPage::textObject(),
- * FormXObject::objects(), FormXObject::object(), PathObject::create(), PathObject::fromRect() and
- * ImageObject::create();
- * they cannot be created with new. An object on a page keeps its page and document alive; a removed
- * object or a newly created ImageObject keeps its document alive; a newly created PathObject keeps
- * neither alive until inserted. Each listing returns new objects, so two for the same content are
- * not ==; compare what they read, such as bounds().
+ * FormXObject::objects(), FormXObject::object(), PathObject::create(), PathObject::fromRect(),
+ * ImageObject::create() and TextObject::create(); they cannot be created with new. An object on a
+ * page keeps its page and document alive; a removed object or a newly created ImageObject or
+ * TextObject keeps its document alive; a newly created PathObject keeps neither alive until
+ * inserted. Each listing returns new objects, so two for the same content are not ==; compare what
+ * they read, such as bounds().
  *
  * Edits reach the file when the page is written back, which can lose content or convert colours.
  * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
@@ -3332,8 +3332,8 @@ abstract class PageObject
 
     /**
      * Whether the object is detached: newly created (PathObject::create(), PathObject::fromRect(),
-     * ImageObject::create()) or removed (remove(), Page::removeObject()) and not inserted onto a
-     * page.
+     * ImageObject::create(), TextObject::create()) or removed (remove(), Page::removeObject()) and
+     * not inserted onto a page.
      *
      * @throws PdfiumException when the object is gone
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3554,7 +3554,7 @@ final class TextObject extends PageObject
 }
 
 /**
- * The format of the font program passed to Font::load().
+ * The format of the font program passed to Font::load(). TrueType also covers OpenType fonts (.otf).
  */
 enum FontType
 {
@@ -3604,8 +3604,8 @@ final class Font
      *
      * @param string $toUnicodeCMap the CMap program that maps character codes to Unicode
      * @param string $cidToGidMap two big-endian bytes per CID: its glyph index
-     * @throws \ValueError when an argument is empty, $data or $cidToGidMap is 4 GiB or more,
-     *         $toUnicodeCMap contains a null byte, or $cidToGidMap has an odd number of bytes
+     * @throws \ValueError when a string is empty or is 4 GiB or more, $toUnicodeCMap contains a
+     *         null byte, or $cidToGidMap has an odd number of bytes
      * @throws FormatException when PDFium cannot load the font
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */

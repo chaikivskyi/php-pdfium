@@ -18,7 +18,8 @@ alive:
 
 A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. A
 ``Font`` from :php:meth:`TextObject::font <Pdfium\\TextObject::font>` keeps its text object's
-handle alive, and therefore keeps the page (if still attached) and document alive. An
+handle alive, and therefore keeps the page (if still attached) and document alive. A ``Font`` from
+``Font::standard()``, ``load()`` or ``loadCidType2()`` keeps only its document alive. An
 ``Attachment`` from an annotation keeps that annotation alive. A document from ``fromString()``
 keeps its string in memory, and one from ``fromFile(lazy: true)`` keeps its file open.
 
@@ -540,6 +541,164 @@ The ini setting ``pdfium.font_paths`` lists the directories PDFium scans, separa
 In a container image with no fonts installed, copy the fonts your PDFs name into a directory and
 list it here. Including Arial, Times New Roman or Courier New also changes how Helvetica, Times or
 Courier text renders.
+
+
+.. _writing-text:
+
+Writing text
+------------
+
+Load a font into the document, create a :php:class:`TextObject <Pdfium\\TextObject>` with it, and
+insert that into a page. The extension does not wrap, align or shape text, and it does not fall back
+to another font.
+
+**Choosing a font.**
+   For most text, use a TrueType font and ``Font::load()`` with its defaults. The other loaders
+   suit these cases:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 34 32 34
+
+      * - Font and text
+        - Load it with
+        - Limits
+      * - TrueType, any text
+        - ``Font::load()``
+        - Characters that share a glyph can read back wrong; see **Shared glyphs** below.
+      * - TrueType, plain ASCII without apostrophes or backticks
+        - ``Font::load()`` with ``cid: false``
+        - Loses most other characters; see **Lost characters** below.
+      * - TrueType, any text that must read back exactly
+        - ``Font::loadCidType2()``
+        - You supply the character mapping and write with ``setCharcodes()``.
+      * - Symbol font, such as Wingdings
+        - ``Font::loadCidType2()``
+        - Same as above. ``Font::load()`` does not work: with ``cid: true`` you get empty boxes and
+          no text, and with ``cid: false`` the characters are drawn on top of each other, or as
+          empty boxes once you subset the font.
+      * - OpenType with CFF outlines (``.otf``)
+        - ``Font::load()`` with ``FontType::TrueType``
+        - With ``cid: false``, subsetting changes some characters, such as ``'`` into ``©``.
+      * - Type 1
+        - ``Font::load()`` with ``cid: false``
+        - Loses the same characters as TrueType with ``cid: false``. With ``cid: true``,
+          Poppler-based viewers show other letters.
+      * - One of the 14 standard fonts
+        - ``Font::standard()``
+        - Not embedded. Western European text only, except ``Symbol`` (Greek letters and
+          mathematical signs) and ``ZapfDingbats`` (signs such as ``✔``).
+
+**Lost characters.**
+   PDFium reports no error for a character it cannot write. With ``cid: true`` the character
+   disappears; with ``cid: false`` or a standard font it reads back as ``ÿ``, or disappears.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 30 70
+
+      * - Font
+        - Characters it loses
+      * - Any
+        - Characters the font does not have; those above ``U+FFFF``, such as emoji, even if it has
+          them; line breaks, tabs and other control characters.
+      * - ``Font::standard()``
+        - Everything outside Windows-1252, the Western European encoding. Also the no-break space
+          (``U+00A0``), common in formatted numbers, and the soft hyphen (``U+00AD``): replace them
+          first. ``Symbol`` and ``ZapfDingbats`` lose everything outside their own character sets,
+          including Latin letters.
+      * - ``cid: false``
+        - Almost all accented letters, other alphabets, and signs such as ``€`` and ``™``. The
+          apostrophe and backtick get the wrong width, and other viewers can draw them as ``©`` and
+          ``¡``.
+
+   To check your text, save the document, open the result and compare its ``text()`` with what you
+   set. Look at the page too: a character can read back right but be drawn blank.
+
+**Shared glyphs.**
+   Many fonts draw two characters with one glyph. Arial and Calibri do so for the space and the
+   no-break space, and for the hyphen and the soft hyphen; Arial also for the semicolon and the
+   Greek question mark. With ``cid: true``, PDFium can read such a character back as the other one,
+   or drop it. The page looks right, but searching for or copying ``A-B`` fails.
+
+**Fonts with the same name.**
+   PDFium tells the fonts of a page apart by name and type only. If two different fonts share both,
+   writing the page gives the second one's text the first one's encoding, and it can turn into other
+   characters. This happens with:
+
+   - two versions of one font;
+   - one font loaded with both ``load()`` and ``loadCidType2()``;
+   - ``Font::standard($doc, 'Helvetica')`` on a page that already has Helvetica text in another
+     encoding, where accented letters change. Use a font from ``Font::load()`` there.
+
+   The change appears once the page is written. Before that, ``TextObject::text()`` returns the
+   right text.
+
+**Existing text.**
+   ``setText()`` on text already in a PDF uses that text's own font, which often holds only the
+   glyphs the document needed. If characters go missing, load the font again and create a new object
+   with it.
+
+**Replacement text.**
+   In a tagged PDF, text can carry an ``ActualText`` entry in ``PageObject::marks()``.
+   ``setText()`` and ``setCharcodes()`` do not change it: the page shows the new text, but
+   ``text()``, searching and copying still give the old one, also in the saved file. Remove such an
+   object and insert a new one from ``TextObject::create()``.
+
+**Character positions.**
+   A wide gap between characters placed with ``setPositions()`` reads back as a space.
+
+   On existing text with character or word spacing (``Tc``, ``Tw``), the saved file places the
+   characters short of the positions you set, by the spacing, although the edited ``Page`` shows
+   them right. No method reports the spacing, so place text with a new object from
+   ``TextObject::create()`` instead.
+
+**Outlined text.**
+   After ``setRenderMode()`` with ``Stroke`` or ``FillStroke`` on an object from ``create()``, call
+   ``setStrokeWidth()`` too. Until then ``render()`` leaves the outline out, although
+   ``strokeWidth()`` returns ``1.0`` and the saved file shows it.
+
+
+.. _font-subsetting:
+
+Font subsetting
+---------------
+
+``Font::load()`` and ``loadCidType2()`` embed the whole font, often hundreds of kilobytes. Pass
+``subsetFonts: true`` to ``save()`` or ``toString()`` to embed only the glyphs you used:
+
+.. code-block:: php
+
+   $doc->save('/tmp/stamped.pdf', subsetFonts: true);
+
+The ``Document`` keeps the whole font, so you can add more text and save again. Incremental saves
+work too.
+
+**Fonts it does not shrink.**
+   - fonts that were in the document when you opened it;
+   - fonts loaded with ``FontType::Type1``;
+   - a font you loaded that no text uses when you save, even if you ``unset()`` it;
+   - a second copy of a font on the same page. You get one when you load a file twice, or when the
+     page already holds the whole font from an earlier save. Reuse one ``Font``, and subset from the
+     first save on.
+
+**Copied pages.**
+   Do not subset a document that ``extractPages()``, ``merge()`` or ``nUp()`` returned, or one that
+   got pages from ``insertPages()``. PDFium counts every font in the copied pages as newly loaded
+   and damages existing text without an error: text in symbol fonts, and text that shares a font (see
+   **Fonts shared with other content** below).
+
+   To stamp such a document, save it whole, open the result, then load your font and subset.
+
+**Fonts shared with other content.**
+   When a page's own text and a form XObject, annotation appearance or tiling pattern use one newly
+   loaded font, PDFium keeps only the glyphs the page's own text needs. The rest of the text loses
+   its glyphs.
+
+**Stamping again.**
+   If you embedded a subset with ``cid: false``, load the font with ``cid: true`` the next time you
+   write on that page. With ``cid: false``, PDFium writes the new text with the old subset, and
+   missing characters are invisible although ``text()`` returns them.
 
 
 .. _text-positions:
@@ -1254,8 +1413,9 @@ Page objects
 :php:meth:`Page::objects <Pdfium\\Page::objects>` lists what a page's content draws: text, paths,
 images, shadings and form XObjects. They give a bounding box, a transformation matrix, colours,
 line style, tiling patterns, clip paths, transparency and the content marks they sit in, and can
-be edited; new paths and images can also be created with
-:php:class:`PathObject <Pdfium\\PathObject>` and :php:class:`ImageObject <Pdfium\\ImageObject>`.
+be edited. You can also create paths, images and text with
+:php:class:`PathObject <Pdfium\\PathObject>`, :php:class:`ImageObject <Pdfium\\ImageObject>` and
+:php:class:`TextObject <Pdfium\\TextObject>`.
 
 **Coordinates.**
    An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
@@ -1299,16 +1459,17 @@ be edited; new paths and images can also be created with
 
 **Text and fonts.**
    :php:class:`TextObject <Pdfium\\TextObject>` reads text strings, font sizes, rendering modes,
-   rendered bitmaps and :php:class:`Font <Pdfium\\Font>` handles:
+   rendered bitmaps and :php:class:`Font <Pdfium\\Font>` handles. To create or change text, see
+   :ref:`writing-text`.
 
    - ``TextObject::text()`` caches an internal ``FPDF_TEXTPAGE`` for one page per document, so
      reading every text object of a page loads its text once. Reading an object on another page
      closes it and loads that page's text, so go page by page rather than alternating between
      pages. Editing or rotating the page marks the cache stale, so the next ``text()`` call
      rebuilds it; write-back, reloading or freeing the page closes it immediately.
-   - A detached ``TextObject`` (removed from its page or inside a removed ``FormXObject``) has no
-     page to load text from, so ``text()`` throws ``PdfiumException``. An inactive object
-     (``setActive(false)``) returns ``""``.
+   - A detached ``TextObject`` (newly created, removed from its page or inside a removed
+     ``FormXObject``) has no page to load text from, so ``text()`` throws ``PdfiumException``. An
+     inactive object (``setActive(false)``) returns ``""``.
    - On PDFium ``chromium/8125``, ``FPDFTextObj_GetText()`` emits ``U+0002`` for joined hyphens
      and literal ``\002``, and ``U+FFFE`` for ``<FFFE>``. ``TextObject::text()`` normalises both:
      joined hyphens become ``"-"``, and other ``U+0002`` or ``U+FFFE`` characters are omitted to
@@ -1330,9 +1491,10 @@ be edited; new paths and images can also be created with
      the font size there. Multiply its coordinates by the font size to match ``Font::glyphWidth()``.
    - ``Font::glyphWidth()`` and ``Font::glyphPath()`` take a single valid UTF-8 character. PDFium
      maps it as a Unicode code point rather than a glyph index.
-   - A ``Font`` stays valid after its ``TextObject`` is removed and unset. While attached, it
-     throws ``PdfiumException`` once its page is deleted, clipped or flattened or its position is
-     unknown. It also throws if inserting its text object (or an enclosing form XObject) failed.
+   - A ``Font`` from ``font()`` stays valid after its ``TextObject`` is removed and unset. While
+     attached, it throws ``PdfiumException`` once its page is deleted, clipped or flattened or its
+     position is unknown. It also throws if inserting its text object (or an enclosing form XObject)
+     failed.
 
 **Paths.**
    ``PathObject::segments()`` returns logical :php:class:`PathSegment <Pdfium\\PathSegment>`
@@ -1447,8 +1609,8 @@ be edited; new paths and images can also be created with
 **Removing and moving.**
    ``PageObject::remove()`` and ``Page::removeObject()`` take an object off its page and leave it
    detached. ``Page::insertObject()`` puts a removed object back on any page of the same document,
-   or inserts a newly created ``PathObject`` (binding it to that document) or ``ImageObject``
-   (already bound to that document). See the example at
+   or inserts a newly created ``PathObject`` (binding it to that document), ``ImageObject`` or
+   ``TextObject`` (both already bound to that document). See the example at
    :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
 
    - After a remove or an insert, the indexes of later objects shift by one, while a list taken
@@ -1458,8 +1620,8 @@ be edited; new paths and images can also be created with
 
 **Lifetime.**
    An object on a page keeps its page and document alive; a removed object or a newly created
-   ``ImageObject`` keeps its document alive; a newly created ``PathObject`` keeps neither alive
-   until inserted. An object on a page follows its page through page edits, as the
+   ``ImageObject`` or ``TextObject`` keeps its document alive; a newly created ``PathObject`` keeps
+   neither alive until inserted. An object on a page follows its page through page edits, as the
    :php:class:`Page <Pdfium\\Page>` does:
 
    - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
@@ -1501,7 +1663,7 @@ be edited; new paths and images can also be created with
 
 **Not covered.**
    - The extension does not list the page objects inside an annotation.
-   - It does not create text, shading or form objects, move objects to another document or edit
+   - It does not create shading or form objects, move objects to another document or edit
      content marks.
    - It has no per-type reader for shadings (no shading definition).
 
@@ -1563,6 +1725,10 @@ rewritten.
    The call throws ``UnsupportedException`` naming the page and the content. Hidden objects do not
    count. Remove or hide those objects, or replace a pattern with ``setFillColor()`` or
    ``setStrokeColor()``.
+
+   Clipping text hides parts of the objects drawn after it. Once you remove it, hide it or give it
+   another mode with ``setRenderMode()``, the page can be written, but without that clip: the saved
+   file shows those objects in full, while ``render()`` on the edited ``Page`` still clips them.
 
 **Converted colours.**
    Every fill and stroke colour of an edited page's own objects is written as RGB, with 8-bit
@@ -1827,8 +1993,12 @@ Rough memory needed:
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
    * - ``Page::insertObject()``
-     - About 40 bytes per slot when inserting a newly created ``PathObject`` or ``ImageObject``
-       grows the document's object table.
+     - About 40 bytes per slot when inserting a newly created ``PathObject``, ``ImageObject`` or
+       ``TextObject`` grows the document's object table.
+   * - ``TextObject::setText()``
+     - 2 bytes per UTF-16 code unit.
+   * - ``TextObject::setCharcodes()``, ``setPositions()``
+     - 4 bytes per element.
    * - String getters: ``pageLabel()``, ``Attachment::name()``, ``metadata()``,
        ``Attachment::stringValue()``, ``Annotation::stringValue()``, ``appearance()``,
        ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``
@@ -1870,21 +2040,25 @@ Rough memory needed:
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
 
-PDFium builds some data in its own memory outside ``memory_limit``: a ``TextPage`` keeps its text
-inside PDFium until you ``unset()`` it; ``TextObject::text()`` keeps an internal ``FPDF_TEXTPAGE``
-inside PDFium for the last page read in each document, until ``text()`` reads another page or
-follows an edit, or until the page is written back, reloaded or freed; and form field values (and
-text passed to ``setValue()``) are built in PDFium's memory,
-so a value of hundreds of megabytes can exhaust process memory before the extension can throw
-``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
-and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages,
-and removed page objects and newly created ``PathObject``\ s and ``ImageObject``\ s until they are
-inserted or destroyed, stay in PDFium's memory too.
+PDFium keeps some data in its own memory, outside ``memory_limit``:
+
+- a ``TextPage`` keeps its text until you ``unset()`` it;
+- ``TextObject::text()`` keeps an internal ``FPDF_TEXTPAGE`` for the last page read in each
+  document, until ``text()`` reads another page or follows an edit, or until the page is written
+  back, reloaded or freed;
+- a font you load stays until PHP frees the document;
+- edited pages stay until they are written back, and removed or newly created page objects until
+  they are inserted or destroyed;
+- ``setValue()``, ``setChecked()`` and ``select()`` load every page holding a widget of that field
+  while they run.
+
+PDFium also builds form field values, and text passed to ``setValue()``, in its own memory. A value
+of hundreds of megabytes can exhaust process memory before the extension can throw
+``MemoryException``.
 
 Rendering a page also leaves its decoded images in PDFium's memory, outside ``memory_limit``, for as
 long as the page stays loaded: a 1000 × 1000 RGB image takes about 3 MB. When rendering many pages,
-``unset()`` each ``Page``, and everything that keeps it loaded, before the next. An edited page
-stays loaded until its edits are written back.
+``unset()`` each ``Page``, and everything that keeps it loaded, before the next.
 
 .. note::
 
