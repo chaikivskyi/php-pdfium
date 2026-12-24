@@ -1485,7 +1485,7 @@ Pages
       :rtype: PageObject
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the page's object list or the object.
-      :throws MemoryException: The detached object could not be kept under ``memory_limit``.
+      :throws MemoryException: The returned object would not fit under ``memory_limit``.
       :throws PdfiumException: The page is deleted or its position unknown, another ``Page``
          refuses the edit (see :ref:`page-copies`), or PDFium cannot remove the object.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -1933,10 +1933,10 @@ Page objects
    .. php:method:: remove() -> void
 
       Takes the object off its page and leaves it detached; :php:meth:`Page::insertObject` puts it
-      back. Later objects move down one index. See :ref:`page-objects`.
+      back. It is freed with its last PHP reference. Later objects move down one index. See
+      :ref:`page-objects`.
 
       :throws UnsupportedException: The object is inside a form XObject.
-      :throws MemoryException: The detached object could not be kept under ``memory_limit``.
       :throws PdfiumException: The object is detached or gone, or PDFium or another ``Page`` refuses
          the removal.
       :throws BusyException: ZTS only: another thread is using PDFium.

@@ -31,18 +31,15 @@ unset($lengths);
 var_dump($path->dashArray());
 var_dump(Pdfium\Document::fromString($doc->toString())->page(0)->object(0)->dashArray());
 
-// When the detached table cannot grow, nothing is removed.
 $n = 1 << 14;
 $doc = Pdfium\Document::fromString(objects_pdf(str_repeat('0 0 1 1 re f ', $n + 2)));
 $page = $doc->page(0);
-for ($i = 0; $i < $n; $i++) {
-    $page->removeObject(0);
-}
-$o = $page->object(0);
-check_oom(fn() => $o->remove(), 100000);
+$held = $page->objects();
 check_oom(fn() => $page->removeObject(0), 100000);
-var_dump($o->isDetached(), $page->objectCount());
-unset($o, $page, $doc);
+var_dump($held[0]->isDetached(), $page->objectCount() === $n + 2);
+check_oom(fn() => $held[0]->remove(), 100000);
+var_dump($held[0]->isDetached(), $page->objectCount() === $n + 1);
+unset($held, $page, $doc);
 
 // Writing back after every edit would rewrite the page once per object, which takes minutes here.
 // Without the Zend allocator (the sanitizer and Valgrind jobs) the page is smaller and not timed.
@@ -78,9 +75,11 @@ array(2) {
   float(1)
 }
 Allowed memory size of %d bytes exhausted removing the page object (tried to allocate %d bytes)
-Allowed memory size of %d bytes exhausted removing the page object (tried to allocate %d bytes)
 bool(false)
-int(2)
+bool(true)
+did not throw
+bool(true)
+bool(true)
 fast enough: yes
 bool(true)
 10,20,30,255 10,20,30,255

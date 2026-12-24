@@ -1709,7 +1709,7 @@ final class Page
      *
      * @throws \ValueError when $index is outside 0..objectCount()-1
      * @throws FormatException when the page's object list or the object cannot be read
-     * @throws MemoryException when the detached object could not be kept under memory_limit
+     * @throws MemoryException when the returned object would not fit under memory_limit
      * @throws PdfiumException when the page was deleted or its position is unknown, another Page
      *         refuses the edit, or PDFium cannot remove the object
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3319,10 +3319,9 @@ abstract class PageObject
 
     /**
      * Takes the object off its page and leaves it detached; Page::insertObject() puts it back.
-     * Later objects move down one index.
+     * It is freed with its last PHP reference. Later objects move down one index.
      *
      * @throws UnsupportedException when the object is inside a form XObject
-     * @throws MemoryException when the detached object could not be kept under memory_limit
      * @throws PdfiumException when the object is detached or gone, or PDFium or another Page
      *         refuses the removal
      * @throws BusyException on ZTS PHP when another thread is using PDFium

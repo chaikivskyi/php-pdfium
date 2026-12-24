@@ -1409,6 +1409,7 @@ be edited; new paths and images can also be created with
    - After a remove or an insert, the indexes of later objects shift by one, while a list taken
      before keeps its old keys. Work with the objects, not the indexes.
    - Removing a text object or a form XObject puts the page's text pages out of date.
+   - A removed object is freed with its last PHP reference: keep it if you want to insert it again.
 
 **Lifetime.**
    An object on a page keeps its page and document alive; a removed object or a newly created
@@ -1818,8 +1819,13 @@ inside PDFium until you ``unset()`` it, and form field values (and text passed t
 are built in PDFium's memory, so a value of hundreds of megabytes can exhaust process memory before
 the extension can throw ``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
 and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages,
-removed page objects until the document is freed, and newly created ``PathObject``\ s and
-``ImageObject``\ s until they are inserted or destroyed, stay in PDFium's memory too.
+and removed page objects and newly created ``PathObject``\ s and ``ImageObject``\ s until they are
+inserted or destroyed, stay in PDFium's memory too.
+
+Rendering a page also leaves its decoded images in PDFium's memory, outside ``memory_limit``, for as
+long as the page stays loaded: a 1000 × 1000 RGB image takes about 3 MB. When rendering many pages,
+``unset()`` each ``Page``, and everything that keeps it loaded, before the next. An edited page
+stays loaded until its edits are written back.
 
 .. note::
 
