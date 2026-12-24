@@ -540,6 +540,21 @@ function font_file(string $name = 'PdfiumTestText.ttf'): string
     return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
 }
 
+/** Adds $content to the page, 20 points from the left. */
+function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string $content, float $y, float $size = 20.0): Pdfium\TextObject
+{
+    $text = Pdfium\TextObject::create($doc, $font, $size);
+    $text->setText($content);
+    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, 20, $y));
+    $page->insertObject($text);
+    return $text;
+}
+
+function reopen(Pdfium\Document $doc): Pdfium\Document
+{
+    return Pdfium\Document::fromString($doc->toString());
+}
+
 function expect_oom(
     string $label,
     callable $fn,

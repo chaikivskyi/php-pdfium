@@ -3406,6 +3406,20 @@ enum TextRenderMode
 final class TextObject extends PageObject
 {
     /**
+     * Creates a detached text object without text, bound to $document. It keeps $document alive
+     * until destroyed, but does not need $font to stay alive.
+     *
+     * @param Font $font a font loaded into $document, or one that a text object of $document uses
+     * @param float $fontSize the size in points; PDFium accepts 0 and negative sizes here
+     * @throws \ValueError when $font belongs to another document, or $fontSize is not finite or does
+     *         not fit in a 32-bit float
+     * @throws MemoryException when PDFium cannot create the text object
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function create(Document $document, Font $font, float $fontSize): TextObject {}
+
+    /**
      * The four corners of the object's transformed box, in the order PDFium gives them and in the
      * same space as bounds().
      *
@@ -3465,6 +3479,41 @@ final class TextObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function font(): Font {}
+
+    /**
+     * Replaces the object's text, encoded with its own font. PDFium loses characters the font lacks
+     * without an error. An ActualText entry in marks() is kept, so text() still returns the old text.
+     *
+     * @throws \ValueError when $text is empty, is not valid UTF-8, or contains a null byte
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setText(string $text): void {}
+
+    /**
+     * Sets the object's font size in points.
+     *
+     * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFontSize(float $fontSize): void {}
+
+    /**
+     * Sets the object's text rendering mode. PDFium cannot save a page with an active text object in
+     * one of the clip modes. Changing text from a clip mode to another one drops its clip from the
+     * saved file. After a stroke mode on a new object, call setStrokeWidth(), or render() leaves the
+     * outline out.
+     *
+     * @throws \ValueError when $mode is TextRenderMode::Unknown
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setRenderMode(TextRenderMode $mode): void {}
 }
 
 /**

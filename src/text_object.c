@@ -22,6 +22,42 @@ static const char *const text_render_mode_cases[] = {
 	"Clip",
 };
 
+ZEND_METHOD(Pdfium_TextObject, create)
+{
+	zval *zdoc, *zfont;
+	double size;
+
+	ZEND_PARSE_PARAMETERS_START(3, 3)
+	Z_PARAM_OBJECT_OF_CLASS(zdoc, pdfium_ce_document)
+	Z_PARAM_OBJECT_OF_CLASS(zfont, pdfium_ce_font)
+	Z_PARAM_DOUBLE(size)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!zend_finite(size) || !pdfium_fits_float(size)) {
+		zend_argument_value_error(3, "must be finite and fit in a 32-bit float");
+		RETURN_THROWS();
+	}
+	pdfium_doc_handle *h = pdfium_this_document(zdoc);
+	pdfium_doc_handle *font_h = pdfium_font_from_obj(Z_OBJ_P(zfont))->h;
+
+	if (font_h && font_h != h) {
+		zend_argument_value_error(2, "must belong to the given document");
+		RETURN_THROWS();
+	}
+	FPDF_FONT font = pdfium_font_enter(zfont);
+
+	if (!font) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT obj = FPDFPageObj_CreateTextObj(h->doc, font, (float) size + 0.0f);
+
+	pdfium_leave();
+	if (!obj) {
+		pdfium_out_of_memory_throw("creating the text object");
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(pdfium_page_object_new_owned(pdfium_ce_text_object, h, obj));
+}
+
 static bool is_special_mark(unsigned short u)
 {
 	return u == PDFIUM_UNMAPPED_MARK || u == HYPHEN_MARK;
@@ -119,6 +155,24 @@ ZEND_METHOD(Pdfium_TextObject, text)
 	RETURN_STR(out);
 }
 
+ZEND_METHOD(Pdfium_TextObject, font)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	FPDF_FONT font = FPDFTextObj_GetFont(r->obj);
+
+	pdfium_leave();
+	if (!font) {
+		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the text object's font", 0);
+		RETURN_THROWS();
+	}
+	pdfium_font_init(return_value, r->h, font, r);
+}
+
 ZEND_METHOD(Pdfium_TextObject, fontSize)
 {
 	float size = 0.0f;
@@ -150,9 +204,8 @@ ZEND_METHOD(Pdfium_TextObject, renderMode)
 	FPDF_TEXT_RENDERMODE mode = FPDFTextObj_GetTextRenderMode(r->obj);
 
 	pdfium_leave();
-	int idx = mode >= 0 && mode <= FPDF_TEXTRENDERMODE_LAST ? mode + 1 : 0;
-
-	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_text_render_mode, text_render_mode_cases[idx]));
+	RETURN_OBJ_COPY(
+		zend_enum_get_case_cstr(pdfium_ce_text_render_mode, PDFIUM_CASE_NAME(text_render_mode_cases, mode + 1)));
 }
 
 ZEND_METHOD(Pdfium_TextObject, renderedBitmap)
@@ -200,20 +253,71 @@ ZEND_METHOD(Pdfium_TextObject, renderedBitmap)
 	pdfium_bitmap_from_fpdf(return_value, bmp, "the rendered text bitmap");
 }
 
-ZEND_METHOD(Pdfium_TextObject, font)
+ZEND_METHOD(Pdfium_TextObject, setText)
 {
-	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
+	zend_string *text;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_STR(text)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!ZSTR_LEN(text)) {
+		zend_argument_value_error(1, "must not be empty");
+		RETURN_THROWS();
+	}
+	unsigned short *units = pdfium_utf16_arg(text, 1, "setting the text");
+
+	if (!units) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		efree(units);
+		RETURN_THROWS();
+	}
+	bool ok = FPDFText_SetText(r->obj, units);
+
+	efree(units);
+	pdfium_page_object_edit_done(r, ok, "text");
+}
+
+ZEND_METHOD(Pdfium_TextObject, setFontSize)
+{
+	double size;
+	float fsize;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_DOUBLE(size)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_font_size_arg(size, 1, &fsize)) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
 		RETURN_THROWS();
 	}
-	FPDF_FONT font = FPDFTextObj_GetFont(r->obj);
+	pdfium_page_object_edit_done(r, FPDFTextObj_SetFontSize(r->obj, fsize), "font size");
+}
 
-	pdfium_leave();
-	if (!font) {
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the text object's font", 0);
+ZEND_METHOD(Pdfium_TextObject, setRenderMode)
+{
+	zend_object *mode;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJ_OF_CLASS(mode, pdfium_ce_text_render_mode)
+	ZEND_PARSE_PARAMETERS_END();
+	int idx = PDFIUM_CASE_INDEX(text_render_mode_cases, Z_STR_P(zend_enum_fetch_case_name(mode)));
+
+	if (!idx) {
+		zend_argument_value_error(1, "must not be TextRenderMode::Unknown");
 		RETURN_THROWS();
 	}
-	pdfium_font_init(return_value, r->h, font, r);
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	pdfium_page_object_edit_done(r, FPDFTextObj_SetTextRenderMode(r->obj, (FPDF_TEXT_RENDERMODE) (idx - 1)),
+		"text rendering mode");
 }
