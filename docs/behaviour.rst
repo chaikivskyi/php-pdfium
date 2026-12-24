@@ -636,14 +636,23 @@ to another font.
 
 **Existing text.**
    ``setText()`` on text already in a PDF uses that text's own font, which often holds only the
-   glyphs the document needed. If characters go missing, load the font again and create a new object
-   with it.
+   glyphs the document needed. So does ``create()`` with a font from ``TextObject::font()``. If
+   characters go missing, load the font again and create a new object with it.
 
 **Replacement text.**
    In a tagged PDF, text can carry an ``ActualText`` entry in ``PageObject::marks()``.
    ``setText()`` and ``setCharcodes()`` do not change it: the page shows the new text, but
    ``text()``, searching and copying still give the old one, also in the saved file. Remove such an
    object and insert a new one from ``TextObject::create()``.
+
+**Font size.**
+   Set the size first, then the text, then any positions. If you call ``setFontSize()`` on an object
+   that already has text, ``bounds()`` and the character positions stay as they were, and
+   ``render()`` draws the characters in the new size at the old positions, so they can overlap. The
+   saved file gets the right layout.
+
+   Call ``setText()`` again to refresh them. Offsets from an earlier ``setPositions()`` are scaled
+   with the size in the saved file, so set them again too.
 
 **Character positions.**
    A wide gap between characters placed with ``setPositions()`` reads back as a space.

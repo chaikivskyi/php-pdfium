@@ -3415,7 +3415,8 @@ final class TextObject extends PageObject
      * Creates a detached text object without text, bound to $document. It keeps $document alive
      * until destroyed, but does not need $font to stay alive.
      *
-     * @param Font $font a font loaded into $document, or one that a text object of $document uses
+     * @param Font $font a font loaded into $document, or one that a text object of $document uses,
+     *        which may lack characters the document did not need
      * @param float $fontSize the size in points; PDFium accepts 0 and negative sizes here
      * @throws \ValueError when $font belongs to another document, or $fontSize is not finite or does
      *         not fit in a 32-bit float
@@ -3530,7 +3531,9 @@ final class TextObject extends PageObject
     public function setPositions(array $positions): void {}
 
     /**
-     * Sets the object's font size in points.
+     * Sets the object's font size in points. Call it before setText() and setPositions(): on existing
+     * text, bounds() and render() keep the old character positions until setText(), and saving scales
+     * the offsets from setPositions().
      *
      * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float
      * @throws UnsupportedException when the text is inside a form XObject

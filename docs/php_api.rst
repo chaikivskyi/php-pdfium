@@ -2067,7 +2067,8 @@ Page objects
 
    .. php:method:: setFontSize(float $fontSize) -> void
 
-      Sets the object's font size.
+      Sets the object's font size. Call it before :php:meth:`setText` and :php:meth:`setPositions`;
+      see :ref:`writing-text`.
 
       :param float $fontSize: Size in points, ``0`` or more.
       :throws \\ValueError: ``$fontSize`` is not finite, is negative, or does not fit in a 32-bit
