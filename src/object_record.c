@@ -167,21 +167,34 @@ void pdfium_object_record_detach(pdfium_object_record *r)
 	record_unlink(r);
 }
 
-void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph)
+static void record_track(pdfium_object_record *r, pdfium_doc_handle *h)
 {
 	ZEND_ASSERT(pdfium_object_record_detached(r));
-	if (!r->tracked) {
-		if (!r->h) {
-			r->h = ph->h;
-			pdfium_doc_handle_addref(r->h);
-		}
-		ZEND_ASSERT(r->h == ph->h);
-		ZEND_ASSERT(r->h->objects.nNumUsed < r->h->objects.nTableSize);
-		zend_hash_index_add_new_ptr(&r->h->objects, pdfium_pointer_key(r->obj), r);
-		r->tracked = true;
+	if (r->tracked) {
+		return;
 	}
+	if (!r->h) {
+		r->h = h;
+		pdfium_doc_handle_addref(h);
+	}
+	ZEND_ASSERT(r->h == h);
+	ZEND_ASSERT(h->objects.nNumUsed < h->objects.nTableSize);
+	zend_hash_index_add_new_ptr(&h->objects, pdfium_pointer_key(r->obj), r);
+	r->tracked = true;
+}
+
+void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph)
+{
+	record_track(r, ph->h);
 	r->ph = ph;
 	pdfium_page_handle_addref(ph);
+}
+
+void pdfium_object_record_attach_annotation(pdfium_object_record *r, pdfium_annotation *a)
+{
+	record_track(r, a->ph->h);
+	r->annot = a;
+	GC_ADDREF(&a->std);
 }
 
 static bool record_within(const pdfium_object_record *r, const pdfium_object_record *ancestor)

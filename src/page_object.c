@@ -1125,6 +1125,25 @@ ZEND_METHOD(Pdfium_FormXObject, removeObject)
 	form_edit_throw();
 }
 
+static pdfium_object_record *argument_refused(zval *zo, const char *refusal)
+{
+	pdfium_leave();
+	if (page_object_record(zo)) {
+		zend_argument_value_error(1, "%s", refusal);
+	}
+	return NULL;
+}
+
+pdfium_object_record *pdfium_page_object_insertable(zval *zo, pdfium_doc_handle *h, const char *foreign)
+{
+	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zo))->rec;
+
+	if (r && !pdfium_object_record_freed(r) && pdfium_object_record_detached(r) && (!r->h || r->h == h)) {
+		return r;
+	}
+	return argument_refused(zo, r && !pdfium_object_record_detached(r) ? "must be a detached page object" : foreign);
+}
+
 ZEND_METHOD(Pdfium_Page, insertObject)
 {
 	object_list list;
@@ -1140,16 +1159,9 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 	if (!page_list_enter(ZEND_THIS, &list)) {
 		RETURN_THROWS();
 	}
-	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zo))->rec;
+	pdfium_object_record *r = pdfium_page_object_insertable(zo, list.h, "must belong to this page's document");
 
-	if (!r || pdfium_object_record_freed(r) || !pdfium_object_record_detached(r) || (r->h && r->h != list.h)) {
-		pdfium_leave();
-		if (!page_object_record(zo)) {
-			RETURN_THROWS();
-		}
-		zend_argument_value_error(1,
-			pdfium_object_record_detached(r) ? "must belong to this page's document"
-											 : "must be a detached page object");
+	if (!r) {
 		RETURN_THROWS();
 	}
 	int count = list_count(&list);

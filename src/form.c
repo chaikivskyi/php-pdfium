@@ -494,6 +494,12 @@ static void wrong_type(const char *action, int type, const char *tail)
 		strchr("AEIOU", name[0]) ? "an" : "a", name, tail);
 }
 
+static void field_edit_end(const field_span *s)
+{
+	FORM_ForceToKillFocus(s->form);
+	pdfium_annotation_value_changed(s->ph->h);
+}
+
 ZEND_METHOD(Pdfium_FormField, setValue)
 {
 	zend_string *value;
@@ -526,7 +532,7 @@ ZEND_METHOD(Pdfium_FormField, setValue)
 		} else {
 			fail = "PDFium refused to edit the field";
 		}
-		FORM_ForceToKillFocus(s.form);
+		field_edit_end(&s);
 	}
 	field_leave(&s);
 	efree(units);
@@ -561,7 +567,7 @@ ZEND_METHOD(Pdfium_FormField, setChecked)
 		if (!FORM_SetFocusedAnnot(s.form, s.annot) || !FORM_OnChar(s.form, s.ph->page, ' ', 0)) {
 			fail = "PDFium refused to edit the field";
 		}
-		FORM_ForceToKillFocus(s.form);
+		field_edit_end(&s);
 		s.ph->h->fill.editing = false;
 		if (!fail && (bool) FPDFAnnot_IsChecked(s.form, s.annot) != checked) {
 			fail = FPDFAnnot_GetFormFieldFlags(s.form, s.annot) & FPDF_FORMFLAG_READONLY
@@ -607,7 +613,7 @@ ZEND_METHOD(Pdfium_FormField, select)
 		} else if (!FORM_SetIndexSelected(s.form, s.ph->page, (int) option, selected)) {
 			fail = "PDFium did not change the selection";
 		}
-		FORM_ForceToKillFocus(s.form);
+		field_edit_end(&s);
 	}
 	field_leave(&s);
 	if (!choice) {

@@ -2242,6 +2242,10 @@ final class Annotation
      * the whole stream stored as UTF-16, which draws nothing. On a /NeedAppearances form, render()
      * with form support replaces a Widget's stream.
      *
+     * Do not add images, text or transparent objects to this appearance with appendObject(): they can
+     * disappear when the page is edited or flattened. See "Page objects in annotations" in the
+     * documentation.
+     *
      * @throws \ValueError when $stream is not valid UTF-8 or contains a null byte, or $mode is not
      *         one of the APPEARANCE_* constants
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
@@ -2303,6 +2307,38 @@ final class Annotation
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function object(int $index): PageObject {}
+
+    /**
+     * Draws a detached object (a removed object from any page of this document, or a newly created
+     * one) on top of the normal appearance of a Stamp or Ink annotation, creating the appearance if
+     * there is none. The object then belongs to the annotation. An appearance created here uses page
+     * coordinates and clips to the rect() of that moment: a later setRect() stretches it, new objects
+     * included. An appearance from another tool has its own coordinates.
+     *
+     * PDFium writes the whole appearance again: colours become RGB, and hidden objects are written
+     * and drawn as visible ones. Many images in one annotation make this slow. An object moved from a
+     * hidden layer can become visible.
+     *
+     * On an appearance made by setAppearance(), and on some from other tools, appended images, fonts
+     * and opacity can disappear when the page is edited or flattened. To avoid that, call
+     * clearAppearance(), which deletes the drawing, get the annotation again and append the whole
+     * drawing. A form XObject moved from a page can lose its own images, fonts and opacity at once.
+     * See "Page objects in annotations" in the documentation.
+     *
+     * @throws \ValueError when $object is not detached or belongs to another document
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         shadings, Type 3 text, clipping text or tiling patterns, hidden or not, of the
+     *         appearance or $object
+     * @throws MemoryException when $object is newly created and the document's object table would not
+     *         fit under memory_limit
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, by setAppearance(), clearAppearance(), setBorder(), setStringValue() with AP, AS,
+     *         V or Parent, a form field change when it has a /V or /Parent, or object edits through
+     *         another Annotation: get the annotation again; also when $object is gone, the annotation
+     *         was removed from its page, or PDFium cannot append the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function appendObject(PageObject $object): void {}
 
     /**
      * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
@@ -3191,6 +3227,11 @@ enum BlendMode: string
  * a failed edit, its page is clipped or flattened through the Page that listed it (or one sharing
  * its copy), or PDFium failed to insert it.
  *
+ * Annotation::objects() lists the objects of an annotation. Their setters change nothing on the page
+ * or in the file until Annotation::updateObject(). They keep working after Page::clip(), and throw
+ * once Annotation::removeObject() destroys them, their annotation is removed or its page is
+ * flattened.
+ *
  * @strict-properties
  * @not-serializable
  */
@@ -3426,7 +3467,8 @@ abstract class PageObject
     public function isActive(): bool {}
 
     /**
-     * Shows or hides the object. A hidden object is not drawn and is left out of the saved file.
+     * Shows or hides the object. A hidden object is not drawn and is left out of the saved file. It
+     * does not hide an annotation's object.
      *
      * @throws UnsupportedException when the object is inside a form XObject
      * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
@@ -4062,7 +4104,8 @@ final class ImageObject extends PageObject
     public static function create(Document $document): ImageObject {}
 
     /**
-     * Replaces the image's pixel data from $bitmap.
+     * Replaces the image's pixel data from $bitmap. Other objects that use the same image from the
+     * file then draw the new one too.
      *
      * @throws MemoryException when the loaded-page list does not fit under memory_limit, or PDFium
      *         cannot wrap the bitmap

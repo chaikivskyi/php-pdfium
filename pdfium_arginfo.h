@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 48e3b5dcb90b052c7dc6af0e3596bafe97131d2e */
+ * Stub hash: ad65ef6e6502fa00a335512671c4954271e68149 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -564,6 +564,10 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_Pdfium_Annotation_objects arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_Annotation_object arginfo_class_Pdfium_Page_object
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_appendObject, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, object, Pdfium\\PageObject, 0)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Annotation_link, 0, 0, Pdfium\\Link, 1)
 ZEND_END_ARG_INFO()
@@ -1200,6 +1204,7 @@ ZEND_METHOD(Pdfium_Annotation, supportsObjects);
 ZEND_METHOD(Pdfium_Annotation, objectCount);
 ZEND_METHOD(Pdfium_Annotation, objects);
 ZEND_METHOD(Pdfium_Annotation, object);
+ZEND_METHOD(Pdfium_Annotation, appendObject);
 ZEND_METHOD(Pdfium_Annotation, link);
 ZEND_METHOD(Pdfium_Annotation, setUri);
 ZEND_METHOD(Pdfium_Annotation, attachment);
@@ -1626,6 +1631,7 @@ static const zend_function_entry class_Pdfium_Annotation_methods[] = {
 	ZEND_ME(Pdfium_Annotation, objectCount, arginfo_class_Pdfium_Annotation_objectCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, objects, arginfo_class_Pdfium_Annotation_objects, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, object, arginfo_class_Pdfium_Annotation_object, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, appendObject, arginfo_class_Pdfium_Annotation_appendObject, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, link, arginfo_class_Pdfium_Annotation_link, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setUri, arginfo_class_Pdfium_Annotation_setUri, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, attachment, arginfo_class_Pdfium_Annotation_attachment, ZEND_ACC_PUBLIC)

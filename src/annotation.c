@@ -52,7 +52,7 @@ static const char *const type_names[] = {
 	"Redact",
 };
 
-static const char *type_name(FPDF_ANNOTATION_SUBTYPE subtype)
+const char *pdfium_annotation_type_name(FPDF_ANNOTATION_SUBTYPE subtype)
 {
 	return PDFIUM_CASE_NAME(type_names, subtype);
 }
@@ -361,7 +361,7 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 			"PDFium cannot create %s annotations; it creates Text, Link, FreeText, "
 			"Square, Circle, Highlight, "
 			"Underline, Squiggly, StrikeOut, Stamp, Ink, Popup and FileAttachment",
-			type_name(subtype));
+			pdfium_annotation_type_name(subtype));
 		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION annot = FPDFPage_CreateAnnot(ph->page, subtype);
@@ -433,7 +433,7 @@ ZEND_METHOD(Pdfium_Annotation, type)
 	FPDF_ANNOTATION_SUBTYPE subtype = FPDFAnnot_GetSubtype(a->annot);
 
 	pdfium_leave();
-	RETURN_STRING(type_name(subtype));
+	RETURN_STRING(pdfium_annotation_type_name(subtype));
 }
 
 ZEND_METHOD(Pdfium_Annotation, rect)
@@ -789,7 +789,7 @@ static bool edit_done(pdfium_annotation *a, FPDF_ANNOTATION_SUBTYPE before, bool
 	}
 	pdfium_leave();
 	if (!done) {
-		zend_throw_exception_ex(pdfium_ce_exception, 0, refusal, type_name(before));
+		zend_throw_exception_ex(pdfium_ce_exception, 0, refusal, pdfium_annotation_type_name(before));
 	}
 	return done;
 }
@@ -892,11 +892,16 @@ ZEND_METHOD(Pdfium_Annotation, setBorder)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a ||
-		!edit_done(a, before,
-			FPDFAnnot_SetBorder(a->annot, pdfium_float_side(values[BORDER_HORIZONTAL_RADIUS]),
-				pdfium_float_side(values[BORDER_VERTICAL_RADIUS]), pdfium_float_side(values[BORDER_WIDTH])),
-			"Cannot set the border of a %s annotation")) {
+	if (!a) {
+		RETURN_THROWS();
+	}
+	bool done = FPDFAnnot_SetBorder(a->annot, pdfium_float_side(values[BORDER_HORIZONTAL_RADIUS]),
+		pdfium_float_side(values[BORDER_VERTICAL_RADIUS]), pdfium_float_side(values[BORDER_WIDTH]));
+
+	if (done) {
+		pdfium_annotation_appearance_changed(a);
+	}
+	if (!edit_done(a, before, done, "Cannot set the border of a %s annotation")) {
 		RETURN_THROWS();
 	}
 }
@@ -1030,6 +1035,16 @@ ZEND_METHOD(Pdfium_Annotation, removeInkStrokes)
 	}
 }
 
+static void appearance_key_changed(pdfium_annotation *a, const zend_string *key)
+{
+	if (zend_string_equals_literal(key, "V")) {
+		pdfium_annotation_value_changed(a->ph->h);
+	} else if (zend_string_equals_literal(key, "AP") || zend_string_equals_literal(key, "AS") ||
+		zend_string_equals_literal(key, "Parent")) {
+		pdfium_annotation_appearance_changed(a);
+	}
+}
+
 ZEND_METHOD(Pdfium_Annotation, setStringValue)
 {
 	zend_string *key, *value;
@@ -1052,13 +1067,28 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue)
 	bool done = false;
 
 	if (a) {
-		done = edit_done(a, before, FPDFAnnot_SetStringValue(a->annot, ZSTR_VAL(key), wvalue),
-			"Cannot set the value of a %s annotation");
+		done = FPDFAnnot_SetStringValue(a->annot, ZSTR_VAL(key), wvalue);
+		if (done) {
+			appearance_key_changed(a, key);
+		}
+		done = edit_done(a, before, done, "Cannot set the value of a %s annotation");
 	}
 	efree(wvalue);
 	if (!done) {
 		RETURN_THROWS();
 	}
+}
+
+static bool appearance_set(pdfium_annotation *a, FPDF_ANNOTATION_SUBTYPE before, zend_long mode, FPDF_WIDESTRING stream)
+{
+	bool had = FPDFAnnot_HasKey(a->annot, "AP");
+	bool done = FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, stream);
+
+	if (done && mode == FPDF_ANNOT_APPEARANCEMODE_NORMAL) {
+		pdfium_annotation_appearance_changed(a);
+		done = !stream || !had || pdfium_annotation_appearance_replaced(a, stream);
+	}
+	return edit_done(a, before, done, "Cannot set the appearance of a %s annotation");
 }
 
 ZEND_METHOD(Pdfium_Annotation, setAppearance)
@@ -1082,9 +1112,7 @@ ZEND_METHOD(Pdfium_Annotation, setAppearance)
 	}
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
-	bool done = a &&
-		edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, wstream),
-			"Cannot set the appearance of a %s annotation");
+	bool done = a && appearance_set(a, before, mode, wstream);
 
 	efree(wstream);
 	if (!done) {
@@ -1107,9 +1135,7 @@ ZEND_METHOD(Pdfium_Annotation, clearAppearance)
 	FPDF_ANNOTATION_SUBTYPE before;
 	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
 
-	if (!a ||
-		!edit_done(a, before, FPDFAnnot_SetAP(a->annot, (FPDF_ANNOT_APPEARANCEMODE) mode, NULL),
-			"Cannot set the appearance of a %s annotation")) {
+	if (!a || !appearance_set(a, before, mode, NULL)) {
 		RETURN_THROWS();
 	}
 }
@@ -1216,6 +1242,7 @@ void pdfium_annotation_free_obj(zend_object *obj)
 {
 	pdfium_annotation *a = pdfium_annotation_from_obj(obj);
 
+	pdfium_annotation_objects_untrack(a);
 	if (a->annot) {
 		pdfium_enter_wait();
 		FPDFPage_CloseAnnot(a->annot);

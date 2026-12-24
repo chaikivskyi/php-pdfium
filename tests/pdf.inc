@@ -132,6 +132,16 @@ function appearance_pdf(string $content, string $subtype = 'Stamp', string $reso
     ], pageExtra: ['/Annots [6 0 R]', '', '']);
 }
 
+/** A Stamp (object 6) whose normal appearance has the states $first (object 7) and B (object 8), with $state choosing one. */
+function states_pdf(string $state, string $a, string $b, string $resources = '', string $first = 'A'): string
+{
+    return nav_pdf(extra: [
+        "<< /Type /Annot /Subtype /Stamp /Rect [0 0 200 200] $state /AP << /N << /$first 7 0 R /B 8 0 R >> >> >>",
+        form_xobject($a, 200, 200),
+        form_xobject($b, 200, 200, "/Resources << $resources >> "),
+    ], pageExtra: ['/Annots [6 0 R]', '', '']);
+}
+
 function attach_pdf(string $names, array $extra = [], string $catalog = ''): string
 {
     return nav_pdf("/Names << /EmbeddedFiles << /Names [$names] >> >> $catalog", $extra);
@@ -607,14 +617,35 @@ function font_file(string $name = 'PdfiumTestText.ttf'): string
     return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
 }
 
-/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
-function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
+function text_object(Pdfium\Document $doc, Pdfium\Font $font, string|array $content, float $x, float $y, float $size = 20.0): Pdfium\TextObject
 {
     $text = Pdfium\TextObject::create($doc, $font, $size);
     is_array($content) ? $text->setCharcodes($content) : $text->setText($content);
-    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, 20, $y));
-    $page->insertObject($text);
+    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, $x, $y));
     return $text;
+}
+
+function image_object(Pdfium\Document $doc, Pdfium\Bitmap $bitmap, float $x, float $y, float $side = 40): Pdfium\ImageObject
+{
+    $image = Pdfium\ImageObject::create($doc);
+    $image->setBitmap($bitmap);
+    $image->setMatrix(new Pdfium\Matrix($side, 0, 0, $side, $x, $y));
+    return $image;
+}
+
+/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
+function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
+{
+    $page->insertObject($text = text_object($doc, $font, $content, 20, $y, $size));
+    return $text;
+}
+
+function square(float $x, float $y, Pdfium\Color $c, float $side = 20): Pdfium\PathObject
+{
+    $o = Pdfium\PathObject::fromRect(new Pdfium\Rect($x, $y, $x + $side, $y + $side));
+    $o->setDrawMode(Pdfium\FillMode::Winding, false);
+    $o->setFillColor($c);
+    return $o;
 }
 
 function reopen(Pdfium\Document $doc, bool $subset = false): Pdfium\Document

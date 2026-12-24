@@ -97,7 +97,60 @@ static bool paints_tiling_pattern(FPDF_DOCUMENT doc, FPDF_PAGEOBJECT obj, bool f
 }
 
 // FPDFPage_GenerateContent (chromium/8125) drops shadings, Type 3 text, text clips and tiling patterns.
-// Inactive objects are not written and form XObject streams are not rewritten, so neither counts.
+// Form XObject streams are not rewritten, so they do not count.
+const char *pdfium_object_lost_on_rewrite(FPDF_DOCUMENT doc, FPDF_PAGE page, FPDF_PAGEOBJECT obj)
+{
+	switch (FPDFPageObj_GetType(obj)) {
+	case FPDF_PAGEOBJ_SHADING:
+		return "shading objects";
+	case FPDF_PAGEOBJ_TEXT: {
+		// No call names the font type: only a Type 3 font is embedded with no font data.
+		FPDF_FONT font = FPDFTextObj_GetFont(obj);
+		size_t len;
+
+		if (font && FPDFFont_GetIsEmbedded(font) == 1 && FPDFFont_GetFontData(font, NULL, 0, &len) && len == 0) {
+			return "Type 3 text";
+		}
+		FPDF_TEXT_RENDERMODE mode = FPDFTextObj_GetTextRenderMode(obj);
+
+		if (mode >= FPDF_TEXTRENDERMODE_FILL_CLIP && mode <= FPDF_TEXTRENDERMODE_CLIP) {
+			return "clipping text";
+		}
+		bool fills = mode == FPDF_TEXTRENDERMODE_FILL || mode == FPDF_TEXTRENDERMODE_FILL_STROKE;
+		bool strokes = mode == FPDF_TEXTRENDERMODE_STROKE || mode == FPDF_TEXTRENDERMODE_FILL_STROKE;
+
+		if (paints_tiling_pattern(doc, obj, fills, strokes)) {
+			return "tiling pattern colours";
+		}
+		break;
+	}
+	case FPDF_PAGEOBJ_PATH: {
+		int fillmode;
+		FPDF_BOOL stroke;
+
+		if (FPDFPath_GetDrawMode(obj, &fillmode, &stroke) &&
+			paints_tiling_pattern(doc, obj, fillmode != FPDF_FILLMODE_NONE, stroke)) {
+			return "tiling pattern colours";
+		}
+		break;
+	}
+	case FPDF_PAGEOBJ_IMAGE: {
+		// Only an image mask (1 bit, no colour space) paints with the fill colour.
+		FPDF_IMAGEOBJ_METADATA meta;
+
+		if (FPDFImageObj_GetImageMetadata(obj, page, &meta) && meta.colorspace == FPDF_COLORSPACE_UNKNOWN &&
+			meta.bits_per_pixel == 1 && paints_tiling_pattern(doc, obj, true, false)) {
+			return "tiling pattern colours";
+		}
+		break;
+	}
+	default:
+		break;
+	}
+	return NULL;
+}
+
+// Inactive objects are not written, so they do not count.
 static const char *lost_on_write_back(FPDF_DOCUMENT doc, FPDF_PAGE page)
 {
 	int count = FPDFPage_CountObjects(page);
@@ -109,52 +162,10 @@ static const char *lost_on_write_back(FPDF_DOCUMENT doc, FPDF_PAGE page)
 		if (FPDFPageObj_GetIsActive(obj, &active) && !active) {
 			continue;
 		}
-		switch (FPDFPageObj_GetType(obj)) {
-		case FPDF_PAGEOBJ_SHADING:
-			return "shading objects";
-		case FPDF_PAGEOBJ_TEXT: {
-			// No call names the font type: only a Type 3 font is embedded with no font data.
-			FPDF_FONT font = FPDFTextObj_GetFont(obj);
-			size_t len;
+		const char *lost = pdfium_object_lost_on_rewrite(doc, page, obj);
 
-			if (font && FPDFFont_GetIsEmbedded(font) == 1 && FPDFFont_GetFontData(font, NULL, 0, &len) && len == 0) {
-				return "Type 3 text";
-			}
-			FPDF_TEXT_RENDERMODE mode = FPDFTextObj_GetTextRenderMode(obj);
-
-			if (mode >= FPDF_TEXTRENDERMODE_FILL_CLIP && mode <= FPDF_TEXTRENDERMODE_CLIP) {
-				return "clipping text";
-			}
-			bool fills = mode == FPDF_TEXTRENDERMODE_FILL || mode == FPDF_TEXTRENDERMODE_FILL_STROKE;
-			bool strokes = mode == FPDF_TEXTRENDERMODE_STROKE || mode == FPDF_TEXTRENDERMODE_FILL_STROKE;
-
-			if (paints_tiling_pattern(doc, obj, fills, strokes)) {
-				return "tiling pattern colours";
-			}
-			break;
-		}
-		case FPDF_PAGEOBJ_PATH: {
-			int fillmode;
-			FPDF_BOOL stroke;
-
-			if (FPDFPath_GetDrawMode(obj, &fillmode, &stroke) &&
-				paints_tiling_pattern(doc, obj, fillmode != FPDF_FILLMODE_NONE, stroke)) {
-				return "tiling pattern colours";
-			}
-			break;
-		}
-		case FPDF_PAGEOBJ_IMAGE: {
-			// Only an image mask (1 bit, no colour space) paints with the fill colour.
-			FPDF_IMAGEOBJ_METADATA meta;
-
-			if (FPDFImageObj_GetImageMetadata(obj, page, &meta) && meta.colorspace == FPDF_COLORSPACE_UNKNOWN &&
-				meta.bits_per_pixel == 1 && paints_tiling_pattern(doc, obj, true, false)) {
-				return "tiling pattern colours";
-			}
-			break;
-		}
-		default:
-			break;
+		if (lost) {
+			return lost;
 		}
 	}
 	return NULL;
@@ -162,18 +173,22 @@ static const char *lost_on_write_back(FPDF_DOCUMENT doc, FPDF_PAGE page)
 
 // FPDFPage_GenerateContent (chromium/8125) writes non-RGB/Gray colours as black, and no call names an
 // object's colour space, so every colour is reset to the RGB PDFium reports.
+bool pdfium_object_colors_to_rgb(FPDF_PAGEOBJECT obj)
+{
+	unsigned int r, g, b, a;
+
+	if (FPDFPageObj_GetFillColor(obj, &r, &g, &b, &a) && !FPDFPageObj_SetFillColor(obj, r, g, b, a)) {
+		return false;
+	}
+	return !FPDFPageObj_GetStrokeColor(obj, &r, &g, &b, &a) || FPDFPageObj_SetStrokeColor(obj, r, g, b, a);
+}
+
 static bool colors_to_rgb(FPDF_PAGE page)
 {
 	int count = FPDFPage_CountObjects(page);
-	unsigned int r, g, b, a;
 
 	for (int i = 0; i < count; i++) {
-		FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
-
-		if (FPDFPageObj_GetFillColor(obj, &r, &g, &b, &a) && !FPDFPageObj_SetFillColor(obj, r, g, b, a)) {
-			return false;
-		}
-		if (FPDFPageObj_GetStrokeColor(obj, &r, &g, &b, &a) && !FPDFPageObj_SetStrokeColor(obj, r, g, b, a)) {
+		if (!pdfium_object_colors_to_rgb(FPDFPage_GetObject(page, i))) {
 			return false;
 		}
 	}
