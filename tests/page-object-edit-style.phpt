@@ -23,11 +23,6 @@ function m(Matrix $m): string
     return "$m->a,$m->b,$m->c,$m->d,$m->e,$m->f";
 }
 
-function reopen(Document $doc): Document
-{
-    return Document::fromString($doc->toString());
-}
-
 echo "-- in memory\n";
 $doc = path_doc();
 $o = $doc->page(0)->object(0);

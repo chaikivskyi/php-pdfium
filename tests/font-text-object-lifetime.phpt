@@ -38,6 +38,11 @@ function text_object_calls(TextObject $obj): array
         'renderMode' => fn() => $obj->renderMode(),
         'renderedBitmap' => fn() => $obj->renderedBitmap(),
         'font' => fn() => $obj->font(),
+        'setText' => fn() => $obj->setText('Hello'),
+        'setCharcodes' => fn() => $obj->setCharcodes([72, 101]),
+        'setPositions' => fn() => $obj->setPositions([10.0]),
+        'setFontSize' => fn() => $obj->setFontSize(12.0),
+        'setRenderMode' => fn() => $obj->setRenderMode(Pdfium\TextRenderMode::Fill),
     ];
 }
 

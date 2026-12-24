@@ -7,6 +7,7 @@ pdfium
 require __DIR__ . '/pdf.inc';
 
 use Pdfium\Document;
+use Pdfium\TextRenderMode;
 
 // The W clips the blue square drawn after it; /Fm1 draws the same.
 $clipped = 'q BT /F1 60 Tf %d Tr 10 100 Td (W) Tj ET 0 0 1 rg 0 90 100 80 re f Q';
@@ -39,6 +40,15 @@ $page->object(1)->remove();
 $re = Document::fromString($doc->toString())->page(0);
 echo types($re);
 echo 'saved: ', color($re->object(0)->fillColor()), "\n";
+
+echo "-- giving the clipping text another mode lets the edit be written, without the clip\n";
+$doc = Document::fromString(clip_pdf(sprintf($clipped, 7)));
+$page = $doc->page(0);
+$page->object(1)->setRenderMode(TextRenderMode::Invisible);
+$full = clip_pdf('0 0 1 rg 0 90 100 80 re f');
+$look = fn($page) => $page->render(72)->pixels();
+$saved = $look(Document::fromString($doc->toString())->page(0));
+var_dump($look($page) === $saved, $saved === $look(Document::fromString($full)->page(0)));
 
 echo "-- clipping text only inside a form XObject saves and survives\n";
 $saved = edit_and_save(clip_pdf('/Fm1 Do'));
@@ -86,6 +96,9 @@ still edited: 0,255,0,255
 PathObject 300 300
 PathObject 0 90
 saved: 0,255,0,255
+-- giving the clipping text another mode lets the edit be written, without the clip
+bool(false)
+bool(true)
 -- clipping text only inside a form XObject saves and survives
 bool(true)
 PathObject 300 300

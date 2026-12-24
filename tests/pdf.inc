@@ -143,6 +143,17 @@ function font_pdf(string $baseFont): string
     ]);
 }
 
+function to_unicode_cmap(array $map): string
+{
+    $chars = '';
+    foreach ($map as $code => $cp) {
+        $chars .= sprintf("<%04X> <%04X>\n", $code, $cp);
+    }
+    return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Test def\n/CMapType 2 def\n"
+        . "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+        . count($map) . " beginbfchar\n{$chars}endbfchar\nendcmap\nend\nend\n";
+}
+
 function js_pdf(string $names, array $extra): string
 {
     return nav_pdf("/Names << /JavaScript << /Names [$names] >> >>", $extra);
@@ -522,6 +533,26 @@ function expect_throws(string $label, string $class, callable $fn, ?string $subs
         $ok = $e instanceof $class && ($substr === null || str_contains($e->getMessage(), $substr));
         echo "$label: ", $ok ? 'ok' : $e::class . ': ' . $e->getMessage(), "\n";
     }
+}
+
+function font_file(string $name = 'PdfiumTestText.ttf'): string
+{
+    return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
+}
+
+/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
+function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
+{
+    $text = Pdfium\TextObject::create($doc, $font, $size);
+    is_array($content) ? $text->setCharcodes($content) : $text->setText($content);
+    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, 20, $y));
+    $page->insertObject($text);
+    return $text;
+}
+
+function reopen(Pdfium\Document $doc, bool $subset = false): Pdfium\Document
+{
+    return Pdfium\Document::fromString($doc->toString(subsetFonts: $subset));
 }
 
 function expect_oom(

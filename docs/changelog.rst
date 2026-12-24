@@ -30,6 +30,12 @@ Unreleased
 - Create image objects and replace image data in place with ``ImageObject::create()``,
   ``setBitmap()``, ``loadJpegString()`` and ``loadJpegFile()``; JPEGs are embedded without
   re-encoding.
+- Load standard, TrueType, Type 1 and CID fonts into a document with ``Font::standard()``,
+  ``load()`` and ``loadCidType2()`` (``FontType``).
+- Write text with ``TextObject::create()``, and change it with ``setText()``, ``setCharcodes()``,
+  ``setPositions()``, ``setFontSize()`` and ``setRenderMode()``.
+- Embed only the glyphs used from newly loaded fonts with ``$subsetFonts`` on ``Document::save()``
+  and ``toString()``.
 - Build a PDF directly from ``Bitmap`` instances and JPEG/PNG files with
   ``Document::fromImages()``.
 - Remove a page object and insert it again, to reorder it or move it to another page.

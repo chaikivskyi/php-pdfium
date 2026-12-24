@@ -558,6 +558,9 @@ final class Document implements \Countable, \IteratorAggregate
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
      * @throws \ValueError when $path is empty or $version does not fit a 32-bit integer
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
@@ -567,7 +570,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null): void {}
+    public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): void {}
 
     /**
      * The document as a PDF file: a full copy unless $incremental is true. Encryption is kept
@@ -580,6 +583,9 @@ final class Document implements \Countable, \IteratorAggregate
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
      * @throws \ValueError when $version does not fit a 32-bit integer
      * @throws MemoryException when the serialised document would not fit under memory_limit
      * @throws FormatException when the document was opened lazily and its file could not be read in full
@@ -587,7 +593,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null): string {}
+    public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): string {}
 }
 
 /**
@@ -1719,14 +1725,14 @@ final class Page
 
     /**
      * Puts a detached object (a removed object from any page of this document, or a newly created
-     * PathObject or ImageObject) on this page at $index in drawing order, or on top when $index is
-     * null. Later objects move up one index. A newly created PathObject becomes bound to this
-     * document once inserted; a newly created ImageObject is already bound to its document.
+     * PathObject, ImageObject or TextObject) on this page at $index in drawing order, or on top when
+     * $index is null. Later objects move up one index. A newly created PathObject becomes bound to
+     * this document once inserted; the other two already are bound to theirs.
      *
      * @throws \ValueError when $object is not detached, belongs to another document, or $index is
      *         outside 0..objectCount()
-     * @throws MemoryException when $object is a newly created PathObject or ImageObject and the
-     *         document's object table would not fit under memory_limit
+     * @throws MemoryException when $object is newly created and the document's object table would not
+     *         fit under memory_limit
      * @throws FormatException when the page's object list cannot be read
      * @throws PdfiumException when $object is gone, the page was deleted or its position is unknown,
      *         another Page refuses the edit, or PDFium cannot insert the object
@@ -3065,12 +3071,12 @@ enum BlendMode: string
 /**
  * An object in a page's content: text, a path, an image, a shading or a form XObject. Objects come
  * from Page::objects(), Page::object(), Page::removeObject(), TextPage::textObject(),
- * FormXObject::objects(), FormXObject::object(), PathObject::create(), PathObject::fromRect() and
- * ImageObject::create();
- * they cannot be created with new. An object on a page keeps its page and document alive; a removed
- * object or a newly created ImageObject keeps its document alive; a newly created PathObject keeps
- * neither alive until inserted. Each listing returns new objects, so two for the same content are
- * not ==; compare what they read, such as bounds().
+ * FormXObject::objects(), FormXObject::object(), PathObject::create(), PathObject::fromRect(),
+ * ImageObject::create() and TextObject::create(); they cannot be created with new. An object on a
+ * page keeps its page and document alive; a removed object or a newly created ImageObject or
+ * TextObject keeps its document alive; a newly created PathObject keeps neither alive until
+ * inserted. Each listing returns new objects, so two for the same content are not ==; compare what
+ * they read, such as bounds().
  *
  * Edits reach the file when the page is written back, which can lose content or convert colours.
  * Objects inside a FormXObject cannot be edited. An edit throws PdfiumException while another Page
@@ -3326,8 +3332,8 @@ abstract class PageObject
 
     /**
      * Whether the object is detached: newly created (PathObject::create(), PathObject::fromRect(),
-     * ImageObject::create()) or removed (remove(), Page::removeObject()) and not inserted onto a
-     * page.
+     * ImageObject::create(), TextObject::create()) or removed (remove(), Page::removeObject()) and
+     * not inserted onto a page.
      *
      * @throws PdfiumException when the object is gone
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3406,6 +3412,21 @@ enum TextRenderMode
 final class TextObject extends PageObject
 {
     /**
+     * Creates a detached text object without text, bound to $document. It keeps $document alive
+     * until destroyed, but does not need $font to stay alive.
+     *
+     * @param Font $font a font loaded into $document, or one that a text object of $document uses,
+     *        which may lack characters the document did not need
+     * @param float $fontSize the size in points; PDFium accepts 0 and negative sizes here
+     * @throws \ValueError when $font belongs to another document, or $fontSize is not finite or does
+     *         not fit in a 32-bit float
+     * @throws MemoryException when PDFium cannot create the text object
+     * @throws PdfiumException when the font is gone
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function create(Document $document, Font $font, float $fontSize): TextObject {}
+
+    /**
      * The four corners of the object's transformed box, in the order PDFium gives them and in the
      * same space as bounds().
      *
@@ -3465,18 +3486,134 @@ final class TextObject extends PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function font(): Font {}
+
+    /**
+     * Replaces the object's text, encoded with its own font. PDFium loses characters the font lacks
+     * without an error. An ActualText entry in marks() is kept, so text() still returns the old text.
+     *
+     * @throws \ValueError when $text is empty, is not valid UTF-8, or contains a null byte
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setText(string $text): void {}
+
+    /**
+     * Replaces the object's text with raw character codes of its font, without any mapping from
+     * Unicode.
+     *
+     * @param int[] $charcodes
+     * @throws \TypeError when $charcodes contains anything but int
+     * @throws \ValueError when $charcodes is empty, or a code is not between 0 and 4294967295
+     * @throws MemoryException when the codes would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setCharcodes(array $charcodes): void {}
+
+    /**
+     * Places each character after the first at an offset from the object's origin, in text space
+     * along the direction of the text. Set the text first: replacing it resets the positions.
+     * Existing text with character or word spacing (Tc, Tw) is saved with other positions.
+     *
+     * @param float[] $positions one offset fewer than the object has characters
+     * @throws \TypeError when $positions contains anything but int or float
+     * @throws \ValueError when $positions is empty, or a position is not finite or does not fit in a
+     *         32-bit float
+     * @throws MemoryException when the positions would not fit under memory_limit
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit,
+     *         which includes a wrong number of positions
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setPositions(array $positions): void {}
+
+    /**
+     * Sets the object's font size in points. Call it before setText() and setPositions(): on existing
+     * text, bounds() and render() keep the old character positions until setText(), and saving scales
+     * the offsets from setPositions().
+     *
+     * @throws \ValueError when $fontSize is not finite, is negative, or does not fit in a 32-bit float
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFontSize(float $fontSize): void {}
+
+    /**
+     * Sets the object's text rendering mode. PDFium cannot save a page with an active text object in
+     * one of the clip modes. Changing text from a clip mode to another one drops its clip from the
+     * saved file. After a stroke mode on a new object, call setStrokeWidth(), or render() leaves the
+     * outline out.
+     *
+     * @throws \ValueError when $mode is TextRenderMode::Unknown
+     * @throws UnsupportedException when the text is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setRenderMode(TextRenderMode $mode): void {}
 }
 
 /**
- * A font used by a TextObject. It keeps that object's handle alive, and becomes unusable if its
- * page is deleted, clipped or flattened, its position is unknown, or inserting the text object (or
- * an enclosing form XObject) fails.
+ * The format of the font program passed to Font::load(). TrueType also covers OpenType fonts (.otf).
+ */
+enum FontType
+{
+    case Type1;
+    case TrueType;
+}
+
+/**
+ * A font loaded into a Document, or used by a TextObject. A loaded font keeps its document alive and
+ * does not depend on any page. A font from TextObject::font() keeps that object's handle alive, and
+ * becomes unusable if its page is deleted, clipped or flattened, its position is unknown, or
+ * inserting the text object (or an enclosing form XObject) fails.
  *
  * @strict-properties
  * @not-serializable
  */
 final class Font
 {
+    /**
+     * Loads one of the 14 standard fonts, such as "Helvetica-Bold", without embedding it. PDFium
+     * also accepts some aliases: "Arial" gives Helvetica.
+     *
+     * @throws \ValueError when $name contains a null byte
+     * @throws PdfiumException when PDFium does not know the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function standard(Document $document, string $name): Font {}
+
+    /**
+     * Embeds a font program in $document. PDFium copies $data outside memory_limit and does not
+     * check that it matches $type.
+     *
+     * @param bool $cid true makes every character of the font usable, but characters that share a
+     *        glyph, often the space and hyphen, read back as one of them; false is for Type 1
+     *        fonts, which other viewers misread with true, and for plain ASCII text in TrueType fonts:
+     *        it gets the apostrophe and backtick wrong, and loses accented letters and most other
+     *        characters without an error
+     * @throws \ValueError when $data is empty or is 4 GiB or more
+     * @throws FormatException when PDFium cannot load the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function load(Document $document, string $data, FontType $type, bool $cid = true): Font {}
+
+    /**
+     * Embeds a TrueType font program as a CIDFontType2 font with your own ToUnicode CMap and
+     * CIDToGIDMap instead of generated ones.
+     *
+     * @param string $toUnicodeCMap the CMap program that maps character codes to Unicode
+     * @param string $cidToGidMap two big-endian bytes per CID: its glyph index
+     * @throws \ValueError when a string is empty or is 4 GiB or more, $toUnicodeCMap contains a
+     *         null byte, or $cidToGidMap has an odd number of bytes
+     * @throws FormatException when PDFium cannot load the font
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function loadCidType2(Document $document, string $data, string $toUnicodeCMap, string $cidToGidMap): Font {}
+
     /**
      * ISO 32000-1 Table 123: all glyphs have the same width.
      *

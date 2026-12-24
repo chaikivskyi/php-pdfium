@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: f13b6c32330103f4d516a5a8fb268d56ce15df65 */
+ * Stub hash: d44d6756b3700b12ce07908ee41dc76de053fb89 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -157,12 +157,14 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_save, 0, 1
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, removeSecurity, _IS_BOOL, 0, "false")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, incremental, _IS_BOOL, 0, "false")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, version, IS_LONG, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, subsetFonts, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_toString, 0, 0, IS_STRING, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, removeSecurity, _IS_BOOL, 0, "false")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, incremental, _IS_BOOL, 0, "false")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, version, IS_LONG, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, subsetFonts, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Metadata___construct arginfo_class_Pdfium_Document___construct
@@ -830,6 +832,12 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_transformClipPath arginfo_class_Pdfium_PageObject_setMatrix
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_create, 0, 3, Pdfium\\TextObject, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_OBJ_INFO(0, font, Pdfium\\Font, 0)
+	ZEND_ARG_TYPE_INFO(0, fontSize, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
 ZEND_END_ARG_INFO()
 
@@ -845,6 +853,45 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_renderedB
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_font, 0, 0, Pdfium\\Font, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setText, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, text, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setCharcodes, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, charcodes, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setPositions, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, positions, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setFontSize, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, fontSize, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextObject_setRenderMode, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, mode, Pdfium\\TextRenderMode, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_standard, 0, 2, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_load, 0, 3, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, data, IS_STRING, 0)
+	ZEND_ARG_OBJ_INFO(0, type, Pdfium\\FontType, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, cid, _IS_BOOL, 0, "true")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Font_loadCidType2, 0, 4, Pdfium\\Font, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, data, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, toUnicodeCMap, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, cidToGidMap, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Font___construct arginfo_class_Pdfium_Document___construct
@@ -1206,12 +1253,21 @@ ZEND_METHOD(Pdfium_PageObject, remove);
 ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_PageObject, clipPaths);
 ZEND_METHOD(Pdfium_PageObject, transformClipPath);
+ZEND_METHOD(Pdfium_TextObject, create);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
 ZEND_METHOD(Pdfium_TextObject, text);
 ZEND_METHOD(Pdfium_TextObject, fontSize);
 ZEND_METHOD(Pdfium_TextObject, renderMode);
 ZEND_METHOD(Pdfium_TextObject, renderedBitmap);
 ZEND_METHOD(Pdfium_TextObject, font);
+ZEND_METHOD(Pdfium_TextObject, setText);
+ZEND_METHOD(Pdfium_TextObject, setCharcodes);
+ZEND_METHOD(Pdfium_TextObject, setPositions);
+ZEND_METHOD(Pdfium_TextObject, setFontSize);
+ZEND_METHOD(Pdfium_TextObject, setRenderMode);
+ZEND_METHOD(Pdfium_Font, standard);
+ZEND_METHOD(Pdfium_Font, load);
+ZEND_METHOD(Pdfium_Font, loadCidType2);
 ZEND_METHOD(Pdfium_Font, __construct);
 ZEND_METHOD(Pdfium_Font, baseName);
 ZEND_METHOD(Pdfium_Font, familyName);
@@ -1645,16 +1701,25 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 };
 
 static const zend_function_entry class_Pdfium_TextObject_methods[] = {
+	ZEND_ME(Pdfium_TextObject, create, arginfo_class_Pdfium_TextObject_create, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_TextObject, rotatedBounds, arginfo_class_Pdfium_TextObject_rotatedBounds, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, text, arginfo_class_Pdfium_TextObject_text, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, fontSize, arginfo_class_Pdfium_TextObject_fontSize, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, renderMode, arginfo_class_Pdfium_TextObject_renderMode, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, renderedBitmap, arginfo_class_Pdfium_TextObject_renderedBitmap, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextObject, font, arginfo_class_Pdfium_TextObject_font, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setText, arginfo_class_Pdfium_TextObject_setText, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setCharcodes, arginfo_class_Pdfium_TextObject_setCharcodes, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setPositions, arginfo_class_Pdfium_TextObject_setPositions, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setFontSize, arginfo_class_Pdfium_TextObject_setFontSize, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, setRenderMode, arginfo_class_Pdfium_TextObject_setRenderMode, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
 static const zend_function_entry class_Pdfium_Font_methods[] = {
+	ZEND_ME(Pdfium_Font, standard, arginfo_class_Pdfium_Font_standard, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Font, load, arginfo_class_Pdfium_Font_load, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Font, loadCidType2, arginfo_class_Pdfium_Font_loadCidType2, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Font, __construct, arginfo_class_Pdfium_Font___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_Font, baseName, arginfo_class_Pdfium_Font_baseName, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Font, familyName, arginfo_class_Pdfium_Font_familyName, ZEND_ACC_PUBLIC)
@@ -3508,6 +3573,17 @@ static zend_class_entry *register_class_Pdfium_TextObject(zend_class_entry *clas
 	class_entry = zend_register_internal_class_ex(&ce, class_entry_Pdfium_PageObject);
 	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FontType(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FontType", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Type1", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "TrueType", NULL);
 
 	return class_entry;
 }

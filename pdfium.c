@@ -30,6 +30,7 @@ zend_class_entry *pdfium_ce_page_object;
 zend_class_entry *pdfium_ce_text_object;
 zend_class_entry *pdfium_ce_text_render_mode;
 zend_class_entry *pdfium_ce_font;
+zend_class_entry *pdfium_ce_font_type;
 zend_class_entry *pdfium_ce_path_object;
 zend_class_entry *pdfium_ce_image_object;
 zend_class_entry *pdfium_ce_color_space;
@@ -291,6 +292,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&font_handlers, XtOffsetOf(pdfium_font, std), pdfium_font_free_obj);
 	pdfium_ce_font = register_class_Pdfium_Font();
 	pdfium_ce_font->create_object = font_create;
+	pdfium_ce_font_type = register_class_Pdfium_FontType();
 	pdfium_ce_text_object = register_class_Pdfium_TextObject(pdfium_ce_page_object);
 	pdfium_ce_path_object = register_class_Pdfium_PathObject(pdfium_ce_page_object);
 	pdfium_ce_image_object = register_class_Pdfium_ImageObject(pdfium_ce_page_object);

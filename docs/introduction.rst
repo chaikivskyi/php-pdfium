@@ -30,6 +30,7 @@ What it does
   their bounds, matrices, colours, line style, tiling patterns, clip paths and content marks;
   read text objects and inspect fonts (names, bytes, flags, metrics and glyph outlines); create
   and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+- Write text in standard, TrueType, Type 1 and CID fonts, and embed only the glyphs you use.
 - Extract, create and replace embedded images (bitmaps, JPEG passthrough, raw and decoded
   streams, filters, metadata and ICC profiles).
 - Edit pages: delete, add, copy in from another document, move, rotate, clip and set their boxes.
@@ -287,6 +288,25 @@ Page objects
    $doc->save('/tmp/recoloured.pdf');
 
 Saving can refuse or lose some content of edited pages; see :ref:`page-write-back`.
+
+Text
+~~~~
+
+.. code-block:: php
+
+   use Pdfium\Font;
+   use Pdfium\FontType;
+   use Pdfium\Matrix;
+   use Pdfium\TextObject;
+
+   $font = Font::load($doc, file_get_contents('/tmp/DejaVuSans.ttf'), FontType::TrueType);
+   $text = TextObject::create($doc, $font, 24.0);
+   $text->setText('Привіт');
+   $text->setMatrix(new Matrix(1, 0, 0, 1, 72, 700));   // 72 points from the left, 700 up
+   $doc->page(0)->insertObject($text);
+   $doc->save('/tmp/stamped.pdf', subsetFonts: true);
+
+PDFium reports no error for characters it cannot write; see :ref:`writing-text`.
 
 Embedded files
 ~~~~~~~~~~~~~~
