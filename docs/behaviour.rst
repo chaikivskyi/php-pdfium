@@ -1822,6 +1822,11 @@ and ``select()``, PDFium also loads every page holding a widget of that field. E
 and removed page objects and newly created ``PathObject``\ s and ``ImageObject``\ s until they are
 inserted or destroyed, stay in PDFium's memory too.
 
+Rendering a page also leaves its decoded images in PDFium's memory, outside ``memory_limit``, for as
+long as the page stays loaded: a 1000 × 1000 RGB image takes about 3 MB. When rendering many pages,
+``unset()`` each ``Page``, and everything that keeps it loaded, before the next. An edited page
+stays loaded until its edits are written back.
+
 .. note::
 
    A :php:class:`Bitmap <Pdfium\\Bitmap>` holds its pixels in PHP memory for as long as it lives:
