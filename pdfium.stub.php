@@ -2341,6 +2341,24 @@ final class Annotation
     public function appendObject(PageObject $object): void {}
 
     /**
+     * Writes the changes made to an object of this annotation into the appearance. PDFium writes the
+     * whole appearance, so pending changes to the other objects are written too. It also draws
+     * inactive objects, so setActive(false) does not hide an annotation's object.
+     *
+     * A new image or opacity can disappear later, as with appendObject().
+     *
+     * @throws \ValueError when $object is not an object of this Annotation, including one inside a
+     *         form XObject or one from another Annotation object
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         content of the appearance, as for appendObject()
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, as for appendObject(): get the annotation again; also when $object is gone, the
+     *         annotation was removed from its page, or PDFium cannot update the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function updateObject(PageObject $object): void {}
+
+    /**
      * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
      * other type.
      *

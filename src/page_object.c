@@ -1144,6 +1144,16 @@ pdfium_object_record *pdfium_page_object_insertable(zval *zo, pdfium_doc_handle 
 	return argument_refused(zo, r && !pdfium_object_record_detached(r) ? "must be a detached page object" : foreign);
 }
 
+pdfium_object_record *pdfium_page_object_of_annotation(zval *zo, const pdfium_annotation *a)
+{
+	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zo))->rec;
+
+	if (r && !pdfium_object_record_freed(r) && r->annot == a) {
+		return r;
+	}
+	return argument_refused(zo, "must be an object of this annotation");
+}
+
 ZEND_METHOD(Pdfium_Page, insertObject)
 {
 	object_list list;

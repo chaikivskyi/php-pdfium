@@ -251,3 +251,28 @@ ZEND_METHOD(Pdfium_Annotation, appendObject)
 	}
 	pdfium_object_record_attach_annotation(r, a);
 }
+
+ZEND_METHOD(Pdfium_Annotation, updateObject)
+{
+	zval *zo;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_page_object)
+	ZEND_PARSE_PARAMETERS_END();
+
+	pdfium_annotation *a = objects_edit_enter(ZEND_THIS);
+
+	if (!a) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_of_annotation(zo, a);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	bool done = objects_colors_to_rgb(a) && FPDFAnnot_UpdateObject(a->annot, r->obj);
+
+	if (!objects_edit_done(a, done, "Cannot update the page object")) {
+		RETURN_THROWS();
+	}
+}
