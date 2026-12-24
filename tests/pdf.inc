@@ -122,6 +122,16 @@ function annots_pdf(string ...$annots): string
     return nav_pdf(extra: $objs, pageExtra: ['/Annots [' . implode(' ', $refs) . ']', '', '']);
 }
 
+/** An annotation (object 6) on the first page with $content as its normal appearance (object 7); $extra starts at object 8. */
+function appearance_pdf(string $content, string $subtype = 'Stamp', string $resources = '', array $extra = []): string
+{
+    return nav_pdf(extra: [
+        "<< /Type /Annot /Subtype /$subtype /Rect [0 0 200 200] /AP << /N 7 0 R >> >>",
+        form_xobject($content, 200, 200, "/Resources << $resources >> "),
+        ...$extra,
+    ], pageExtra: ['/Annots [6 0 R]', '', '']);
+}
+
 function attach_pdf(string $names, array $extra = [], string $catalog = ''): string
 {
     return nav_pdf("/Names << /EmbeddedFiles << /Names [$names] >> >> $catalog", $extra);
@@ -345,6 +355,7 @@ function out_of_range_color(): Pdfium\Color
     return unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
 }
 
+const HELVETICA = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
 const SHADING_RESOURCES = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
     . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
 

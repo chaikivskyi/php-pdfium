@@ -114,6 +114,11 @@ ZEND_METHOD(Pdfium_TextObject, text)
 		zend_throw_exception(pdfium_ce_exception, "Cannot read the text of a detached text object", 0);
 		RETURN_THROWS();
 	}
+	if (pdfium_object_record_annotation(r)) {
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception, "Cannot read the text of an annotation's text object", 0);
+		RETURN_THROWS();
+	}
 	FPDF_TEXTPAGE tp = pdfium_page_text_cache(ph);
 
 	if (!tp) {

@@ -3,6 +3,7 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_annot.h>
 #include <fpdf_edit.h>
 #include "zend_exceptions.h"
 #include "zend_enum.h"
@@ -10,6 +11,7 @@
 typedef struct {
 	pdfium_doc_handle *h;
 	pdfium_page_handle *ph;
+	pdfium_annotation *annot;
 	pdfium_object_record *form;
 } object_list;
 
@@ -64,6 +66,11 @@ bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const
 	if (!pdfium_page_handle_enter(ph)) {
 		return false;
 	}
+	pdfium_annotation *a = pdfium_object_record_annotation(r);
+
+	if (a) {
+		return pdfium_annotation_check_listed(a);
+	}
 	if (ph->replaced_by) {
 		pdfium_leave();
 		zend_throw_exception_ex(pdfium_ce_exception, 0, "The %s is gone: its page was %s; list the objects again", noun,
@@ -114,7 +121,7 @@ zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_r
 static zend_object *page_object_new(const object_list *list, FPDF_PAGEOBJECT obj)
 {
 	return pdfium_page_object_new_record(page_object_class(obj),
-		pdfium_object_record_get(list->h, obj, list->ph, list->form));
+		pdfium_object_record_get(list->h, obj, list->ph, list->annot, list->form));
 }
 
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj)
@@ -139,6 +146,7 @@ static bool page_list_enter(zval *self, object_list *list)
 {
 	list->ph = pdfium_this_page(self);
 	list->h = list->ph->h;
+	list->annot = NULL;
 	list->form = NULL;
 	if (!pdfium_page_handle_enter(list->ph)) {
 		return false;
@@ -155,7 +163,22 @@ static bool form_list_enter(zval *self, object_list *list)
 	}
 	list->h = r->h;
 	list->ph = pdfium_object_record_page(r);
+	list->annot = NULL;
 	list->form = r;
+	return true;
+}
+
+static bool annotation_list_enter(zval *self, object_list *list)
+{
+	pdfium_annotation *a = pdfium_annotation_objects_enter(self);
+
+	if (!a) {
+		return false;
+	}
+	list->h = a->ph->h;
+	list->ph = a->ph;
+	list->annot = a;
+	list->form = NULL;
 	return true;
 }
 
@@ -174,25 +197,27 @@ static size_t records_bytes(const object_list *list, int count)
 
 static FPDF_PAGEOBJECT list_get(const object_list *list, int index)
 {
-	return list->form ? FPDFFormObj_GetObject(list->form->obj, (unsigned long) index)
-					  : FPDFPage_GetObject(list->ph->page, index);
+	if (list->form) {
+		return FPDFFormObj_GetObject(list->form->obj, (unsigned long) index);
+	}
+	return list->annot ? FPDFAnnot_GetObject(list->annot->annot, index) : FPDFPage_GetObject(list->ph->page, index);
 }
 
 static int list_count(const object_list *list)
 {
-	if (!list->form) {
+	if (!list->form && !list->annot) {
 		int count = FPDFPage_CountObjects(list->ph->page);
 
 		return count < 0 ? -1 : count;
 	}
-	int count = FPDFFormObj_CountObjects(list->form->obj);
+	int count = list->form ? FPDFFormObj_CountObjects(list->form->obj) : FPDFAnnot_GetObjectCount(list->annot->annot);
 
 	return count > 0 ? count : 0;
 }
 
 static void list_count_error(const object_list *list)
 {
-	ZEND_ASSERT(!list->form);
+	ZEND_ASSERT(!list->form && !list->annot);
 	zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read the objects of page %d", list->ph->index);
 }
 
@@ -249,7 +274,9 @@ static void list_pick_error(const object_list *list, zend_long index, int count)
 		list_count_error(list);
 	} else if (index < 0 || index >= count) {
 		pdfium_index_error(1, count, "a page object index",
-			list->form ? "the form XObject has no objects" : "the page has no objects");
+			list->form        ? "the form XObject has no objects"
+				: list->annot ? "the annotation has no objects"
+							  : "the page has no objects");
 	} else {
 		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read page object %d", (int) index);
 	}
@@ -342,6 +369,42 @@ ZEND_METHOD(Pdfium_FormXObject, object)
 	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 	if (!form_list_enter(ZEND_THIS, &list)) {
+		RETURN_THROWS();
+	}
+	list_object_return(&list, index, return_value);
+}
+
+ZEND_METHOD(Pdfium_Annotation, objectCount)
+{
+	object_list list;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!annotation_list_enter(ZEND_THIS, &list)) {
+		RETURN_THROWS();
+	}
+	list_count_return(&list, return_value);
+}
+
+ZEND_METHOD(Pdfium_Annotation, objects)
+{
+	object_list list;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!annotation_list_enter(ZEND_THIS, &list)) {
+		RETURN_THROWS();
+	}
+	list_objects_return(&list, return_value);
+}
+
+ZEND_METHOD(Pdfium_Annotation, object)
+{
+	object_list list;
+	zend_long index;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_LONG(index)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!annotation_list_enter(ZEND_THIS, &list)) {
 		RETURN_THROWS();
 	}
 	list_object_return(&list, index, return_value);
@@ -506,11 +569,7 @@ void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *
 		zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot set the page object's %s", what);
 		return;
 	}
-	pdfium_page_handle *ph = pdfium_object_record_page(r);
-
-	if (ph) {
-		pdfium_page_mark_dirty(ph);
-	}
+	pdfium_object_record_mark_dirty(r);
 }
 
 typedef FPDF_BOOL (*color_setter)(FPDF_PAGEOBJECT obj, unsigned int r, unsigned int g, unsigned int b, unsigned int a);
@@ -996,6 +1055,12 @@ ZEND_METHOD(Pdfium_PageObject, remove)
 		pdfium_leave();
 		zend_throw_exception(pdfium_ce_exception,
 			r->tracked ? "The page object is already removed" : "The page object is not on a page", 0);
+		RETURN_THROWS();
+	}
+	if (r->annot) {
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_unsupported_exception,
+			"PDFium cannot detach an annotation's object: use Annotation::removeObject()", 0);
 		RETURN_THROWS();
 	}
 	remove_leave(r, r->ph);

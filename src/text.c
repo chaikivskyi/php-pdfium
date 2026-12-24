@@ -1281,14 +1281,15 @@ ZEND_METHOD(Pdfium_TextPage, textObject)
 	pdfium_object_record *parent = NULL;
 
 	for (int i = 0; i < depth; i++) {
-		pdfium_object_record *form_rec = pdfium_object_record_get(t->ph->h, chain[i], i == 0 ? t->ph : NULL, parent);
+		pdfium_object_record *form_rec =
+			pdfium_object_record_get(t->ph->h, chain[i], i == 0 ? t->ph : NULL, NULL, parent);
 
 		if (parent) {
 			pdfium_object_record_release(parent);
 		}
 		parent = form_rec;
 	}
-	rec = pdfium_object_record_get(t->ph->h, obj, parent ? NULL : t->ph, parent);
+	rec = pdfium_object_record_get(t->ph->h, obj, parent ? NULL : t->ph, NULL, parent);
 	if (parent) {
 		pdfium_object_record_release(parent);
 	}

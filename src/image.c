@@ -488,11 +488,7 @@ static void image_load_jpeg(zval *self, const unsigned char *data, size_t len)
 		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
 		return;
 	}
-	pdfium_page_handle *ph = pdfium_object_record_page(r);
-
-	if (ph) {
-		pdfium_page_mark_dirty(ph);
-	}
+	pdfium_object_record_mark_dirty(r);
 }
 
 ZEND_METHOD(Pdfium_ImageObject, create)

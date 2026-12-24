@@ -149,13 +149,8 @@ zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot
 	return Z_OBJ(zv);
 }
 
-static pdfium_annotation *annotation_enter_at(zend_object *obj, int *index)
+static bool check_listed_at(pdfium_annotation *a, int *index)
 {
-	pdfium_annotation *a = pdfium_annotation_from_obj(obj);
-
-	if (!pdfium_page_handle_enter(a->ph)) {
-		return NULL;
-	}
 	if (!a->removed && (index || a->removals != a->ph->h->annotation_removals)) {
 		int at = FPDFPage_GetAnnotIndex(a->ph->page, a->annot);
 
@@ -168,19 +163,31 @@ static pdfium_annotation *annotation_enter_at(zend_object *obj, int *index)
 	if (a->removed) {
 		pdfium_leave();
 		zend_throw_exception(pdfium_ce_exception, "The annotation was removed from its page", 0);
-		return NULL;
+		return false;
 	}
-	return a;
+	return true;
 }
 
-static pdfium_annotation *annotation_enter(zend_object *obj)
+bool pdfium_annotation_check_listed(pdfium_annotation *a)
+{
+	return check_listed_at(a, NULL);
+}
+
+static pdfium_annotation *annotation_enter_at(zend_object *obj, int *index)
+{
+	pdfium_annotation *a = pdfium_annotation_from_obj(obj);
+
+	return pdfium_page_handle_enter(a->ph) && check_listed_at(a, index) ? a : NULL;
+}
+
+pdfium_annotation *pdfium_annotation_enter(zend_object *obj)
 {
 	return annotation_enter_at(obj, NULL);
 }
 
 FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation)
 {
-	pdfium_annotation *a = annotation_enter(annotation);
+	pdfium_annotation *a = pdfium_annotation_enter(annotation);
 
 	if (!a) {
 		return NULL;
@@ -418,7 +425,7 @@ ZEND_METHOD(Pdfium_Annotation, index)
 ZEND_METHOD(Pdfium_Annotation, type)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -434,7 +441,7 @@ ZEND_METHOD(Pdfium_Annotation, rect)
 	FS_RECTF r;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -451,7 +458,7 @@ ZEND_METHOD(Pdfium_Annotation, rect)
 ZEND_METHOD(Pdfium_Annotation, flags)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -467,7 +474,7 @@ static void annotation_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTYPE t
 	unsigned int rgba[COLOR_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -496,7 +503,7 @@ ZEND_METHOD(Pdfium_Annotation, border)
 	float horizontal, vertical, width;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -518,7 +525,7 @@ ZEND_METHOD(Pdfium_Annotation, quadPoints)
 	const char *oom = NULL;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -547,7 +554,7 @@ ZEND_METHOD(Pdfium_Annotation, vertices)
 	const char *oom = NULL;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -571,7 +578,7 @@ ZEND_METHOD(Pdfium_Annotation, line)
 	FS_POINTF points[2];
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -590,7 +597,7 @@ ZEND_METHOD(Pdfium_Annotation, inkStrokes)
 	const char *oom = NULL;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -625,7 +632,7 @@ ZEND_METHOD(Pdfium_Annotation, inkStrokes)
 
 static pdfium_annotation *keyed_enter(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
 {
-	return pdfium_parse_key(INTERNAL_FUNCTION_PARAM_PASSTHRU, key) ? annotation_enter(Z_OBJ_P(ZEND_THIS)) : NULL;
+	return pdfium_parse_key(INTERNAL_FUNCTION_PARAM_PASSTHRU, key) ? pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS)) : NULL;
 }
 
 ZEND_METHOD(Pdfium_Annotation, hasKey)
@@ -716,7 +723,7 @@ ZEND_METHOD(Pdfium_Annotation, link)
 	const char *oom = NULL;
 
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -757,7 +764,7 @@ ZEND_METHOD(Pdfium_Annotation, appearance)
 	if (!appearance_mode_valid(mode, 1)) {
 		RETURN_THROWS();
 	}
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();
@@ -769,7 +776,7 @@ ZEND_METHOD(Pdfium_Annotation, appearance)
 
 static pdfium_annotation *edit_enter(zval *self, FPDF_ANNOTATION_SUBTYPE *before)
 {
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(self));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(self));
 
 	*before = a ? FPDFAnnot_GetSubtype(a->annot) : FPDF_ANNOT_UNKNOWN;
 	return a;
@@ -1130,7 +1137,7 @@ ZEND_METHOD(Pdfium_Annotation, setUri)
 ZEND_METHOD(Pdfium_Annotation, attachment)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
-	pdfium_annotation *a = annotation_enter(Z_OBJ_P(ZEND_THIS));
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
 
 	if (!a) {
 		RETURN_THROWS();

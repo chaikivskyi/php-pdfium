@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 093954007e05540174edcde4b03c38e4fb8075f0 */
+ * Stub hash: 48e3b5dcb90b052c7dc6af0e3596bafe97131d2e */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -556,6 +556,14 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_clearAppearance, 0, 0, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, mode, IS_LONG, 0, "Pdfium\\Annotation::APPEARANCE_NORMAL")
 ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Annotation_supportsObjects arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
+
+#define arginfo_class_Pdfium_Annotation_objectCount arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_Annotation_objects arginfo_class_Pdfium_Document_trailerEnds
+
+#define arginfo_class_Pdfium_Annotation_object arginfo_class_Pdfium_Page_object
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Annotation_link, 0, 0, Pdfium\\Link, 1)
 ZEND_END_ARG_INFO()
@@ -1188,6 +1196,10 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue);
 ZEND_METHOD(Pdfium_Annotation, appearance);
 ZEND_METHOD(Pdfium_Annotation, setAppearance);
 ZEND_METHOD(Pdfium_Annotation, clearAppearance);
+ZEND_METHOD(Pdfium_Annotation, supportsObjects);
+ZEND_METHOD(Pdfium_Annotation, objectCount);
+ZEND_METHOD(Pdfium_Annotation, objects);
+ZEND_METHOD(Pdfium_Annotation, object);
 ZEND_METHOD(Pdfium_Annotation, link);
 ZEND_METHOD(Pdfium_Annotation, setUri);
 ZEND_METHOD(Pdfium_Annotation, attachment);
@@ -1610,6 +1622,10 @@ static const zend_function_entry class_Pdfium_Annotation_methods[] = {
 	ZEND_ME(Pdfium_Annotation, appearance, arginfo_class_Pdfium_Annotation_appearance, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setAppearance, arginfo_class_Pdfium_Annotation_setAppearance, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, clearAppearance, arginfo_class_Pdfium_Annotation_clearAppearance, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, supportsObjects, arginfo_class_Pdfium_Annotation_supportsObjects, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, objectCount, arginfo_class_Pdfium_Annotation_objectCount, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, objects, arginfo_class_Pdfium_Annotation_objects, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, object, arginfo_class_Pdfium_Annotation_object, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, link, arginfo_class_Pdfium_Annotation_link, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setUri, arginfo_class_Pdfium_Annotation_setUri, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, attachment, arginfo_class_Pdfium_Annotation_attachment, ZEND_ACC_PUBLIC)

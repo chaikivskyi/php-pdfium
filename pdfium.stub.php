@@ -2263,6 +2263,48 @@ final class Annotation
     public function clearAppearance(int $mode = Annotation::APPEARANCE_NORMAL): void {}
 
     /**
+     * Whether PDFium can change the page objects of this annotation's appearance: true for Stamp
+     * and Ink. objects() reads those of any type.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function supportsObjects(): bool {}
+
+    /**
+     * The number of page objects in the normal appearance; 0 without one. Reads the appearance as
+     * objects() does.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objectCount(): int {}
+
+    /**
+     * Every page object of the normal appearance, in drawing order (back to front), keyed by the
+     * index object() takes; [] without a normal appearance. An entry PDFium cannot read is left out,
+     * so keys can skip numbers. Each Annotation object reads the appearance once, at its first call,
+     * and keeps that copy. Positions are in the appearance's own coordinates, before its /Matrix.
+     *
+     * @return array<int, PageObject>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objects(): array {}
+
+    /**
+     * One page object of the normal appearance, read as by objects().
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when PDFium cannot read the object
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the object would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function object(int $index): PageObject {}
+
+    /**
      * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
      * other type.
      *
@@ -3406,7 +3448,7 @@ abstract class PageObject
      * Takes the object off its page and leaves it detached; Page::insertObject() puts it back.
      * It is freed with its last PHP reference. Later objects move down one index.
      *
-     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws UnsupportedException when the object is inside a form XObject or belongs to an annotation
      * @throws PdfiumException when the object is detached or gone, or PDFium or another Page
      *         refuses the removal
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3550,7 +3592,7 @@ final class TextObject extends PageObject
      *
      * @throws FormatException when PDFium cannot load the page's text
      * @throws MemoryException when the text would not fit under memory_limit
-     * @throws PdfiumException when the object is detached or gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws PdfiumException when the object is detached, belongs to an annotation, or is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function text(): string {}
