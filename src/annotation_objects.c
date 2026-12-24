@@ -276,3 +276,34 @@ ZEND_METHOD(Pdfium_Annotation, updateObject)
 		RETURN_THROWS();
 	}
 }
+
+ZEND_METHOD(Pdfium_Annotation, removeObject)
+{
+	zend_long index;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_LONG(index)
+	ZEND_PARSE_PARAMETERS_END();
+
+	pdfium_annotation *a = objects_edit_enter(ZEND_THIS);
+
+	if (!a) {
+		RETURN_THROWS();
+	}
+	int count = FPDFAnnot_GetObjectCount(a->annot);
+
+	if (index < 0 || index >= count) {
+		pdfium_leave();
+		pdfium_index_error(1, count, "a page object index", "the annotation has no objects");
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_object_record_find(a->ph->h, FPDFAnnot_GetObject(a->annot, (int) index));
+	bool done = objects_colors_to_rgb(a) && FPDFAnnot_RemoveObject(a->annot, (int) index);
+
+	if (!objects_edit_done(a, done, "Cannot remove the page object")) {
+		RETURN_THROWS();
+	}
+	if (r) {
+		pdfium_object_record_forget(r);
+	}
+}

@@ -507,6 +507,7 @@ void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 pdfium_object_record *pdfium_page_object_insertable(zval *zo, pdfium_doc_handle *h, const char *foreign);
 pdfium_object_record *pdfium_page_object_of_annotation(zval *zo, const pdfium_annotation *a);
+bool pdfium_object_record_check_alive(const pdfium_object_record *r, const char *noun, const char *owner);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
 bool pdfium_object_record_check_edit(pdfium_object_record *r);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);

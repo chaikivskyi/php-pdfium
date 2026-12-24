@@ -193,6 +193,16 @@ $a->setAppearance($text);
 expect_throws('one /AP, two states', PdfiumException::class, fn() => $b->appendObject(square(50, 50, $blue)), STALE);
 var_dump($a->appearance() === $text, $b->appearance() === $text);
 
+echo "clearAppearance() next to an empty drawing\n";
+$doc = Document::create();
+$page = $doc->addPage(612, 792);
+$a = $page->addAnnotation('Stamp', new Rect(0, 0, 200, 200));
+$a->appendObject(square(50, 50, $blue));
+$a->removeObject(0);
+$page->addAnnotation('Stamp', new Rect(300, 0, 500, 200))->clearAppearance();
+$a->appendObject(square(50, 50, $blue));
+var_dump(count($a->objects()));
+
 echo "identical new stamps\n";
 $doc = Document::create();
 $page = $doc->addPage(612, 792);
@@ -375,6 +385,8 @@ an /AP each, other text: 2
 one /AP, two states: ok
 bool(true)
 bool(true)
+clearAppearance() next to an empty drawing
+int(1)
 identical new stamps
 bool(true)
 bool(false)

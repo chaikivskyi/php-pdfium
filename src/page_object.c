@@ -35,6 +35,18 @@ void pdfium_uncreated_throw(const zend_object *obj)
 	zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(obj->ce->name));
 }
 
+bool pdfium_object_record_check_alive(const pdfium_object_record *r, const char *noun, const char *owner)
+{
+	if (!pdfium_object_record_freed(r)) {
+		return true;
+	}
+	zend_throw_exception_ex(pdfium_ce_exception, 0,
+		pdfium_object_record_annotation(r) ? "The %s is gone: %s was removed from its annotation"
+										   : "The %s is gone: PDFium freed %s when inserting it failed",
+		noun, owner);
+	return false;
+}
+
 static pdfium_object_record *page_object_record(zval *zv)
 {
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zv))->rec;
@@ -43,19 +55,12 @@ static pdfium_object_record *page_object_record(zval *zv)
 		pdfium_uncreated_throw(Z_OBJ_P(zv));
 		return NULL;
 	}
-	if (pdfium_object_record_freed(r)) {
-		zend_throw_exception(pdfium_ce_exception, "The page object is gone: PDFium freed it when inserting it failed",
-			0);
-		return NULL;
-	}
-	return r;
+	return pdfium_object_record_check_alive(r, "page object", "it") ? r : NULL;
 }
 
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner)
 {
-	if (pdfium_object_record_freed(r)) {
-		zend_throw_exception_ex(pdfium_ce_exception, 0, "The %s is gone: PDFium freed %s when inserting it failed",
-			noun, owner);
+	if (!pdfium_object_record_check_alive(r, noun, owner)) {
 		return false;
 	}
 	pdfium_page_handle *ph = pdfium_object_record_page(r);

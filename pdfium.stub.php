@@ -1228,8 +1228,8 @@ final readonly class JavaScript
 
 /**
  * A content mark on a PageObject, from PageObject::marks() or addMark(). It keeps the object alive,
- * and becomes unusable once it is removed from that object, or the object's page is deleted, clipped
- * or flattened.
+ * and becomes unusable once it is removed from that object, or the object is gone: see PageObject,
+ * also for the objects of an annotation.
  *
  * @strict-properties
  * @not-serializable
@@ -2357,6 +2357,27 @@ final class Annotation
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function updateObject(PageObject $object): void {}
+
+    /**
+     * Removes the object at $index in objects() from the appearance and destroys it: every PageObject
+     * for it or for an object inside it, and every Font read from them, throws from then on. PDFium
+     * writes the whole appearance, so pending changes to the other objects are written too.
+     *
+     * Do not use this to redact: the object is no longer drawn, but its image or font, and everything
+     * inside a removed form XObject, including its text, stay in the saved file and can be extracted.
+     * So do its patterns, soft masks and content mark parameters kept in the appearance's resources.
+     * Removed images also stay in memory until the document is freed.
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         content of the appearance, as for appendObject(), even when the object at $index is the
+     *         only such content
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, as for appendObject(): get the annotation again; also when the annotation was
+     *         removed from its page, or PDFium cannot remove the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeObject(int $index): void {}
 
     /**
      * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
@@ -3779,7 +3800,8 @@ enum FontType
  * A font loaded into a Document, or used by a TextObject. A loaded font keeps its document alive and
  * does not depend on any page. A font from TextObject::font() keeps that object's handle alive, and
  * becomes unusable if its page is deleted, clipped or flattened, its position is unknown, or
- * inserting the text object (or an enclosing form XObject) fails.
+ * inserting the text object (or an enclosing form XObject) fails. The font of an annotation's text
+ * works as long as its object; see PageObject.
  *
  * @strict-properties
  * @not-serializable

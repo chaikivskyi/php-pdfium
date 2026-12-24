@@ -213,7 +213,7 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 	zend_ulong key;
 	pdfium_object_record *inner;
 
-	ZEND_ASSERT(pdfium_object_record_detached(r));
+	ZEND_ASSERT(!r->ph && !r->parent);
 	if (!r->tracked) {
 		r->obj = NULL;
 		return;
