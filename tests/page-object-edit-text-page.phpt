@@ -28,6 +28,7 @@ $calls = [
     'charCount' => fn() => $tp->charCount(),
     'chars' => fn() => $tp->chars(),
     'charIndexAt' => fn() => $tp->charIndexAt(100, 600),
+    'textObject' => fn() => $tp->textObject(0),
     'textIn' => fn() => $tp->textIn(new Rect(0, 0, 612, 792)),
     'textInEach' => fn() => $tp->textInEach([new Rect(0, 0, 612, 792)]),
     'search' => fn() => $tp->search('Keep'),
@@ -96,6 +97,7 @@ text: Pdfium\PdfiumException: The text page is out of date: a text object or for
 charCount: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
 chars: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
 charIndexAt: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
+textObject: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
 textIn: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
 textInEach: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again
 search: Pdfium\PdfiumException: The text page is out of date: a text object or form XObject was removed; call textPage() again

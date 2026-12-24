@@ -36,10 +36,11 @@ others as follows:
    * - :php:class:`Bitmap`
      - Returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
        :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
-       :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
-       :php:meth:`Bitmap::create`, :php:meth:`Bitmap::fromPixels`,
-       :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
-       :php:meth:`Bitmap::fromJpegString` or :php:meth:`Bitmap::fromJpegFile`.
+       :php:meth:`ImageObject::bitmap`, :php:meth:`ImageObject::renderedBitmap` or
+       :php:meth:`TextObject::renderedBitmap`, or created with :php:meth:`Bitmap::create`,
+       :php:meth:`Bitmap::fromPixels`, :php:meth:`Bitmap::fromPngString`,
+       :php:meth:`Bitmap::fromPngFile`, :php:meth:`Bitmap::fromJpegString` or
+       :php:meth:`Bitmap::fromJpegFile`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
@@ -75,7 +76,7 @@ Cloning and serialising:
      - Clone and serialise
    * - :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation`,
-       :php:class:`FormField` and :php:class:`PageObject` (and its subclasses)
+       :php:class:`FormField`, :php:class:`Font` and :php:class:`PageObject` (and its subclasses)
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
@@ -1646,9 +1647,10 @@ Page objects
 .. php:class:: PageObject
 
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
-   :php:meth:`Page::removeObject`, :php:meth:`FormXObject::objects`,
-   :php:meth:`FormXObject::object`, :php:meth:`PathObject::create`,
-   :php:meth:`PathObject::fromRect` or :php:meth:`ImageObject::create`. It is abstract: ``new``
+   :php:meth:`Page::removeObject`, :php:meth:`TextPage::textObject`,
+   :php:meth:`FormXObject::objects`, :php:meth:`FormXObject::object`,
+   :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect` or
+   :php:meth:`ImageObject::create`. It is abstract: ``new``
    does not work, and an object is one of the six subclasses below. An object on a page keeps its
    page and document alive; a removed object or a newly created ``ImageObject`` keeps its document
    alive; a newly created ``PathObject`` keeps neither alive until inserted.
@@ -1988,8 +1990,8 @@ Page objects
 
 .. php:class:: TextObject
 
-   A text object. Extends :php:class:`PageObject`; the extension does not expose its text, font or
-   font size.
+   A text object. Extends :php:class:`PageObject`. See :ref:`page-objects` for text caching,
+   detached objects and bitmap limits.
 
    .. php:method:: rotatedBounds() -> Quad
 
@@ -1999,6 +2001,256 @@ Page objects
       :rtype: Quad
       :throws FormatException: PDFium cannot read the rotated bounds, or reports a corner that is not finite.
       :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: text() -> string
+
+      Returns the object's text as UTF-8. Joined hyphens become ``"-"`` and other ``U+0002`` or
+      ``U+FFFE`` markers are omitted to match :php:meth:`Page::text`. Inactive objects return
+      ``""``.
+
+      :rtype: string
+      :throws FormatException: PDFium cannot load the page's text.
+      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is detached or gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: fontSize() -> float
+
+      Returns the object's font size in points.
+
+      :rtype: float
+      :throws FormatException: PDFium cannot read the font size, or reports one that is not finite.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: renderMode() -> TextRenderMode
+
+      Returns the object's text rendering mode.
+
+      :rtype: TextRenderMode
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: renderedBitmap(float $scale = 1.0) -> ?Bitmap
+
+      Renders the text object into a :php:class:`Bitmap` in ``BitmapFormat::Bgra`` scaled by
+      ``$scale``, or returns ``null`` when unavailable or empty (such as whitespace-only text).
+      Invisible text (render mode ``3 Tr``) returns a transparent bitmap.
+
+      :param float $scale: Positive scale factor fitting in a 32-bit float.
+      :rtype: ?Bitmap
+      :throws \\ValueError: ``$scale`` is not finite, is not above 0, does not fit in a 32-bit
+         float (including values that round to ``0``), or scales the object's bounds above 65,500
+         pixels per side or 100,000,000 total pixels.
+      :throws FormatException: PDFium returns an unreadable bitmap.
+      :throws MemoryException: The bitmap would not fit under ``memory_limit``.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: font() -> Font
+
+      Returns the font used by this text object.
+
+      :rtype: Font
+      :throws FormatException: PDFium cannot read the font.
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
+.. php:class:: TextRenderMode
+
+   An enum of text rendering modes returned by :php:meth:`TextObject::renderMode`, matching
+   PDFium's ``FPDF_TEXTRENDERMODE_*`` constants.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 25 75
+
+      * - Case
+        - Meaning
+      * - ``Unknown``
+        - Unrecognised rendering mode.
+      * - ``Fill``
+        - Fill text (``0 Tr``).
+      * - ``Stroke``
+        - Stroke text (``1 Tr``).
+      * - ``FillStroke``
+        - Fill and stroke text (``2 Tr``).
+      * - ``Invisible``
+        - Neither fill nor stroke text (``3 Tr``).
+      * - ``FillClip``
+        - Fill text and add to the clip path (``4 Tr``).
+      * - ``StrokeClip``
+        - Stroke text and add to the clip path (``5 Tr``).
+      * - ``FillStrokeClip``
+        - Fill and stroke text and add to the clip path (``6 Tr``).
+      * - ``Clip``
+        - Add text to the clip path without drawing (``7 Tr``).
+
+
+.. php:class:: Font
+
+   A font used by a :php:class:`TextObject`. It keeps that object's handle alive, even after
+   removal, and throws :php:exc:`PdfiumException` once invalidated; see :ref:`lifetimes` and
+   :ref:`page-objects`.
+
+   The bits of :php:meth:`flags`, as defined by ISO 32000-1 Table 123:
+
+   .. php:const:: FLAG_FIXED_PITCH
+
+      ``1``: all glyphs have the same width.
+
+   .. php:const:: FLAG_SERIF
+
+      ``2``: glyphs have serifs.
+
+   .. php:const:: FLAG_SYMBOLIC
+
+      ``4``: font contains glyphs outside the Adobe standard Latin character set.
+
+   .. php:const:: FLAG_SCRIPT
+
+      ``8``: glyphs resemble cursive handwriting.
+
+   .. php:const:: FLAG_NONSYMBOLIC
+
+      ``32``: font uses the Adobe standard Latin character set or a subset of it.
+
+   .. php:const:: FLAG_ITALIC
+
+      ``64``: glyphs have dominant vertical strokes that are slanted.
+
+   .. php:const:: FLAG_ALL_CAP
+
+      ``65536``: font contains no lowercase letters.
+
+   .. php:const:: FLAG_SMALL_CAP
+
+      ``131072``: lowercase letters are scaled-down uppercase forms.
+
+   .. php:const:: FLAG_FORCE_BOLD
+
+      ``262144``: bold glyphs are drawn with extra pixels at small text sizes.
+
+   .. php:method:: baseName() -> ?string
+
+      Returns the font's PostScript base name as UTF-8, or ``null`` when unavailable.
+
+      :rtype: ?string
+      :throws FormatException: PDFium reports an inconsistent name length.
+      :throws MemoryException: The name would not fit under ``memory_limit``.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: familyName() -> ?string
+
+      Returns the font's family name as UTF-8, or ``null`` when unavailable.
+
+      :rtype: ?string
+      :throws FormatException: PDFium reports an inconsistent name length.
+      :throws MemoryException: The name would not fit under ``memory_limit``.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: isEmbedded() -> bool
+
+      Returns whether the font is embedded in the PDF document (Type 3 fonts report ``true``
+      because their glyph procedures live in the PDF; see :ref:`page-objects`).
+
+      :rtype: bool
+      :throws FormatException: PDFium cannot tell whether the font is embedded.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: data() -> ?string
+
+      Returns the decoded font program bytes, or substitute font bytes when not embedded. Returns
+      ``null`` when unavailable (for example, for Type 3 fonts).
+
+      :rtype: ?string
+      :throws FormatException: PDFium fails to read the font data.
+      :throws MemoryException: The font data would not fit under ``memory_limit``.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: flags() -> int
+
+      Returns the font descriptor flags masked to the 19 defined ISO 32000-1 Table 123 bits
+      (``0x7FFFF``). Unlike this method, :php:attr:`Char::$fontFlags` is unmasked.
+
+      :rtype: int
+      :throws FormatException: PDFium cannot read the font flags.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: weight() -> ?int
+
+      Returns the font weight (for example ``400`` or ``700``), or ``null`` when unavailable.
+
+      :rtype: ?int
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: italicAngle() -> ?int
+
+      Returns the italic angle in degrees counter-clockwise from vertical, or ``null`` when
+      unavailable.
+
+      :rtype: ?int
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: ascent(float $fontSize) -> ?float
+
+      Returns the maximum distance above the baseline in points at ``$fontSize``, or ``null`` when
+      unavailable. ``-0.0`` normalises to ``0.0`` on input and output.
+
+      :param float $fontSize: Non-negative finite font size fitting in a 32-bit float.
+      :rtype: ?float
+      :throws \\ValueError: ``$fontSize`` is not finite, is negative, or does not fit in a 32-bit
+         float.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: descent(float $fontSize) -> ?float
+
+      Returns the maximum distance below the baseline in points at ``$fontSize`` (typically
+      negative), or ``null`` when unavailable. ``-0.0`` normalises to ``0.0`` on input and output.
+
+      :param float $fontSize: Non-negative finite font size fitting in a 32-bit float.
+      :rtype: ?float
+      :throws \\ValueError: ``$fontSize`` is not finite, is negative, or does not fit in a 32-bit
+         float.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: glyphWidth(string $char, float $fontSize) -> ?float
+
+      Returns the advance width in points of the single Unicode character ``$char`` at
+      ``$fontSize``, or ``null`` when unavailable. ``-0.0`` normalises to ``0.0`` on input and
+      output.
+
+      :param string $char: A single valid UTF-8 character (looked up by Unicode code point).
+      :param float $fontSize: Non-negative finite font size fitting in a 32-bit float.
+      :rtype: ?float
+      :throws \\ValueError: ``$char`` is not a single valid UTF-8 character, or ``$fontSize`` is not
+         finite, is negative, or does not fit in a 32-bit float.
+      :throws PdfiumException: The font is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: glyphPath(string $char) -> ?array
+
+      Returns the outline segments of the single Unicode character ``$char`` at font size 1, or
+      ``null`` when unavailable (for example, for a space, a missing glyph, or a Type 3 font).
+      Multiply the coordinates by the font size to match :php:meth:`glyphWidth`. See
+      :ref:`page-objects` for Bezier grouping, ``Unknown`` entries and non-finite skipping.
+
+      :param string $char: A single valid UTF-8 character (looked up by Unicode code point).
+      :rtype: ?PathSegment[]
+      :throws \\ValueError: ``$char`` is not a single valid UTF-8 character.
+      :throws MemoryException: The glyph path segments would not fit under ``memory_limit``.
+      :throws PdfiumException: The font is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
@@ -2439,9 +2691,9 @@ Page objects
 
 .. php:class:: PathSegment
 
-   One logical segment of a path or clip path, from :php:meth:`PathObject::segments` or
-   :php:meth:`PageObject::clipPaths`: a final, read-only value. See :ref:`page-objects` for Bezier
-   grouping, ``Unknown`` entries and non-finite skipping.
+   One logical segment of a path, clip path or glyph outline, from :php:meth:`PathObject::segments`,
+   :php:meth:`PageObject::clipPaths` or :php:meth:`Font::glyphPath`: a final, read-only value. See
+   :ref:`page-objects` for Bezier grouping, ``Unknown`` entries and non-finite skipping.
 
    .. php:attr:: type
 
@@ -2545,7 +2797,9 @@ Text
 
    Once a text object or form XObject is removed through its :php:class:`Page` or one sharing its
    copy, the text page is out of date: every method throws :php:exc:`PdfiumException`. Call
-   :php:meth:`Page::textPage` again.
+   :php:meth:`Page::textPage` again. After :php:meth:`Page::clip` or :php:meth:`Page::flatten` on
+   that :php:class:`Page` (or one sharing its copy), :php:meth:`textObject` also throws
+   :php:exc:`PdfiumException` (see :ref:`page-copies`).
 
    .. php:method:: text() -> string
 
@@ -2570,7 +2824,8 @@ Text
       See :ref:`text-positions`.
 
       Without arguments it returns all of them, and the array index is the character index that
-      :php:meth:`search`, :php:meth:`webLinks` and :php:meth:`charIndexAt` use.
+      :php:meth:`search`, :php:meth:`webLinks`, :php:meth:`charIndexAt` and
+      :php:meth:`textObject` use.
 
       With arguments it builds only the characters asked for, which costs far less on a long page.
 
@@ -2607,6 +2862,29 @@ Text
       :rtype: ?int
       :throws \\ValueError: A value is not finite, or a tolerance is negative.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: textObject(int $index) -> ?TextObject
+
+      Returns the :php:class:`TextObject` holding the character at ``$index``, or ``null`` for
+      generated characters (such as inserted spaces and line breaks) or objects that cannot be
+      located on the page (including those nested deeper than 100 :php:class:`FormXObject` levels).
+
+      Inside nested :php:class:`FormXObject` instances, the extension resolves the full parent
+      chain so edit methods still throw :php:exc:`UnsupportedException` on objects inside a form.
+
+      Each call searches the page for the object unless PHP already holds it. When looking up many
+      characters, keep the result of :php:meth:`Page::objects` in a variable during the loop.
+
+      :param int $index: The character index from ``0`` to ``charCount() - 1``.
+      :rtype: ?TextObject
+      :throws \\ValueError: ``$index`` is outside ``0..charCount()-1``.
+      :throws MemoryException: The object wrapper or record table would not fit under
+         ``memory_limit``.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         it was replaced by :php:meth:`Page::clip` or :php:meth:`Page::flatten` through its
+         :php:class:`Page` (or one sharing its copy; see :ref:`page-copies`), or a text object or
+         form XObject was removed since :php:meth:`Page::textPage` was called.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textIn(Rect $rect) -> string
@@ -2761,7 +3039,7 @@ Text
    .. php:attr:: fontFlags
 
       ``int``: the font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); ``0`` when
-      unknown. For example:
+      unknown. Unlike :php:meth:`Font::flags`, this value is not masked to ``0x7FFFF``. For example:
 
       .. list-table::
          :header-rows: 1
@@ -4244,8 +4522,9 @@ Rendering
 
    A pixel buffer, returned by :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
    :php:meth:`PageObject::fillPattern`, :php:meth:`PageObject::strokePattern`,
-   :php:meth:`ImageObject::bitmap` or :php:meth:`ImageObject::renderedBitmap`, or created with
-   :php:meth:`Bitmap::create`, :php:meth:`Bitmap::fromPixels`, :php:meth:`Bitmap::fromPngString`,
+   :php:meth:`ImageObject::bitmap`, :php:meth:`ImageObject::renderedBitmap` or
+   :php:meth:`TextObject::renderedBitmap`, or created with :php:meth:`Bitmap::create`,
+   :php:meth:`Bitmap::fromPixels`, :php:meth:`Bitmap::fromPngString`,
    :php:meth:`Bitmap::fromPngFile`, :php:meth:`Bitmap::fromJpegString` or
    :php:meth:`Bitmap::fromJpegFile`. Save or encode it as PNG or JPEG, read its raw pixels, fill
    rectangles with :php:meth:`fillRect`, and convert between pixel and page coordinates with
@@ -4829,11 +5108,13 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - when :php:meth:`Attachment::contents` fails partway through reading a file;
    - by :php:meth:`PageIterator::current` when called past the last page;
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation`,
-     :php:class:`FormField` or :php:class:`PageObject` whose page was deleted or whose position is
-     unknown after a failed edit;
-   - by a :php:class:`PageObject` once its page is clipped or flattened through the
-     :php:class:`Page` that listed it (or one sharing its copy), and by listing, removing or
-     inserting objects on a copy sharing that page;
+     :php:class:`FormField`, an attached :php:class:`Font` or a :php:class:`PageObject` whose page
+     was deleted or whose position is unknown after a failed edit;
+   - by a :php:class:`PageObject` or an attached :php:class:`Font` once its page is clipped or
+     flattened through the :php:class:`Page` that owns it (or one sharing its copy), by
+     :php:meth:`TextPage::textObject` on a :php:class:`TextPage` from that :php:class:`Page` (or
+     one sharing its copy), and by listing, removing or inserting objects on a copy sharing that
+     page;
    - by an :php:class:`Annotation` once its annotation is removed from its page;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
@@ -4873,6 +5154,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:meth:`PageObject::strokePattern`) cannot be read;
    - an :php:class:`ImageObject`'s pixel size, metadata, stream data, filters, ICC profile or
      bitmap cannot be read;
+   - a :php:class:`TextObject`'s text, font size, rendered bitmap or font, or a
+     :php:class:`Font`'s base name, family name, embedded flag, font data or flags cannot be read;
    - :php:meth:`Bitmap::fromPngString`, :php:meth:`Bitmap::fromPngFile`,
      :php:meth:`Bitmap::fromJpegString` or :php:meth:`Bitmap::fromJpegFile` receives invalid data,
      dimensions outside ``Bitmap`` limits, or an empty file (for the file methods);
@@ -4926,7 +5209,7 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    :php:meth:`Document::fromImages` may already have read one or more streams. See :ref:`threads`.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
-   :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField` and
+   :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`, :php:class:`Font` and
    :php:class:`PageObject` method can throw it, including ``current()`` and ``valid()`` in the
    middle of a ``foreach``. These methods do not throw it:
 

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 09109e70368db49e940aa955c8465e657f8bf478 */
+ * Stub hash: f13b6c32330103f4d516a5a8fb268d56ce15df65 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -638,6 +638,10 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_charIndexA
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, yTolerance, IS_DOUBLE, 0, "0.0")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextPage_textObject, 0, 1, Pdfium\\TextObject, 1)
+	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textIn, 0, 1, IS_STRING, 0)
 	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
 ZEND_END_ARG_INFO()
@@ -827,6 +831,51 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_Pdfium_PageObject_transformClipPath arginfo_class_Pdfium_PageObject_setMatrix
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_rotatedBounds, 0, 0, Pdfium\\Quad, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_TextObject_text arginfo_class_Pdfium_Page_text
+
+#define arginfo_class_Pdfium_TextObject_fontSize arginfo_class_Pdfium_Page_width
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_renderMode, 0, 0, Pdfium\\TextRenderMode, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_renderedBitmap, 0, 0, Pdfium\\Bitmap, 1)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, scale, IS_DOUBLE, 0, "1.0")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_TextObject_font, 0, 0, Pdfium\\Font, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Font___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_Font_baseName arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_Font_familyName arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_Font_isEmbedded arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
+
+#define arginfo_class_Pdfium_Font_data arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_Font_flags arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_Font_weight arginfo_class_Pdfium_Document_version
+
+#define arginfo_class_Pdfium_Font_italicAngle arginfo_class_Pdfium_Document_version
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Font_ascent, 0, 1, IS_DOUBLE, 1)
+	ZEND_ARG_TYPE_INFO(0, fontSize, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Font_descent arginfo_class_Pdfium_Font_ascent
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Font_glyphWidth, 0, 2, IS_DOUBLE, 1)
+	ZEND_ARG_TYPE_INFO(0, char, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, fontSize, IS_DOUBLE, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Font_glyphPath, 0, 1, IS_ARRAY, 1)
+	ZEND_ARG_TYPE_INFO(0, char, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PathObject_create, 0, 2, Pdfium\\PathObject, 0)
@@ -1095,6 +1144,7 @@ ZEND_METHOD(Pdfium_TextPage, text);
 ZEND_METHOD(Pdfium_TextPage, charCount);
 ZEND_METHOD(Pdfium_TextPage, chars);
 ZEND_METHOD(Pdfium_TextPage, charIndexAt);
+ZEND_METHOD(Pdfium_TextPage, textObject);
 ZEND_METHOD(Pdfium_TextPage, textIn);
 ZEND_METHOD(Pdfium_TextPage, textInEach);
 ZEND_METHOD(Pdfium_TextPage, search);
@@ -1157,6 +1207,23 @@ ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_PageObject, clipPaths);
 ZEND_METHOD(Pdfium_PageObject, transformClipPath);
 ZEND_METHOD(Pdfium_TextObject, rotatedBounds);
+ZEND_METHOD(Pdfium_TextObject, text);
+ZEND_METHOD(Pdfium_TextObject, fontSize);
+ZEND_METHOD(Pdfium_TextObject, renderMode);
+ZEND_METHOD(Pdfium_TextObject, renderedBitmap);
+ZEND_METHOD(Pdfium_TextObject, font);
+ZEND_METHOD(Pdfium_Font, __construct);
+ZEND_METHOD(Pdfium_Font, baseName);
+ZEND_METHOD(Pdfium_Font, familyName);
+ZEND_METHOD(Pdfium_Font, isEmbedded);
+ZEND_METHOD(Pdfium_Font, data);
+ZEND_METHOD(Pdfium_Font, flags);
+ZEND_METHOD(Pdfium_Font, weight);
+ZEND_METHOD(Pdfium_Font, italicAngle);
+ZEND_METHOD(Pdfium_Font, ascent);
+ZEND_METHOD(Pdfium_Font, descent);
+ZEND_METHOD(Pdfium_Font, glyphWidth);
+ZEND_METHOD(Pdfium_Font, glyphPath);
 ZEND_METHOD(Pdfium_PathObject, create);
 ZEND_METHOD(Pdfium_PathObject, fromRect);
 ZEND_METHOD(Pdfium_PathObject, moveTo);
@@ -1492,6 +1559,7 @@ static const zend_function_entry class_Pdfium_TextPage_methods[] = {
 	ZEND_ME(Pdfium_TextPage, charCount, arginfo_class_Pdfium_TextPage_charCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, chars, arginfo_class_Pdfium_TextPage_chars, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, charIndexAt, arginfo_class_Pdfium_TextPage_charIndexAt, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, textObject, arginfo_class_Pdfium_TextPage_textObject, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textIn, arginfo_class_Pdfium_TextPage_textIn, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textInEach, arginfo_class_Pdfium_TextPage_textInEach, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, search, arginfo_class_Pdfium_TextPage_search, ZEND_ACC_PUBLIC)
@@ -1578,6 +1646,27 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 
 static const zend_function_entry class_Pdfium_TextObject_methods[] = {
 	ZEND_ME(Pdfium_TextObject, rotatedBounds, arginfo_class_Pdfium_TextObject_rotatedBounds, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, text, arginfo_class_Pdfium_TextObject_text, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, fontSize, arginfo_class_Pdfium_TextObject_fontSize, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, renderMode, arginfo_class_Pdfium_TextObject_renderMode, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, renderedBitmap, arginfo_class_Pdfium_TextObject_renderedBitmap, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextObject, font, arginfo_class_Pdfium_TextObject_font, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_Font_methods[] = {
+	ZEND_ME(Pdfium_Font, __construct, arginfo_class_Pdfium_Font___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_Font, baseName, arginfo_class_Pdfium_Font_baseName, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, familyName, arginfo_class_Pdfium_Font_familyName, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, isEmbedded, arginfo_class_Pdfium_Font_isEmbedded, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, data, arginfo_class_Pdfium_Font_data, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, flags, arginfo_class_Pdfium_Font_flags, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, weight, arginfo_class_Pdfium_Font_weight, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, italicAngle, arginfo_class_Pdfium_Font_italicAngle, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, ascent, arginfo_class_Pdfium_Font_ascent, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, descent, arginfo_class_Pdfium_Font_descent, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, glyphWidth, arginfo_class_Pdfium_Font_glyphWidth, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Font, glyphPath, arginfo_class_Pdfium_Font_glyphPath, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -3383,6 +3472,31 @@ static zend_class_entry *register_class_Pdfium_PageObject(void)
 	return class_entry;
 }
 
+static zend_class_entry *register_class_Pdfium_TextRenderMode(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\TextRenderMode", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Unknown", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Fill", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Stroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillStroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Invisible", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "StrokeClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "FillStrokeClip", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Clip", NULL);
+
+	return class_entry;
+}
+
 static zend_class_entry *register_class_Pdfium_TextObject(zend_class_entry *class_entry_Pdfium_PageObject)
 {
 	zend_class_entry ce, *class_entry;
@@ -3394,6 +3508,75 @@ static zend_class_entry *register_class_Pdfium_TextObject(zend_class_entry *clas
 	class_entry = zend_register_internal_class_ex(&ce, class_entry_Pdfium_PageObject);
 	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_Font(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "Font", class_Pdfium_Font_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
+#endif
+
+	zval const_FLAG_FIXED_PITCH_value;
+	ZVAL_LONG(&const_FLAG_FIXED_PITCH_value, 1);
+	zend_string *const_FLAG_FIXED_PITCH_name = zend_string_init_interned("FLAG_FIXED_PITCH", sizeof("FLAG_FIXED_PITCH") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_FIXED_PITCH_name, &const_FLAG_FIXED_PITCH_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_FIXED_PITCH_name);
+
+	zval const_FLAG_SERIF_value;
+	ZVAL_LONG(&const_FLAG_SERIF_value, 2);
+	zend_string *const_FLAG_SERIF_name = zend_string_init_interned("FLAG_SERIF", sizeof("FLAG_SERIF") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_SERIF_name, &const_FLAG_SERIF_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_SERIF_name);
+
+	zval const_FLAG_SYMBOLIC_value;
+	ZVAL_LONG(&const_FLAG_SYMBOLIC_value, 4);
+	zend_string *const_FLAG_SYMBOLIC_name = zend_string_init_interned("FLAG_SYMBOLIC", sizeof("FLAG_SYMBOLIC") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_SYMBOLIC_name, &const_FLAG_SYMBOLIC_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_SYMBOLIC_name);
+
+	zval const_FLAG_SCRIPT_value;
+	ZVAL_LONG(&const_FLAG_SCRIPT_value, 8);
+	zend_string *const_FLAG_SCRIPT_name = zend_string_init_interned("FLAG_SCRIPT", sizeof("FLAG_SCRIPT") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_SCRIPT_name, &const_FLAG_SCRIPT_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_SCRIPT_name);
+
+	zval const_FLAG_NONSYMBOLIC_value;
+	ZVAL_LONG(&const_FLAG_NONSYMBOLIC_value, 32);
+	zend_string *const_FLAG_NONSYMBOLIC_name = zend_string_init_interned("FLAG_NONSYMBOLIC", sizeof("FLAG_NONSYMBOLIC") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_NONSYMBOLIC_name, &const_FLAG_NONSYMBOLIC_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_NONSYMBOLIC_name);
+
+	zval const_FLAG_ITALIC_value;
+	ZVAL_LONG(&const_FLAG_ITALIC_value, 64);
+	zend_string *const_FLAG_ITALIC_name = zend_string_init_interned("FLAG_ITALIC", sizeof("FLAG_ITALIC") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_ITALIC_name, &const_FLAG_ITALIC_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_ITALIC_name);
+
+	zval const_FLAG_ALL_CAP_value;
+	ZVAL_LONG(&const_FLAG_ALL_CAP_value, 65536);
+	zend_string *const_FLAG_ALL_CAP_name = zend_string_init_interned("FLAG_ALL_CAP", sizeof("FLAG_ALL_CAP") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_ALL_CAP_name, &const_FLAG_ALL_CAP_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_ALL_CAP_name);
+
+	zval const_FLAG_SMALL_CAP_value;
+	ZVAL_LONG(&const_FLAG_SMALL_CAP_value, 131072);
+	zend_string *const_FLAG_SMALL_CAP_name = zend_string_init_interned("FLAG_SMALL_CAP", sizeof("FLAG_SMALL_CAP") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_SMALL_CAP_name, &const_FLAG_SMALL_CAP_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_SMALL_CAP_name);
+
+	zval const_FLAG_FORCE_BOLD_value;
+	ZVAL_LONG(&const_FLAG_FORCE_BOLD_value, 262144);
+	zend_string *const_FLAG_FORCE_BOLD_name = zend_string_init_interned("FLAG_FORCE_BOLD", sizeof("FLAG_FORCE_BOLD") - 1, 1);
+	zend_declare_class_constant_ex(class_entry, const_FLAG_FORCE_BOLD_name, &const_FLAG_FORCE_BOLD_value, ZEND_ACC_PUBLIC, NULL);
+	zend_string_release(const_FLAG_FORCE_BOLD_name);
 
 	return class_entry;
 }

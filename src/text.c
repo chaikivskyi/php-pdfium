@@ -6,6 +6,7 @@
 #include <math.h>
 #include <float.h>
 #include <fpdf_text.h>
+#include <fpdf_edit.h>
 #include <fpdf_searchex.h>
 #include "zend_exceptions.h"
 #include "unicode_tables.h"
@@ -15,7 +16,6 @@
 #define SPAN_BYTES 512
 #define RECT_BYTES 160
 #define ANGLE_STEPS 1e4
-#define UNMAPPED_MARK 0xFFFE
 #define POINTS_KEPT 256
 
 enum {
@@ -253,7 +253,7 @@ static unsigned int code_point(unsigned int prev, unsigned int u, unsigned int n
 	if (hyphen) {
 		return '-';
 	}
-	if (u == UNMAPPED_MARK) {
+	if (u == PDFIUM_UNMAPPED_MARK) {
 		return 0;
 	}
 	if (pdfium_high_surrogate(u) && pdfium_low_surrogate(next)) {
@@ -328,7 +328,7 @@ static zend_string *units_to_utf8(unsigned short *units, size_t count)
 	size_t kept = 0;
 
 	for (size_t i = 0; i < count; i++) {
-		if (units[i] != UNMAPPED_MARK) {
+		if (units[i] != PDFIUM_UNMAPPED_MARK) {
 			units[kept++] = units[i];
 		}
 	}
@@ -392,7 +392,7 @@ static void mark_text_hyphens(FPDF_TEXTPAGE tp, int chars, unsigned short *units
 	text_run run = {.tp = tp, .chars = chars};
 
 	for (size_t at = 0; at < count; at++) {
-		if (units[at] == UNMAPPED_MARK && joined_hyphen(tp, char_at(&run, (int) at))) {
+		if (units[at] == PDFIUM_UNMAPPED_MARK && joined_hyphen(tp, char_at(&run, (int) at))) {
 			units[at] = '-';
 		}
 	}
@@ -681,7 +681,7 @@ static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
 		pc->line = y;
 		if (joined_hyphen(tp, c)) {
 			pc->unit = '-';
-		} else if (unit && unit < UNMAPPED_MARK && in_text(&run, c)) {
+		} else if (unit && unit < PDFIUM_UNMAPPED_MARK && in_text(&run, c)) {
 			pc->unit = (unsigned short) unit;
 		}
 	}
@@ -829,7 +829,7 @@ static size_t pack_units(const unsigned short *from, size_t size, unsigned short
 	for (size_t i = 0; i < size; i++) {
 		bool gap = gap_unit(from[i]);
 
-		if ((first && from[i] == UNMAPPED_MARK) || (gap && run)) {
+		if ((first && from[i] == PDFIUM_UNMAPPED_MARK) || (gap && run)) {
 			continue;
 		}
 		run = gap;
@@ -868,8 +868,9 @@ static size_t unit_end(const unsigned short *text, size_t size, size_t at)
 {
 	size_t end = at + 1;
 
-	for (size_t i = end; gap_unit(text[at]) && i < size && (gap_unit(text[i]) || text[i] == UNMAPPED_MARK); i++) {
-		if (text[i] != UNMAPPED_MARK) {
+	for (size_t i = end; gap_unit(text[at]) && i < size && (gap_unit(text[i]) || text[i] == PDFIUM_UNMAPPED_MARK);
+		i++) {
+		if (text[i] != PDFIUM_UNMAPPED_MARK) {
 			end = i + 1;
 		}
 	}
@@ -1125,6 +1126,128 @@ const char *pdfium_rect_fault(const zval *zr, double *sides)
 		return fault;
 	}
 	return sides[RECT_LEFT] > sides[RECT_RIGHT] || sides[RECT_BOTTOM] > sides[RECT_TOP] ? order : NULL;
+}
+
+#define MAX_FORM_DEPTH 100
+
+static int find_in_form(FPDF_PAGEOBJECT form, FPDF_PAGEOBJECT target, FPDF_PAGEOBJECT *chain, int depth)
+{
+	int count = FPDFFormObj_CountObjects(form);
+
+	chain[depth] = form;
+	for (int i = 0; i < count; i++) {
+		FPDF_PAGEOBJECT child = FPDFFormObj_GetObject(form, (unsigned long) i);
+
+		if (child == target) {
+			return depth + 1;
+		}
+		if (child && depth + 1 < MAX_FORM_DEPTH && FPDFPageObj_GetType(child) == FPDF_PAGEOBJ_FORM) {
+			int found = find_in_form(child, target, chain, depth + 1);
+
+			if (found > 0) {
+				return found;
+			}
+		}
+	}
+	return 0;
+}
+
+static int find_text_object_chain(FPDF_PAGE page, FPDF_PAGEOBJECT target, FPDF_PAGEOBJECT *chain)
+{
+	int count = FPDFPage_CountObjects(page);
+
+	for (int i = 0; i < count; i++) {
+		if (FPDFPage_GetObject(page, i) == target) {
+			return 0;
+		}
+	}
+	for (int i = 0; i < count; i++) {
+		FPDF_PAGEOBJECT child = FPDFPage_GetObject(page, i);
+
+		if (child && FPDFPageObj_GetType(child) == FPDF_PAGEOBJ_FORM) {
+			int found = find_in_form(child, target, chain, 0);
+
+			if (found > 0) {
+				return found;
+			}
+		}
+	}
+	return -1;
+}
+
+ZEND_METHOD(Pdfium_TextPage, textObject)
+{
+	zend_long index;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_LONG(index)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!text_page_live(ZEND_THIS)) {
+		RETURN_THROWS();
+	}
+	pdfium_text_page *t = pdfium_text_page_from_obj(Z_OBJ_P(ZEND_THIS));
+
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_page_check_unreplaced(t->ph)) {
+		RETURN_THROWS();
+	}
+	int count = MAX(FPDFText_CountChars(t->tp), 0);
+
+	if (index < 0 || index >= count) {
+		pdfium_leave();
+		pdfium_index_error(1, count, "a character index", "the page has no characters");
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT obj = FPDFText_GetTextObject(t->tp, (int) index);
+
+	if (!obj || FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_TEXT) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	pdfium_object_record *rec = pdfium_object_record_find(t->ph->h, obj);
+
+	if (rec) {
+		if (!pdfium_memory_fits(sizeof(pdfium_page_object))) {
+			pdfium_leave();
+			pdfium_memory_throw("reading the text object");
+			RETURN_THROWS();
+		}
+		pdfium_object_record_addref(rec);
+		RETVAL_OBJ(pdfium_page_object_new_record(pdfium_ce_text_object, rec));
+		pdfium_leave();
+		return;
+	}
+	FPDF_PAGEOBJECT chain[MAX_FORM_DEPTH];
+	int depth = find_text_object_chain(t->ph->page, obj, chain);
+
+	if (depth < 0) {
+		pdfium_leave();
+		RETURN_NULL();
+	}
+	if (!pdfium_memory_fits(sizeof(pdfium_page_object) + pdfium_object_records_bytes(t->ph->h, depth + 1))) {
+		pdfium_leave();
+		pdfium_memory_throw("reading the text object");
+		RETURN_THROWS();
+	}
+	pdfium_object_record *parent = NULL;
+
+	for (int i = 0; i < depth; i++) {
+		pdfium_object_record *form_rec = pdfium_object_record_get(t->ph->h, chain[i], i == 0 ? t->ph : NULL, parent);
+
+		if (parent) {
+			pdfium_object_record_release(parent);
+		}
+		parent = form_rec;
+	}
+	rec = pdfium_object_record_get(t->ph->h, obj, parent ? NULL : t->ph, parent);
+	if (parent) {
+		pdfium_object_record_release(parent);
+	}
+	RETVAL_OBJ(pdfium_page_object_new_record(pdfium_ce_text_object, rec));
+	pdfium_leave();
 }
 
 ZEND_METHOD(Pdfium_TextPage, textIn)

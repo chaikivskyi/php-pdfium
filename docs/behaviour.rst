@@ -13,10 +13,12 @@ alive:
 - the :php:class:`Document <Pdfium\\Document>` object itself;
 - any :php:class:`Page <Pdfium\\Page>`, :php:class:`TextPage <Pdfium\\TextPage>`,
   :php:class:`PageIterator <Pdfium\\PageIterator>`, :php:class:`Attachment <Pdfium\\Attachment>`,
-  :php:class:`Annotation <Pdfium\\Annotation>`, :php:class:`FormField <Pdfium\\FormField>` or
-  :php:class:`PageObject <Pdfium\\PageObject>` from it.
+  :php:class:`Annotation <Pdfium\\Annotation>`, :php:class:`FormField <Pdfium\\FormField>`,
+  :php:class:`PageObject <Pdfium\\PageObject>` or :php:class:`Font <Pdfium\\Font>` from it.
 
-A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. An
+A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. A
+``Font`` from :php:meth:`TextObject::font <Pdfium\\TextObject::font>` keeps its text object's
+handle alive, and therefore keeps the page (if still attached) and document alive. An
 ``Attachment`` from an annotation keeps that annotation alive. A document from ``fromString()``
 keeps its string in memory, and one from ``fromFile(lazy: true)`` keeps its file open.
 
@@ -28,7 +30,7 @@ These do **not** keep a document alive:
   right away.
 
 To free a document early, ``unset()`` it and every page, text page, iterator, attachment,
-annotation, form field and page object you took from it.
+annotation, form field, page object and font you took from it.
 
 
 .. _pdfium-defaults:
@@ -1217,7 +1219,10 @@ Forms
    - an ``Annotation`` throws "The annotation was removed from its page";
    - a ``PageObject`` listed through that ``Page`` (or one sharing its copy) throws "The page object
      is gone: its page was flattened; list the objects again";
-   - a ``TextPage`` keeps the old text;
+   - an attached ``Font`` from such a ``PageObject`` throws "The font is gone: its page was
+     flattened; list the objects again";
+   - a ``TextPage`` taken from that ``Page`` (or one sharing its copy) keeps the old text,
+     though ``TextPage::textObject()`` throws ``PdfiumException``;
    - another ``Page`` for the same page lacks the flattened content: it renders the old fields or
      none, its ``text()`` and ``objects()`` lack the flattened content, its ``formFields()`` and
      ``links()`` are empty, and it cannot edit its objects (see :ref:`page-copies`). Fetch the page
@@ -1291,6 +1296,43 @@ be edited; new paths and images can also be created with
      render it (for example, an empty ``/BBox``); ``setFillColor()`` and ``setStrokeColor()``
      replace a pattern with a solid colour.
    - ``setDashPhase()`` changes the dash phase without replacing the dash lengths.
+
+**Text and fonts.**
+   :php:class:`TextObject <Pdfium\\TextObject>` reads text strings, font sizes, rendering modes,
+   rendered bitmaps and :php:class:`Font <Pdfium\\Font>` handles:
+
+   - ``TextObject::text()`` caches an internal ``FPDF_TEXTPAGE`` for one page per document, so
+     reading every text object of a page loads its text once. Reading an object on another page
+     closes it and loads that page's text, so go page by page rather than alternating between
+     pages. Editing or rotating the page marks the cache stale, so the next ``text()`` call
+     rebuilds it; write-back, reloading or freeing the page closes it immediately.
+   - A detached ``TextObject`` (removed from its page or inside a removed ``FormXObject``) has no
+     page to load text from, so ``text()`` throws ``PdfiumException``. An inactive object
+     (``setActive(false)``) returns ``""``.
+   - On PDFium ``chromium/8125``, ``FPDFTextObj_GetText()`` emits ``U+0002`` for joined hyphens
+     and literal ``\002``, and ``U+FFFE`` for ``<FFFE>``. ``TextObject::text()`` normalises both:
+     joined hyphens become ``"-"``, and other ``U+0002`` or ``U+FFFE`` characters are omitted to
+     match ``Page::text()`` and ``TextPage::text()``.
+   - ``TextObject::renderedBitmap()`` validates ``$scale`` before locking PDFium and checks the
+     scaled outer bounds before calling ``FPDFTextObj_GetRenderedBitmap()``, rejecting sizes above
+     65,500 pixels per side or 100,000,000 total pixels with ``\ValueError`` and ``w * h * 4`` bytes
+     over ``memory_limit`` with ``MemoryException``. It returns ``null`` for whitespace-only text
+     (``( ) Tj``), while invisible text (``3 Tr``) returns a transparent ``Bitmap``. Detached text
+     objects still render.
+   - ``Font::data()`` returns the decoded font program bytes for embedded fonts, substitute font
+     bytes when a font is not embedded, and ``null`` when unavailable (such as Type 3 fonts, which
+     report ``isEmbedded()`` as ``true`` because their glyph procedures live in the PDF).
+   - ``Font::flags()`` returns the 19 defined ISO 32000-1 Table 123 bits masked to ``0x7FFFF`` by
+     PDFium. :php:attr:`Char::$fontFlags <Pdfium\\Char::$fontFlags>` is unmasked.
+   - ``Font::ascent()``, ``Font::descent()`` and ``Font::glyphWidth()`` normalise ``-0.0`` to
+     ``0.0`` on input and output.
+   - ``Font::glyphPath()`` returns the outline at size 1, because PDFium (``chromium/8125``) ignores
+     the font size there. Multiply its coordinates by the font size to match ``Font::glyphWidth()``.
+   - ``Font::glyphWidth()`` and ``Font::glyphPath()`` take a single valid UTF-8 character. PDFium
+     maps it as a Unicode code point rather than a glyph index.
+   - A ``Font`` stays valid after its ``TextObject`` is removed and unset. While attached, it
+     throws ``PdfiumException`` once its page is deleted, clipped or flattened or its position is
+     unknown. It also throws if inserting its text object (or an enclosing form XObject) failed.
 
 **Paths.**
    ``PathObject::segments()`` returns logical :php:class:`PathSegment <Pdfium\\PathSegment>`
@@ -1391,8 +1433,11 @@ be edited; new paths and images can also be created with
    inserting the clip path or invalidating existing ``PageObject``\ s. A ``MemoryException`` from
    allocating the clip path can still occur after pending edits have been written back. Clipping
    reloads the page handle, invalidating ``PageObject``\ s listed through that ``Page`` (or one
-   sharing its edited copy) and marking other ``Page`` copies out of date (see :ref:`page-copies`).
-   Annotations and form fields stay valid, and existing ``TextPage``\ s keep the pre-clip page.
+   sharing its edited copy) and attached ``Font``\ s taken from them, and marking other ``Page``
+   copies out of date (see :ref:`page-copies`).
+   Annotations and form fields stay valid, and existing ``TextPage``\ s keep the pre-clip page,
+   though ``TextPage::textObject()`` throws ``PdfiumException`` on those taken from that ``Page``
+   (or one sharing its copy).
 
 **Editing.**
    The setters change an object in place: ``render()`` and the getters show the change at once, and
@@ -1458,8 +1503,7 @@ be edited; new paths and images can also be created with
    - The extension does not list the page objects inside an annotation.
    - It does not create text, shading or form objects, move objects to another document or edit
      content marks.
-   - It has no per-type readers for text or shadings: no text string, font or size for a text
-     object, and no shading definition.
+   - It has no per-type reader for shadings (no shading definition).
 
 
 .. _page-copies:
@@ -1477,8 +1521,8 @@ Through any other copy, these throw ``PdfiumException``:
 
 - while another copy has edits not yet written back: edit through that ``Page``, or save first;
 - once another copy was written back, clipped or flattened: call ``Document::page()`` again.
-  After clipping or flattening through another ``Page`` sharing the copy, listing objects throws
-  too.
+  After clipping or flattening through another ``Page`` sharing the copy, listing objects and
+  ``TextPage::textObject()`` throw too.
 
 Rotation, boxes, annotations and form fields can still be changed through any copy, and reading
 an out-of-date copy shows the content as it was loaded.
@@ -1557,14 +1601,16 @@ producer (see ``insertPages()`` in :doc:`php_api`).
 
 **Held pages.**
    A :php:class:`Page <Pdfium\\Page>` taken before an edit keeps working on the same page, and
-   ``index()`` reports where that page is now. So do the ``Annotation``, ``FormField`` and
-   ``PageObject`` objects of the page: a fill, for instance, reaches the page at its new position.
+   ``index()`` reports where that page is now. So do the ``Annotation``, ``FormField``,
+   ``PageObject`` and attached ``Font`` objects of the page: a fill, for instance, reaches the page
+   at its new position.
 
    Once you delete the page, the ``Page`` and every ``TextPage``, ``Annotation``, ``FormField``,
-   ``PageObject`` and annotation ``Attachment`` made from it throw ``PdfiumException`` ("The page
-   was deleted from its document") from every method, ``index()`` included. After a failed edit
-   that leaves the page order undefined (see below), they throw ``PdfiumException`` saying their
-   position is unknown instead (a page deleted before that still says it was deleted).
+   ``PageObject``, attached ``Font`` and annotation ``Attachment`` made from it throw
+   ``PdfiumException`` ("The page was deleted from its document") from every method, ``index()``
+   included. After a failed edit that leaves the page order undefined (see below), they throw
+   ``PdfiumException`` saying their position is unknown instead (a page deleted before that still
+   says it was deleted).
 
    The extension reads bookmarks, links and destinations from the document on each call. Most
    destinations follow their page and become ``null`` once you delete it, though in some files a
@@ -1763,12 +1809,21 @@ Rough memory needed:
      - About 150 bytes per option and 5 bytes per character of the labels.
    * - ``Page::objects()``, ``FormXObject::objects()``
      - About 200 bytes per object.
+   * - ``TextObject::text()``
+     - About 2.5× the UTF-16LE byte length of the text object's string (5 bytes per UTF-16 code
+       unit).
+   * - ``TextPage::textObject()``
+     - One object wrapper (about 64 bytes on 64-bit) when the record exists; otherwise also the
+       document's object record table growth for the object and any enclosing ``FormXObject``
+       ancestors.
+   * - ``Font::baseName()``, ``Font::familyName()``, ``Font::data()``
+     - About 32 bytes plus the byte length of the name or font program.
    * - ``PageObject::dashArray()``
      - About 36 bytes per dash length.
    * - ``PageObject::marks()``
      - About 140 bytes per mark, 100 bytes per parameter, and 5 bytes per character of each mark
        name, parameter key and string value.
-   * - ``PathObject::segments()``, ``PageObject::clipPaths()``
+   * - ``PathObject::segments()``, ``PageObject::clipPaths()``, ``Font::glyphPath()``
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
    * - ``Page::insertObject()``
@@ -1785,7 +1840,8 @@ Rough memory needed:
      - 2 bytes per character of the text, name or description.
    * - ``Bitmap::create()``, ``Bitmap::fromPixels()``, ``Bitmap::pixels()``,
        ``PageObject::fillPattern()``, ``PageObject::strokePattern()``,
-       ``ImageObject::bitmap()``, ``ImageObject::renderedBitmap()``
+       ``ImageObject::bitmap()``, ``ImageObject::renderedBitmap()``,
+       ``TextObject::renderedBitmap()``
      - ``stride() * height()`` bytes.
    * - ``Bitmap::fromPngString()``, ``Bitmap::fromPngFile()``
      - ``stride() * height()`` bytes plus ``height()`` row pointers (8 bytes each on 64-bit) while
@@ -1815,9 +1871,12 @@ Rough memory needed:
      - The size of the output.
 
 PDFium builds some data in its own memory outside ``memory_limit``: a ``TextPage`` keeps its text
-inside PDFium until you ``unset()`` it, and form field values (and text passed to ``setValue()``)
-are built in PDFium's memory, so a value of hundreds of megabytes can exhaust process memory before
-the extension can throw ``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
+inside PDFium until you ``unset()`` it; ``TextObject::text()`` keeps an internal ``FPDF_TEXTPAGE``
+inside PDFium for the last page read in each document, until ``text()`` reads another page or
+follows an edit, or until the page is written back, reloaded or freed; and form field values (and
+text passed to ``setValue()``) are built in PDFium's memory,
+so a value of hundreds of megabytes can exhaust process memory before the extension can throw
+``MemoryException``. For the duration of ``setValue()``, ``setChecked()``
 and ``select()``, PDFium also loads every page holding a widget of that field. Edited pages,
 and removed page objects and newly created ``PathObject``\ s and ``ImageObject``\ s until they are
 inserted or destroyed, stay in PDFium's memory too.
@@ -1882,8 +1941,8 @@ PHP-FPM workers.
   PDFium lock while reading it and validating the JPEG header. Contention when it re-acquires the
   lock throws ``BusyException`` after the stream has been read, so buffer non-replayable streams
   and pass the bytes to ``loadJpegString()``.
-- Freeing a document, page, text page, page iterator, attachment, annotation, form field or page
-  object, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for the
-  other thread to finish.
+- Freeing a document, page, text page, page iterator, attachment, annotation, form field, page
+  object or font, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for
+  the other thread to finish.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium
   busy forever and hang when it frees a document or page.

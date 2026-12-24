@@ -245,6 +245,28 @@ bool pdfium_utf16_arg_units(const zend_string *s, uint32_t arg, size_t *units)
 	return true;
 }
 
+bool pdfium_utf8_single_char_arg(const zend_string *s, uint32_t arg, uint32_t *out)
+{
+	if (!ZSTR_LEN(s)) {
+		zend_argument_value_error(arg, "must be a single UTF-8 character");
+		return false;
+	}
+	size_t pos = 0;
+	zend_result status;
+	unsigned int cp = php_next_utf8_char((const unsigned char *) ZSTR_VAL(s), ZSTR_LEN(s), &pos, &status);
+
+	if (status != SUCCESS) {
+		zend_argument_value_error(arg, "must be valid UTF-8");
+		return false;
+	}
+	if (pos != ZSTR_LEN(s)) {
+		zend_argument_value_error(arg, "must be a single UTF-8 character");
+		return false;
+	}
+	*out = cp;
+	return true;
+}
+
 unsigned short *pdfium_utf16_arg(const zend_string *s, uint32_t arg, const char *what)
 {
 	size_t units;

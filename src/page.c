@@ -4,6 +4,7 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
+#include <fpdf_text.h>
 #include <fpdf_transformpage.h>
 #include "zend_exceptions.h"
 #include "zend_strtod.h"
@@ -237,6 +238,7 @@ ZEND_METHOD(Pdfium_Page, setRotation)
 	for (pdfium_page_handle *other = ph->h->pages; other; other = other->next) {
 		if (pdfium_page_placed_at(other, ph->index)) {
 			FPDFPage_SetRotation(other->page, (int) (degrees / 90));
+			pdfium_page_outdate_text_cache(other);
 		}
 	}
 	pdfium_leave();
@@ -453,6 +455,40 @@ static void form_unload(pdfium_page_handle *ph)
 	}
 }
 
+static void text_cache_close(pdfium_text_cache *cache)
+{
+	if (cache->tp) {
+		FPDFText_ClosePage(cache->tp);
+	}
+	*cache = (pdfium_text_cache) {0};
+}
+
+void pdfium_page_close_text_cache(pdfium_page_handle *ph)
+{
+	if (ph->h->text_cache.ph == ph) {
+		text_cache_close(&ph->h->text_cache);
+	}
+}
+
+void pdfium_page_outdate_text_cache(pdfium_page_handle *ph)
+{
+	if (ph->h->text_cache.ph == ph) {
+		ph->h->text_cache.stale = true;
+	}
+}
+
+FPDF_TEXTPAGE pdfium_page_text_cache(pdfium_page_handle *ph)
+{
+	pdfium_text_cache *cache = &ph->h->text_cache;
+
+	if (cache->ph != ph || cache->stale) {
+		text_cache_close(cache);
+		cache->tp = FPDFText_LoadPage(ph->page);
+		cache->ph = cache->tp ? ph : NULL;
+	}
+	return cache->tp;
+}
+
 void pdfium_page_handle_release(pdfium_page_handle *ph)
 {
 	if (--ph->refs) {
@@ -460,6 +496,7 @@ void pdfium_page_handle_release(pdfium_page_handle *ph)
 	}
 	if (ph->page) {
 		pdfium_enter_wait();
+		pdfium_page_close_text_cache(ph);
 		form_unload(ph);
 		FPDF_ClosePage(ph->page);
 		pdfium_leave();
@@ -573,6 +610,17 @@ bool pdfium_page_usable(pdfium_page_handle *ph)
 bool pdfium_page_handle_enter(pdfium_page_handle *ph)
 {
 	return pdfium_page_usable(ph) && pdfium_enter();
+}
+
+bool pdfium_page_check_unreplaced(const pdfium_page_handle *ph)
+{
+	if (!ph->replaced_by) {
+		return true;
+	}
+	pdfium_leave();
+	zend_throw_exception_ex(pdfium_ce_exception, 0, "Page %d was %s through another Page: call Document::page() again",
+		ph->index, ph->replaced_by);
+	return false;
 }
 
 bool pdfium_page_enter(zval *self)

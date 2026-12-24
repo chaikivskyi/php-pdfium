@@ -8,6 +8,12 @@ Unreleased
 - Read a page object's bounds and transformation matrix.
 - Read a page object's colours, line style and transparency.
 - Read a page object's content marks and their parameters.
+- Read text objects: text, font size, rendering mode (``TextRenderMode``), rendered bitmap and
+  ``Font`` handle.
+- Inspect fonts with ``Font``: names, embedded flag, font program bytes, descriptor flags
+  (``FLAG_*``), weight, italic angle, ascent, descent, glyph advance width and glyph outline
+  segments.
+- Look up the ``TextObject`` for a character with ``TextPage::textObject()``.
 - Set a page object's colours, matrix, line style (``LineJoin``, ``LineCap``), dash phase and
   blend mode, and hide it.
 - Render a page object's fill and stroke tiling patterns with ``PageObject::fillPattern()`` and

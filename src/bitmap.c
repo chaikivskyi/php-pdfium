@@ -122,6 +122,53 @@ static bool render_size_ok(int w, int h, uint32_t arg, const char *what)
 	return true;
 }
 
+pdfium_scale_status pdfium_bitmap_scaled_bounds_check(float left, float bottom, float right, float top, float scale,
+	int *out_w, int *out_h)
+{
+	double x1 = floor((double) left * (double) scale);
+	double x2 = ceil((double) right * (double) scale);
+	double y1 = floor((double) bottom * (double) scale);
+	double y2 = ceil((double) top * (double) scale);
+	double dw = x2 - x1;
+	double dh = y2 - y1;
+
+	if (zend_finite(dw) && zend_finite(dh) && (dw <= 0.0 || dh <= 0.0)) {
+		*out_w = 0;
+		*out_h = 0;
+		return PDFIUM_SCALE_OK;
+	}
+	if (!zend_finite(dw) || !zend_finite(dh) || dw > JPEG_MAX_DIMENSION || dh > JPEG_MAX_DIMENSION) {
+		*out_w = (zend_finite(dw) && dw > 0.0 && dw <= INT_MAX) ? (int) dw : 0;
+		*out_h = (zend_finite(dh) && dh > 0.0 && dh <= INT_MAX) ? (int) dh : 0;
+		return PDFIUM_SCALE_SIDE;
+	}
+	int w = (int) dw;
+	int h = (int) dh;
+
+	*out_w = w;
+	*out_h = h;
+	if (dims_check(w, h) == DIMS_TOTAL) {
+		return PDFIUM_SCALE_TOTAL;
+	}
+	if ((size_t) w > SIZE_MAX / 4 || (size_t) h > SIZE_MAX / ((size_t) w * 4) ||
+		!pdfium_memory_fits((size_t) w * (size_t) h * 4)) {
+		return PDFIUM_SCALE_MEMORY;
+	}
+	return PDFIUM_SCALE_OK;
+}
+
+void pdfium_bitmap_scaled_bounds_throw(pdfium_scale_status status, int w, int h, uint32_t arg, const char *what,
+	const char *oom_what)
+{
+	if (status == PDFIUM_SCALE_SIDE && (w <= 0 || h <= 0)) {
+		zend_argument_value_error(arg, "renders %s above the %d-pixel limit per side", what, (int) JPEG_MAX_DIMENSION);
+	} else if (status == PDFIUM_SCALE_SIDE || status == PDFIUM_SCALE_TOTAL) {
+		render_size_ok(w, h, arg, what);
+	} else if (status == PDFIUM_SCALE_MEMORY) {
+		pdfium_memory_throw(oom_what);
+	}
+}
+
 static bool render_matrix_size_ok(zend_long width, zend_long height)
 {
 	if (width < 1 || width > JPEG_MAX_DIMENSION) {

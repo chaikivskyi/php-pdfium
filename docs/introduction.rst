@@ -13,7 +13,8 @@ What it does
   bookmark by title.
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
-  and get every character with its position, font and colour.
+  get every character with its position, font and colour, and map a character back to its text
+  object.
 - Render pages, part of a page or through an affine transform to PNG, JPEG or raw pixels at
   fractional DPI up to 2400, in colour, grey or a custom colour scheme, on any background or
   transparent, and map between pixel and page coordinates.
@@ -27,7 +28,8 @@ What it does
   flatten a page's annotations and fields into page content.
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with
   their bounds, matrices, colours, line style, tiling patterns, clip paths and content marks;
-  create and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+  read text objects and inspect fonts (names, bytes, flags, metrics and glyph outlines); create
+  and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
 - Extract, create and replace embedded images (bitmaps, JPEG passthrough, raw and decoded
   streams, filters, metadata and ICC profiles).
 - Edit pages: delete, add, copy in from another document, move, rotate, clip and set their boxes.
