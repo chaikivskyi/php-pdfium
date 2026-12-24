@@ -1,6 +1,8 @@
 import os
 import random
+from fontTools.agl import UV2AGL
 from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 
@@ -58,13 +60,38 @@ def build_text(family, path):
     finish(fb, family, order, path)
 
 
-def build_mapped(family, path, cmap):
+def build_mapped(family, path, cmap, symbol=False):
     rng = random.Random(1)
     order = [".notdef", *dict.fromkeys(cmap.values())]
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
+    if symbol:
+        tables = [t for t in fb.font["cmap"].tables if t.platformID == 3]
+        tables[0].platEncID = 0
+        fb.font["cmap"].tables = tables
     fb.setupGlyf({name: square(0) if name == "space" else square(500) if name == ".notdef" else scribble(rng) for name in order})
+    finish(fb, family, order, path)
+
+
+def scribble_cff(rng, blank):
+    pen = T2CharStringPen(600, None)
+    if not blank:
+        pen.moveTo((0, 0))
+        for _ in range(9):
+            pen.lineTo((rng.randrange(600), rng.randrange(800)))
+        pen.closePath()
+    return pen.getCharString()
+
+
+def build_cff(family, path):
+    rng = random.Random(2)
+    cmap = {code: UV2AGL[code] for code in range(0x20, 0x7F)}
+    order = [".notdef", *cmap.values()]
+    fb = FontBuilder(1000, isTTF=False)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(cmap)
+    fb.setupCFF(family, {"FullName": family}, {name: scribble_cff(rng, name in (".notdef", "space")) for name in order}, {})
     finish(fb, family, order, path)
 
 
@@ -78,3 +105,10 @@ build_mapped(
     os.path.join(here, "PdfiumTestShared.ttf"),
     {0x20: "space", 0xA0: "space", 0x2D: "hyphen", 0xAD: "hyphen", 0x41: "A", 0x42: "B", 0xE9: "eacute", 0xFF: "ydieresis"},
 )
+build_mapped(
+    "PdfiumTestSymbol",
+    os.path.join(here, "PdfiumTestSymbol.ttf"),
+    {code: f"u{code:04X}" for code in range(0xF041, 0xF05B)},
+    symbol=True,
+)
+build_cff("PdfiumTestCff", os.path.join(here, "PdfiumTestCff.otf"))

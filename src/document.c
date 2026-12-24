@@ -907,20 +907,24 @@ static bool version_fits(zend_long version, uint32_t arg)
 	return true;
 }
 
-static zend_string *serialise(pdfium_doc_handle *h, bool remove_security, bool incremental, bool has_version,
-	zend_long version)
+typedef struct {
+	bool remove_security, incremental, version_is_null, subset_fonts;
+	zend_long version;
+} save_options;
+
+static zend_string *serialise(pdfium_doc_handle *h, const save_options *o)
 {
 	string_writer w = {.fw = {.version = 1, .WriteBlock = string_writer_write}};
-	FPDF_DWORD flags =
-		(incremental ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL) | (remove_security ? FPDF_REMOVE_SECURITY : 0);
+	FPDF_DWORD flags = (o->incremental ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL) |
+		(o->remove_security ? FPDF_REMOVE_SECURITY : 0) | (o->subset_fonts ? FPDF_SUBSET_NEW_FONTS : 0);
 
 	if (!pdfium_enter()) {
 		return NULL;
 	}
 	bool written = pdfium_doc_write_back(h, NULL, 0);
 	bool saved = written &&
-		(has_version ? FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) version)
-					 : FPDF_SaveAsCopy(h->doc, &w.fw, flags));
+		(o->version_is_null ? FPDF_SaveAsCopy(h->doc, &w.fw, flags)
+							: FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) o->version));
 
 	pdfium_leave();
 	if (!written) {
@@ -949,41 +953,40 @@ ZEND_METHOD(Pdfium_Document, save)
 {
 	char *path;
 	size_t path_len;
-	bool remove_security = false, incremental = false, version_is_null = true;
-	zend_long version = 0;
+	save_options o = {.version_is_null = true};
 
-	ZEND_PARSE_PARAMETERS_START(1, 4)
+	ZEND_PARSE_PARAMETERS_START(1, 5)
 	Z_PARAM_PATH(path, path_len)
 	Z_PARAM_OPTIONAL
-	Z_PARAM_BOOL(remove_security)
-	Z_PARAM_BOOL(incremental)
-	Z_PARAM_LONG_OR_NULL(version, version_is_null)
+	Z_PARAM_BOOL(o.remove_security)
+	Z_PARAM_BOOL(o.incremental)
+	Z_PARAM_LONG_OR_NULL(o.version, o.version_is_null)
+	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len) || !version_fits(version, 4)) {
+	if (!pdfium_path_given(path_len) || !version_fits(o.version, 4)) {
 		RETURN_THROWS();
 	}
-	pdfium_write_and_release(
-		serialise(pdfium_this_document(ZEND_THIS), remove_security, incremental, !version_is_null, version), path);
+	pdfium_write_and_release(serialise(pdfium_this_document(ZEND_THIS), &o), path);
 }
 
 ZEND_METHOD(Pdfium_Document, toString)
 {
-	bool remove_security = false, incremental = false, version_is_null = true;
-	zend_long version = 0;
+	save_options o = {.version_is_null = true};
 
-	ZEND_PARSE_PARAMETERS_START(0, 3)
+	ZEND_PARSE_PARAMETERS_START(0, 4)
 	Z_PARAM_OPTIONAL
-	Z_PARAM_BOOL(remove_security)
-	Z_PARAM_BOOL(incremental)
-	Z_PARAM_LONG_OR_NULL(version, version_is_null)
+	Z_PARAM_BOOL(o.remove_security)
+	Z_PARAM_BOOL(o.incremental)
+	Z_PARAM_LONG_OR_NULL(o.version, o.version_is_null)
+	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!version_fits(version, 3)) {
+	if (!version_fits(o.version, 3)) {
 		RETURN_THROWS();
 	}
-	zend_string *bytes =
-		serialise(pdfium_this_document(ZEND_THIS), remove_security, incremental, !version_is_null, version);
+	zend_string *bytes = serialise(pdfium_this_document(ZEND_THIS), &o);
+
 	if (!bytes) {
 		RETURN_THROWS();
 	}

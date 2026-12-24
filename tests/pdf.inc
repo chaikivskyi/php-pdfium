@@ -550,9 +550,9 @@ function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, st
     return $text;
 }
 
-function reopen(Pdfium\Document $doc): Pdfium\Document
+function reopen(Pdfium\Document $doc, bool $subset = false): Pdfium\Document
 {
-    return Pdfium\Document::fromString($doc->toString());
+    return Pdfium\Document::fromString($doc->toString(subsetFonts: $subset));
 }
 
 function expect_oom(

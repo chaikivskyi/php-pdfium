@@ -558,6 +558,9 @@ final class Document implements \Countable, \IteratorAggregate
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
      * @throws \ValueError when $path is empty or $version does not fit a 32-bit integer
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
@@ -567,7 +570,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null): void {}
+    public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): void {}
 
     /**
      * The document as a PDF file: a full copy unless $incremental is true. Encryption is kept
@@ -580,6 +583,9 @@ final class Document implements \Countable, \IteratorAggregate
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
      * @throws \ValueError when $version does not fit a 32-bit integer
      * @throws MemoryException when the serialised document would not fit under memory_limit
      * @throws FormatException when the document was opened lazily and its file could not be read in full
@@ -587,7 +593,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null): string {}
+    public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): string {}
 }
 
 /**
