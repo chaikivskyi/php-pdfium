@@ -89,28 +89,21 @@ void pdfium_object_record_release(pdfium_object_record *r)
 	if (--r->refs) {
 		return;
 	}
-	if (!r->tracked) {
-		if (r->obj) {
-			pdfium_enter_wait();
-			FPDFPageObj_Destroy(r->obj);
-			pdfium_leave();
-		}
-		pdfium_doc_handle *h = r->h;
-
-		efree(r);
-		if (h) {
-			pdfium_doc_handle_release(h);
-		}
-		return;
-	}
 	pdfium_doc_handle *h = r->h;
 
-	if (r->obj) {
+	if (r->tracked && r->obj) {
 		zend_hash_index_del(&h->objects, record_key(r->obj));
+	}
+	if (r->obj && pdfium_object_record_detached(r)) {
+		pdfium_enter_wait();
+		FPDFPageObj_Destroy(r->obj);
+		pdfium_leave();
 	}
 	record_unlink(r);
 	efree(r);
-	pdfium_doc_handle_release(h);
+	if (h) {
+		pdfium_doc_handle_release(h);
+	}
 }
 
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)
@@ -121,8 +114,9 @@ pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)
 	return r->ph;
 }
 
-static bool reserve_table(HashTable *ht)
+bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h)
 {
+	HashTable *ht = &h->objects;
 	uint32_t count = zend_hash_num_elements(ht);
 
 	if ((HT_FLAGS(ht) & HASH_FLAG_UNINITIALIZED) || count >= ht->nTableSize) {
@@ -144,25 +138,9 @@ static bool reserve_table(HashTable *ht)
 	return true;
 }
 
-// Reserved before a removal, so it cannot fail once PDFium has handed the object over.
-bool pdfium_object_record_reserve(pdfium_doc_handle *h)
-{
-	return reserve_table(&h->detached);
-}
-
-bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h)
-{
-	return reserve_table(&h->objects);
-}
-
-// Reserve first; call after leaving PDFium, as it can release the last ref on the page handle.
 void pdfium_object_record_detach(pdfium_object_record *r)
 {
-	pdfium_doc_handle *h = r->h;
-
 	ZEND_ASSERT(!pdfium_object_record_detached(r));
-	ZEND_ASSERT(h->detached.nNumUsed < h->detached.nTableSize);
-	zend_hash_index_add_new_ptr(&h->detached, record_key(r->obj), r->obj);
 	record_unlink(r);
 }
 
@@ -178,8 +156,6 @@ void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph
 		ZEND_ASSERT(r->h->objects.nNumUsed < r->h->objects.nTableSize);
 		zend_hash_index_add_new_ptr(&r->h->objects, record_key(r->obj), r);
 		r->tracked = true;
-	} else {
-		zend_hash_index_del(&r->h->detached, record_key(r->obj));
 	}
 	r->ph = ph;
 	pdfium_page_handle_addref(ph);
@@ -206,7 +182,6 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 		r->obj = NULL;
 		return;
 	}
-	zend_hash_index_del(&h->detached, record_key(r->obj));
 	zend_hash_index_del(&h->objects, record_key(r->obj));
 	r->obj = NULL;
 	// Safe while iterating: deleting only marks the bucket unused.

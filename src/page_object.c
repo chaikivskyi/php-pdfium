@@ -1141,14 +1141,9 @@ static bool remove_leave(pdfium_object_record *r, pdfium_page_handle *ph)
 	int type = FPDFPageObj_GetType(r->obj);
 	// Text pages include text inside form XObjects.
 	bool text = type == FPDF_PAGEOBJ_TEXT || type == FPDF_PAGEOBJ_FORM;
-	bool room = pdfium_object_record_reserve(r->h);
-	bool ok = room && FPDFPage_RemoveObject(ph->page, r->obj);
+	bool ok = FPDFPage_RemoveObject(ph->page, r->obj);
 
 	pdfium_leave();
-	if (!room) {
-		pdfium_memory_throw("removing the page object");
-		return false;
-	}
 	if (!ok) {
 		zend_throw_exception(pdfium_ce_exception, "Cannot remove the page object", 0);
 		return false;

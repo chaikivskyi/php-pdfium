@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 37b24d5ee01e2ade6af2410cfabaa5be179163c0 */
+ * Stub hash: 09109e70368db49e940aa955c8465e657f8bf478 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()

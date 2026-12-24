@@ -67,7 +67,6 @@ pdfium_doc_handle *pdfium_doc_handle_create(zend_string *buffer)
 	h->buffer = buffer;
 	h->refs = 1;
 	zend_hash_init(&h->objects, 8, NULL, NULL, 0);
-	zend_hash_init(&h->detached, 8, NULL, NULL, 0);
 	return h;
 }
 
@@ -93,20 +92,12 @@ void pdfium_doc_handle_release(pdfium_doc_handle *h)
 	}
 	if (h->doc) {
 		pdfium_enter_wait();
-		FPDF_PAGEOBJECT obj;
-
-		ZEND_HASH_FOREACH_PTR(&h->detached, obj)
-		{
-			FPDFPageObj_Destroy(obj);
-		}
-		ZEND_HASH_FOREACH_END();
 		if (h->form) {
 			FPDFDOC_ExitFormFillEnvironment(h->form);
 		}
 		FPDF_CloseDocument(h->doc);
 		pdfium_leave();
 	}
-	zend_hash_destroy(&h->detached);
 	zend_hash_destroy(&h->objects);
 	pdfium_local_close(&h->file);
 	if (h->buffer) {

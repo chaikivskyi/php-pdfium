@@ -47,7 +47,6 @@ typedef struct pdfium_doc_handle {
 	uint64_t annotation_removals;
 	uint64_t form_changes;
 	HashTable objects;
-	HashTable detached;
 	bool document_alive;
 } pdfium_doc_handle;
 
@@ -442,7 +441,6 @@ pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj
 pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 void pdfium_object_record_release(pdfium_object_record *r);
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
-bool pdfium_object_record_reserve(pdfium_doc_handle *h);
 bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h);
 void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
