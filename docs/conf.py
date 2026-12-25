@@ -49,6 +49,13 @@ html_theme_options = {
     "navigation_depth": 4,
     "collapse_navigation": True,
 }
+html_context = {
+    "display_github": True,
+    "github_user": "chaikivskyi",
+    "github_repo": "php-pdfium",
+    "github_version": "main",
+    "conf_py_path": "/docs/",
+}
 
 # PHP's built-in types and exceptions have no target in these docs.
 _builtins = [
