@@ -10,7 +10,7 @@
 #define ACTION_BYTES 1024
 #define LINK_BYTES 2048
 #define BOOKMARK_BYTES 2048
-#define VISITED_ENTRY_BYTES (2 * (sizeof(Bucket) + 2 * sizeof(uint32_t)))
+#define VISITED_ENTRY_BYTES (2 * PDFIUM_HASH_SLOT_BYTES)
 #define BOOKMARK_DEPTH 100
 
 enum {

@@ -48,12 +48,17 @@ void pdfium_page_object_free_obj(zend_object *obj)
 	zend_object_std_dtor(obj);
 }
 
+void pdfium_uncreated_throw(const zend_object *obj)
+{
+	zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(obj->ce->name));
+}
+
 static pdfium_object_record *page_object_record(zval *zv)
 {
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(zv))->rec;
 
 	if (!r) {
-		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(zv)->name));
+		pdfium_uncreated_throw(Z_OBJ_P(zv));
 		return NULL;
 	}
 	if (pdfium_object_record_freed(r)) {
@@ -93,7 +98,7 @@ pdfium_object_record *pdfium_page_object_enter(zval *self)
 	pdfium_object_record *r = pdfium_page_object_from_obj(Z_OBJ_P(self))->rec;
 
 	if (!r) {
-		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(self)->name));
+		pdfium_uncreated_throw(Z_OBJ_P(self));
 		return NULL;
 	}
 	return pdfium_object_record_enter(r, "page object", "it") ? r : NULL;
@@ -174,28 +179,12 @@ static bool form_list_enter(zval *self, object_list *list)
 	return true;
 }
 
-static size_t array_bytes(int count, bool packed)
-{
-	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
-
-	return sizeof(HashTable) + slots * (packed ? sizeof(zval) : sizeof(Bucket) + 2 * sizeof(uint32_t));
-}
-
-bool pdfium_packed_array_bytes(int count, size_t *out)
-{
-	if (count < 0 || (size_t) count > (SIZE_MAX - sizeof(HashTable)) / (2 * sizeof(zval))) {
-		return false;
-	}
-	*out = array_bytes(count, true);
-	return true;
-}
-
 // Upper bound: PHP keeps the old table while filling the doubled one.
 size_t pdfium_object_records_bytes(pdfium_doc_handle *h, int count)
 {
 	size_t entries = (size_t) zend_hash_num_elements(&h->objects) + (size_t) count;
 
-	return (size_t) count * sizeof(pdfium_object_record) + entries * 3 * (sizeof(Bucket) + 2 * sizeof(uint32_t));
+	return (size_t) count * sizeof(pdfium_object_record) + entries * 3 * PDFIUM_HASH_SLOT_BYTES;
 }
 
 static size_t records_bytes(const object_list *list, int count)
@@ -249,8 +238,8 @@ static void list_objects_return(const object_list *list, zval *return_value)
 		list_count_error(list);
 		RETURN_THROWS();
 	}
-	if (!pdfium_memory_fits(
-			array_bytes(count, true) + (size_t) count * sizeof(pdfium_page_object) + records_bytes(list, count))) {
+	if (!pdfium_memory_fits(pdfium_array_bytes(count, true) + (size_t) count * sizeof(pdfium_page_object) +
+			records_bytes(list, count))) {
 		oom = "reading the page objects";
 	} else {
 		array_init_size(return_value, (uint32_t) count);
@@ -945,7 +934,7 @@ ZEND_METHOD(Pdfium_PageObject, dashArray)
 
 	if (count <= 0) {
 		ZVAL_EMPTY_ARRAY(return_value);
-	} else if (!pdfium_memory_fits(array_bytes(count, true) + (size_t) count * sizeof(float))) {
+	} else if (!pdfium_memory_fits(pdfium_array_bytes(count, true) + (size_t) count * sizeof(float))) {
 		oom = "reading the dash array";
 	} else {
 		float *dashes = safe_emalloc((size_t) count, sizeof(float), 0);
@@ -1045,7 +1034,7 @@ static void mark_params(zval *params, FPDF_PAGEOBJECTMARK mark, bool *oom)
 		ZVAL_EMPTY_ARRAY(params);
 		return;
 	}
-	if (!pdfium_memory_fits(array_bytes(count, false) + (size_t) count * sizeof(zend_string))) {
+	if (!pdfium_memory_fits(pdfium_array_bytes(count, false) + (size_t) count * sizeof(zend_string))) {
 		*oom = true;
 		return;
 	}
@@ -1113,7 +1102,7 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 	if (count <= 0) {
 		ZVAL_EMPTY_ARRAY(return_value);
 	} else if (!pdfium_memory_fits(
-				   array_bytes(count, true) + (size_t) count * (sizeof(zend_object) + 2 * sizeof(zval)))) {
+				   pdfium_array_bytes(count, true) + (size_t) count * (sizeof(zend_object) + 2 * sizeof(zval)))) {
 		oom = true;
 	} else {
 		array_init_size(return_value, (uint32_t) count);
@@ -1284,7 +1273,7 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 		pdfium_page_edit_refused_throw(list.ph);
 		RETURN_THROWS();
 	}
-	if (!r->tracked && !pdfium_object_record_reserve_objects(list.h)) {
+	if (!r->tracked && !pdfium_table_reserve(&list.h->objects, 1)) {
 		pdfium_leave();
 		pdfium_memory_throw("inserting the page object");
 		RETURN_THROWS();

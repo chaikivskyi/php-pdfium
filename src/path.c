@@ -254,15 +254,6 @@ ZEND_METHOD(Pdfium_PathObject, isStroked)
 	RETURN_BOOL(ok && stroke);
 }
 
-static bool coord_fits(double v, uint32_t arg)
-{
-	if (!pdfium_fits_float(v)) {
-		zend_argument_value_error(arg, "must be finite and fit in a single-precision float");
-		return false;
-	}
-	return true;
-}
-
 ZEND_METHOD(Pdfium_PathObject, create)
 {
 	double x, y;
@@ -271,7 +262,7 @@ ZEND_METHOD(Pdfium_PathObject, create)
 	Z_PARAM_DOUBLE(x)
 	Z_PARAM_DOUBLE(y)
 	ZEND_PARSE_PARAMETERS_END();
-	if (!coord_fits(x, 1) || !coord_fits(y, 2)) {
+	if (!pdfium_float_arg(x, 1) || !pdfium_float_arg(y, 2)) {
 		RETURN_THROWS();
 	}
 	if (!pdfium_enter()) {
@@ -342,7 +333,7 @@ static void path_point_add(INTERNAL_FUNCTION_PARAMETERS, point_setter set)
 	Z_PARAM_DOUBLE(x)
 	Z_PARAM_DOUBLE(y)
 	ZEND_PARSE_PARAMETERS_END();
-	if (!coord_fits(x, 1) || !coord_fits(y, 2)) {
+	if (!pdfium_float_arg(x, 1) || !pdfium_float_arg(y, 2)) {
 		RETURN_THROWS();
 	}
 	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
@@ -376,7 +367,7 @@ ZEND_METHOD(Pdfium_PathObject, bezierTo)
 	Z_PARAM_DOUBLE(c[5])
 	ZEND_PARSE_PARAMETERS_END();
 	for (uint32_t i = 0; i < 6; i++) {
-		if (!coord_fits(c[i], i + 1)) {
+		if (!pdfium_float_arg(c[i], i + 1)) {
 			RETURN_THROWS();
 		}
 	}

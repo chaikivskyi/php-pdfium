@@ -49,7 +49,7 @@ FPDF_FONT pdfium_font_enter(zval *self)
 	pdfium_font *f = pdfium_font_from_obj(Z_OBJ_P(self));
 
 	if (!f->font) {
-		zend_throw_error(NULL, "%s cannot be created outside the extension", ZSTR_VAL(Z_OBJCE_P(self)->name));
+		pdfium_uncreated_throw(Z_OBJ_P(self));
 		return NULL;
 	}
 	bool entered = f->rec ? pdfium_object_record_enter(f->rec, "font", "its text object") : pdfium_enter();
@@ -245,6 +245,13 @@ ZEND_METHOD(Pdfium_Font, isEmbedded)
 	RETURN_BOOL(embedded != 0);
 }
 
+static size_t font_data_get(void *source, void *buf, size_t size)
+{
+	size_t len = 0;
+
+	return FPDFFont_GetFontData((FPDF_FONT) source, buf, size, &len) ? len : 0;
+}
+
 ZEND_METHOD(Pdfium_Font, data)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -253,29 +260,7 @@ ZEND_METHOD(Pdfium_Font, data)
 	if (!font) {
 		RETURN_THROWS();
 	}
-	size_t out_len = 0;
-
-	if (!FPDFFont_GetFontData(font, NULL, 0, &out_len) || !out_len) {
-		pdfium_leave();
-		RETURN_NULL();
-	}
-	if (!pdfium_string_fits(out_len)) {
-		pdfium_leave();
-		pdfium_memory_throw("reading the font data");
-		RETURN_THROWS();
-	}
-	zend_string *s = zend_string_alloc(out_len, 0);
-	size_t got = 0;
-	bool ok = FPDFFont_GetFontData(font, (uint8_t *) ZSTR_VAL(s), out_len, &got);
-
-	pdfium_leave();
-	if (!ok || got != out_len) {
-		zend_string_efree(s);
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the font data", 0);
-		RETURN_THROWS();
-	}
-	ZSTR_VAL(s)[out_len] = '\0';
-	RETURN_STR(s);
+	pdfium_bytes_leave_return(return_value, font_data_get, font, "the font data", pdfium_ce_format_exception);
 }
 
 ZEND_METHOD(Pdfium_Font, flags)
