@@ -9,6 +9,7 @@
 #include <fpdf_edit.h>
 #include <fpdf_searchex.h>
 #include "zend_exceptions.h"
+#include <limits.h>
 #include "unicode_tables.h"
 
 #define CHAR_BYTES 1024
@@ -463,6 +464,33 @@ void pdfium_utf16le_leave_return(zval *return_value, pdfium_utf16le_getter get, 
 	pdfium_leave_or_throw(return_value, oom ? what : NULL);
 }
 
+void pdfium_bytes_leave_return(zval *return_value, pdfium_bytes_getter get, void *source, const char *what,
+	zend_class_entry *failure)
+{
+	size_t len = get(source, NULL, 0);
+
+	if (!len) {
+		pdfium_leave();
+		return;
+	}
+	if (!pdfium_string_fits(len)) {
+		pdfium_leave();
+		pdfium_memory_throwf("reading %s", what);
+		return;
+	}
+	zend_string *s = zend_string_alloc(len, 0);
+	size_t got = get(source, ZSTR_VAL(s), len);
+
+	pdfium_leave();
+	if (got != len) {
+		zend_string_efree(s);
+		zend_throw_exception_ex(failure, 0, "Cannot read %s", what);
+		return;
+	}
+	ZSTR_VAL(s)[len] = '\0';
+	RETVAL_STR(s);
+}
+
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none)
 {
 	if (!count) {
@@ -470,6 +498,24 @@ void pdfium_index_error(uint32_t arg, int count, const char *one, const char *no
 	} else {
 		zend_argument_value_error(arg, "must be between 0 and %d", count - 1);
 	}
+}
+
+bool pdfium_int_arg(zend_long v, uint32_t arg)
+{
+	if (v < INT_MIN || v > INT_MAX) {
+		zend_argument_value_error(arg, "must be between %d and %d", INT_MIN, INT_MAX);
+		return false;
+	}
+	return true;
+}
+
+bool pdfium_float_arg(double v, uint32_t arg)
+{
+	if (!pdfium_fits_float(v)) {
+		zend_argument_value_error(arg, "must be finite and fit in a single-precision float");
+		return false;
+	}
+	return true;
 }
 
 bool pdfium_c_string_arg(const zend_string *s, uint32_t arg)

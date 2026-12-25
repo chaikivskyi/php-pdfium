@@ -345,6 +345,9 @@ function out_of_range_color(): Pdfium\Color
     return unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
 }
 
+const SHADING_RESOURCES = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
+    . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
+
 /** $xobjects are numbered from object 6 in the order given, so a form's resources can name another as N 0 R. */
 function objects_pdf(string $content, array $xobjects = [], string $resources = ''): string
 {
@@ -360,6 +363,35 @@ function objects_pdf(string $content, array $xobjects = [], string $resources = 
         $resources .= " /XObject << $names>>";
     }
     return page_pdf(612, 792, $content, $resources, $extra);
+}
+
+function content_streams_pdf(array $streams, string $resources = '', array $extra = []): string
+{
+    $refs = implode(' ', array_map(fn($i) => ($i + 4) . ' 0 R', array_keys($streams)));
+    return build_pdf([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << $resources >> /Contents [$refs] >>",
+        ...array_map('stream_obj', $streams),
+        ...$extra,
+    ]);
+}
+
+function page_objects(string $content): array
+{
+    return Pdfium\Document::fromString(objects_pdf($content))->page(0)->objects();
+}
+
+function mark_calls(Pdfium\ContentMark $m): array
+{
+    return [
+        'name' => fn() => $m->name(),
+        'params' => fn() => $m->params(),
+        'blobParam' => fn() => $m->blobParam('S'),
+        'setParam' => fn() => $m->setParam('S', 'x'),
+        'setBlobParam' => fn() => $m->setBlobParam('S', 'x'),
+        'removeParam' => fn() => $m->removeParam('S'),
+    ];
 }
 
 function image_xobject(
@@ -429,9 +461,7 @@ function every_object_pdf(string $formContent = '0 0 1 rg 0 0 10 10 re f'): stri
     /Sh1 sh
     q 2 0 0 2 300 300 cm /Fm1 Do Q
     PDF;
-    $shading = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
-        . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
-    return objects_pdf($content, ['Fm1' => [$formContent, ''], 'Im1' => image_xobject()], $shading);
+    return objects_pdf($content, ['Fm1' => [$formContent, ''], 'Im1' => image_xobject()], SHADING_RESOURCES);
 }
 
 // Each object of $parent, nested form XObjects indented under theirs: class and bottom-left corner.
@@ -522,6 +552,32 @@ function dump_path(Pdfium\PathObject $p): void
 {
     echo 'mode=', $p->fillMode()->name, ' stroked=', $p->isStroked() ? 'true' : 'false', "\n";
     dump_segments($p->segments());
+}
+
+function check_all_methods_covered(string $class, array $calls): void
+{
+    $methods = [];
+    foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+        if ($method->getDeclaringClass()->getName() === $class && !$method->isStatic() && !$method->isConstructor()) {
+            $methods[] = $method->getName();
+        }
+    }
+    $missing = array_values(array_diff($methods, array_keys($calls)));
+    echo substr(strrchr($class, '\\'), 1), ' not called: ', json_encode($missing), "\n";
+}
+
+function assert_all_throw(string $label, array $calls): void
+{
+    $messages = [];
+    foreach ($calls as $name => $fn) {
+        try {
+            $fn();
+            $messages[] = "$name did not throw";
+        } catch (Pdfium\PdfiumException $e) {
+            $messages[] = $e->getMessage();
+        }
+    }
+    echo "$label: ", implode(' | ', array_unique($messages)), "\n";
 }
 
 function expect_throws(string $label, string $class, callable $fn, ?string $substr = null): void

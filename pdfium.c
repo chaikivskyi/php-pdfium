@@ -80,6 +80,7 @@ static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
 static zend_object_handlers page_object_handlers;
 static zend_object_handlers font_handlers;
+static zend_object_handlers content_mark_handlers;
 static zend_object_handlers form_field_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
@@ -135,6 +136,11 @@ static zend_object *page_object_create(zend_class_entry *ce)
 static zend_object *font_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_font), &font_handlers);
+}
+
+static zend_object *content_mark_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_content_mark), &content_mark_handlers);
 }
 
 static zend_object *form_field_create(zend_class_entry *ce)
@@ -242,7 +248,9 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_destination = register_class_Pdfium_Destination();
 	pdfium_ce_action = register_class_Pdfium_Action();
 	pdfium_ce_javascript = register_class_Pdfium_JavaScript();
+	init_handlers(&content_mark_handlers, XtOffsetOf(pdfium_content_mark, std), pdfium_content_mark_free_obj);
 	pdfium_ce_content_mark = register_class_Pdfium_ContentMark();
+	pdfium_ce_content_mark->create_object = content_mark_create;
 	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 	pdfium_ce_signature = register_class_Pdfium_Signature();
 
@@ -338,12 +346,6 @@ PHP_MINIT_FUNCTION(pdfium)
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
-	if (!pdfium_page_object_slots_match()) {
-		zend_error(E_CORE_WARNING,
-			"pdfium: the property slots in src/page_object.c "
-			"do not match pdfium.stub.php");
-		return FAILURE;
-	}
 	if (!pdfium_path_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/path.c do "
@@ -409,6 +411,7 @@ PHP_RINIT_FUNCTION(pdfium)
 	ZEND_TSRMLS_CACHE_UPDATE();
 #endif
 	pdfium_io_request_start();
+	pdfium_live_marks_request_start();
 	return SUCCESS;
 }
 

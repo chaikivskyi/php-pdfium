@@ -83,13 +83,14 @@ Cloning and serialising:
      - Clone and serialise
    * - :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation`,
-       :php:class:`FormField`, :php:class:`Font` and :php:class:`PageObject` (and its subclasses)
+       :php:class:`FormField`, :php:class:`Font`, :php:class:`ContentMark` and
+       :php:class:`PageObject` (and its subclasses)
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
        :php:class:`Matrix`, :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`,
        :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
-       :php:class:`JavaScript`, :php:class:`ContentMark`, :php:class:`PathSegment`,
+       :php:class:`JavaScript`, :php:class:`PathSegment`,
        :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`, :php:class:`Border`,
        :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption` and
        :php:class:`FormFieldFlags`
@@ -1959,17 +1960,74 @@ Page objects
    .. php:method:: marks() -> array
 
       Returns the content marks (marked-content sequences) the object sits in, outermost first, or
-      an empty array when it has none. See :ref:`page-objects` for how parameters read.
+      an empty array when it has none. See :ref:`content-marks` for how objects share them.
 
       .. code-block:: php
 
          foreach ($object->marks() as $mark) {
-             echo $mark->name, ' ', json_encode($mark->params), "\n";
+             echo $mark->name(), ' ', json_encode($mark->params()), "\n";
          }
 
       :rtype: ContentMark[]
       :throws MemoryException: The marks would not fit under ``memory_limit``.
       :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: markedContentId() -> ?int
+
+      Returns the object's marked-content ID (MCID), from the outermost mark that has one, or
+      ``null`` when none has.
+
+      :rtype: ?int
+      :throws PdfiumException: The object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: addMark(string $name) -> ContentMark
+
+      Adds a mark with the tag ``$name`` inside the object's other marks. Objects in exactly the same
+      marked sequences get it too. See :ref:`content-marks` for shared marks and name lengths.
+
+      .. code-block:: php
+
+         $mark = $object->addMark('Span');
+         $mark->setParam('MCID', 3);
+         $next->addExistingMark($mark);
+
+      :param string $name: The mark's tag.
+      :rtype: ContentMark
+      :throws \\ValueError: ``$name`` contains a NUL byte.
+      :throws MemoryException: The mark would not fit under ``memory_limit``.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: addExistingMark(ContentMark $mark) -> void
+
+      Puts another object's mark on this one too. The objects then share the mark and its
+      parameters, and neighbouring objects are saved in one marked sequence. A mark that uses a named
+      property list may not survive on another page; see :ref:`content-marks`.
+
+      After putting a removed mark back, get it again with :php:meth:`marks`: a ``ContentMark`` from
+      before the removal may work again or still throw.
+
+      :param ContentMark $mark: A mark of an object in the same document.
+      :throws \\ValueError: ``$mark`` belongs to another document, or either object is a
+         ``PathObject`` not yet inserted onto a page.
+      :throws UnsupportedException: This object is inside a form XObject.
+      :throws PdfiumException: The object is gone, the mark was removed or its object is gone, or
+         PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: removeMark(ContentMark $mark) -> void
+
+      Removes a mark from the object, and from others in exactly the same marked sequences. A mark put
+      on the object twice is removed once.
+
+      :param ContentMark $mark: The mark to remove.
+      :throws \\ValueError: The object does not have ``$mark``.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The object is gone, the mark was already removed, or PDFium or
+         another ``Page`` refuses the edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Clip paths
@@ -2912,19 +2970,85 @@ Page objects
 
 .. php:class:: ContentMark
 
-   One content mark, from :php:meth:`PageObject::marks`: a final, read-only value.
+   A content mark on a page object, from :php:meth:`PageObject::marks` or
+   :php:meth:`PageObject::addMark`. It keeps the object alive, and every method throws
+   :php:exc:`PdfiumException` once the mark is removed from that object. The setters change the mark
+   for every object that shares it; see :ref:`content-marks`.
 
-   .. php:attr:: name
+   .. php:method:: name() -> string
 
-      ``string``: the mark's tag, such as ``"Span"`` or ``"Artifact"``, as UTF-8.
+      Returns the mark's tag, such as ``"Span"`` or ``"Artifact"``, as UTF-8.
 
-   .. php:attr:: params
+      :rtype: string
+      :throws MemoryException: The name would not fit under ``memory_limit``.
+      :throws PdfiumException: The mark was removed or its object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
-      ``array<int|string, int|float|string|null>``: the mark's parameters by key, in PDFium's
-      sorted key order. A string reads as UTF-8 and a number as an ``int`` or ``float``; a name,
-      boolean, array or dictionary reads as ``null``, because PDFium cannot read it. PDFium never
-      reports a blob. See :ref:`page-objects` for which numbers read as ``int`` and for unusual
-      keys.
+   .. php:method:: params() -> array
+
+      Returns the mark's parameters by key. A value PDFium cannot read, such as a name or an array,
+      is ``null``. See :ref:`content-marks` for how each PDF type reads and for unusual keys.
+
+      :rtype: array<int|string, int|float|string|null>
+      :throws MemoryException: The parameters would not fit under ``memory_limit``.
+      :throws PdfiumException: The mark was removed or its object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: blobParam(string $key) -> ?string
+
+      Returns a string parameter's raw bytes, or ``null`` when the parameter is missing, is not a
+      string, or is an indirect reference.
+
+      :param string $key: The parameter's key.
+      :rtype: ?string
+      :throws \\ValueError: ``$key`` contains a NUL byte.
+      :throws MemoryException: The bytes would not fit under ``memory_limit``.
+      :throws PdfiumException: The mark was removed or its object is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setParam(string $key, int|float|string $value) -> void
+
+      Sets a parameter, replacing one with the same key. For text that is not ASCII, use
+      :php:meth:`setBlobParam`. See :ref:`content-marks` for encodings and length limits.
+
+      :param string $key: The parameter's key.
+      :param int|float|string $value: The new value.
+      :throws \\ValueError: ``$key`` or a string ``$value`` contains a NUL byte, an int is outside the
+         32-bit range, or a float is not finite or does not fit in a 32-bit float.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The mark was removed or its object is gone, the object is a
+         ``PathObject`` not yet inserted onto a page, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setBlobParam(string $key, string $value) -> void
+
+      Sets a string parameter to raw bytes, such as UTF-16BE text with a byte-order mark. See
+      :ref:`content-marks` for length limits.
+
+      .. code-block:: php
+
+         $utf16 = mb_convert_encoding($text, 'UTF-16BE', 'UTF-8');
+         $mark->setBlobParam('ActualText', "\xFE\xFF" . $utf16);
+
+      :param string $key: The parameter's key.
+      :param string $value: The raw bytes.
+      :throws \\ValueError: ``$key`` contains a NUL byte.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The mark was removed or its object is gone, the object is a
+         ``PathObject`` not yet inserted onto a page, or PDFium or another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: removeParam(string $key) -> bool
+
+      Removes a parameter. Returns ``false`` when there is no such parameter.
+
+      :param string $key: The parameter's key.
+      :rtype: bool
+      :throws \\ValueError: ``$key`` contains a NUL byte.
+      :throws UnsupportedException: The object is inside a form XObject.
+      :throws PdfiumException: The mark was removed or its object is gone, or PDFium or
+         another ``Page`` refuses the edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
 
 
 Text
@@ -5264,6 +5388,7 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      one sharing its copy), and by listing, removing or inserting objects on a copy sharing that
      page;
    - by an :php:class:`Annotation` once its annotation is removed from its page;
+   - by a :php:class:`ContentMark` once it is removed from its object, or its object is gone;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
    - by :php:meth:`Attachment::index` for an annotation's file.
@@ -5332,9 +5457,10 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:meth:`Document::merge` or :php:meth:`Document::nUp` gets an encrypted document without
      ``removeSecurity: true``;
    - :php:meth:`Page::addAnnotation` gets a type PDFium cannot create;
-   - you edit an object inside a :php:class:`FormXObject`;
-   - an edited page holds content PDFium cannot write back; see :ref:`page-write-back`;
-   - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper.
+   - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper;
+   - you edit an object inside a :php:class:`FormXObject`, or its content marks;
+   - an edited page has content PDFium cannot write back (see :ref:`page-write-back`);
+   - you set a colour on a :php:class:`PageObject` that has none.
 
 .. php:exception:: MemoryException
 
@@ -5362,9 +5488,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    :php:meth:`Document::fromImages` may already have read one or more streams. See :ref:`threads`.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
-   :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`, :php:class:`Font` and
-   :php:class:`PageObject` method can throw it, including ``current()`` and ``valid()`` in the
-   middle of a ``foreach``. These methods do not throw it:
+   :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`, :php:class:`Font`,
+   :php:class:`ContentMark` and :php:class:`PageObject` method can throw it, including
+   ``current()`` and ``valid()`` in the middle of a ``foreach``. These methods do not throw it:
 
    - :php:meth:`Document::pages` and :php:meth:`Document::getIterator`;
    - :php:meth:`Page::index`;

@@ -155,6 +155,13 @@ typedef struct {
 	pdfium_object_record *rec;
 	zend_object std;
 } pdfium_font;
+typedef struct pdfium_content_mark {
+	pdfium_object_record *rec;
+	FPDF_PAGEOBJECTMARK mark;
+	bool unchecked;
+	struct pdfium_content_mark *prev, *next;
+	zend_object std;
+} pdfium_content_mark;
 typedef struct {
 	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
@@ -310,6 +317,11 @@ static inline pdfium_font *pdfium_font_from_obj(zend_object *obj)
 	return (pdfium_font *) ((char *) obj - XtOffsetOf(pdfium_font, std));
 }
 
+static inline pdfium_content_mark *pdfium_content_mark_from_obj(zend_object *obj)
+{
+	return (pdfium_content_mark *) ((char *) obj - XtOffsetOf(pdfium_content_mark, std));
+}
+
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
 {
 	return (pdfium_form_field *) ((char *) obj - XtOffsetOf(pdfium_form_field, std));
@@ -328,6 +340,7 @@ FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph);
 int pdfium_page_rotation(FPDF_PAGE page);
 void pdfium_page_handle_release(pdfium_page_handle *ph);
 void pdfium_page_close_text_cache(pdfium_page_handle *ph);
+void pdfium_doc_outdate_text_cache(pdfium_doc_handle *h);
 void pdfium_page_outdate_text_cache(pdfium_page_handle *ph);
 FPDF_TEXTPAGE pdfium_page_text_cache(pdfium_page_handle *ph);
 bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason);
@@ -381,6 +394,8 @@ bool pdfium_matrix_invert(const double *m, double *out);
 bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);
+bool pdfium_int_arg(zend_long v, uint32_t arg);
+bool pdfium_float_arg(double v, uint32_t arg);
 bool pdfium_c_string_arg(const zend_string *s, uint32_t arg);
 bool pdfium_parse_key(INTERNAL_FUNCTION_PARAMETERS, zend_string **key);
 const char *pdfium_value_type_name(FPDF_OBJECT_TYPE type);
@@ -463,11 +478,21 @@ void pdfium_font_free_obj(zend_object *obj);
 void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_object_record *rec);
 FPDF_FONT pdfium_font_enter(zval *self);
 bool pdfium_font_size_arg(double size, uint32_t arg, float *out);
+void pdfium_content_mark_free_obj(zend_object *obj);
+void pdfium_live_marks_request_start(void);
+bool pdfium_live_marks_reserve(uint32_t count, size_t extra_bytes);
+void pdfium_live_marks_trim(void);
+void pdfium_live_marks_track(pdfium_content_mark *m);
+void pdfium_live_marks_untrack(pdfium_content_mark *m);
+void pdfium_live_marks_note_removal(FPDF_PAGEOBJECTMARK mark);
+bool pdfium_live_marks_retire_if_lost(pdfium_content_mark *m);
+void pdfium_live_marks_retire_all(FPDF_PAGEOBJECTMARK mark);
+void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
+bool pdfium_object_record_check_edit(pdfium_object_record *r);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
-bool pdfium_packed_array_bytes(int count, size_t *out);
 zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_record *rec);
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj);
 zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
@@ -480,12 +505,11 @@ pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FP
 void pdfium_object_record_addref(pdfium_object_record *r);
 void pdfium_object_record_release(pdfium_object_record *r);
 bool pdfium_object_record_freed(const pdfium_object_record *r);
+bool pdfium_object_record_has_mark(const pdfium_object_record *r, FPDF_PAGEOBJECTMARK mark);
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
-bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h);
 void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
 void pdfium_object_record_forget(pdfium_object_record *r);
-bool pdfium_page_object_slots_match(void);
 bool pdfium_path_slots_match(void);
 typedef FPDF_PATHSEGMENT (*pdfium_segment_getter)(const void *ctx, int index);
 const char *pdfium_path_segments_fill(zval *return_value, pdfium_segment_getter get, const void *ctx, int raw_count,
@@ -519,6 +543,13 @@ static inline bool pdfium_string_fits(size_t len)
 {
 	return len <= SIZE_MAX - sizeof(zend_string) && pdfium_memory_fits(sizeof(zend_string) + len);
 }
+
+#define PDFIUM_HASH_SLOT_BYTES (sizeof(Bucket) + 2 * sizeof(uint32_t))
+zend_ulong pdfium_pointer_key(const void *ptr);
+bool pdfium_table_reserve(HashTable *ht, uint32_t extra);
+size_t pdfium_array_bytes(int count, bool packed);
+bool pdfium_packed_array_bytes(int count, size_t *out);
+
 bool pdfium_buf_append(pdfium_buf *b, const void *data, size_t len);
 bool pdfium_path_given(size_t len);
 zend_string *pdfium_read_file(const char *path);
@@ -553,6 +584,9 @@ zend_string *pdfium_utf16le_fetch_under_limit(pdfium_utf16le_getter get, void *s
 zend_string *pdfium_utf16le_fetch_under_limit_sized(pdfium_utf16le_getter get, void *source, unsigned long bytes,
 	size_t *used, bool *oom);
 void pdfium_utf16le_leave_return(zval *return_value, pdfium_utf16le_getter get, void *source, const char *what);
+typedef size_t (*pdfium_bytes_getter)(void *source, void *buf, size_t size);
+void pdfium_bytes_leave_return(zval *return_value, pdfium_bytes_getter get, void *source, const char *what,
+	zend_class_entry *failure);
 size_t pdfium_utf8_encode(uint32_t cp, char *out);
 unsigned short *pdfium_utf8_to_utf16le_sized(const zend_string *s, size_t count);
 const char *pdfium_pdf_text_fault(const zend_string *s, size_t *units);

@@ -14,14 +14,18 @@ alive:
 - any :php:class:`Page <Pdfium\\Page>`, :php:class:`TextPage <Pdfium\\TextPage>`,
   :php:class:`PageIterator <Pdfium\\PageIterator>`, :php:class:`Attachment <Pdfium\\Attachment>`,
   :php:class:`Annotation <Pdfium\\Annotation>`, :php:class:`FormField <Pdfium\\FormField>`,
-  :php:class:`PageObject <Pdfium\\PageObject>` or :php:class:`Font <Pdfium\\Font>` from it.
+  :php:class:`PageObject <Pdfium\\PageObject>`, :php:class:`ContentMark <Pdfium\\ContentMark>` or
+  :php:class:`Font <Pdfium\\Font>` from it.
 
 A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. A
-``Font`` from :php:meth:`TextObject::font <Pdfium\\TextObject::font>` keeps its text object's
-handle alive, and therefore keeps the page (if still attached) and document alive. A ``Font`` from
+``ContentMark`` keeps its page object alive. A ``Font`` from
+:php:meth:`TextObject::font <Pdfium\\TextObject::font>` keeps its text object's handle alive. Both
+therefore keep the page (if still attached) and document alive. A ``Font`` from
 ``Font::standard()``, ``load()`` or ``loadCidType2()`` keeps only its document alive. An
-``Attachment`` from an annotation keeps that annotation alive. A document from ``fromString()``
-keeps its string in memory, and one from ``fromFile(lazy: true)`` keeps its file open.
+``Attachment`` from an annotation keeps that annotation alive.
+
+A document from ``fromString()`` keeps its string in memory, and one from ``fromFile(lazy: true)``
+keeps its file open.
 
 These do **not** keep a document alive:
 
@@ -31,7 +35,7 @@ These do **not** keep a document alive:
   right away.
 
 To free a document early, ``unset()`` it and every page, text page, iterator, attachment,
-annotation, form field, page object and font you took from it.
+annotation, form field, page object, content mark and font you took from it.
 
 
 .. _pdfium-defaults:
@@ -1389,6 +1393,8 @@ Forms
      is gone: its page was flattened; list the objects again";
    - an attached ``Font`` from such a ``PageObject`` throws "The font is gone: its page was
      flattened; list the objects again";
+   - an attached ``ContentMark`` from such a ``PageObject`` throws "The content mark is gone: its
+     page was flattened; list the objects again";
    - a ``TextPage`` taken from that ``Page`` (or one sharing its copy) keeps the old text,
      though ``TextPage::textObject()`` throws ``PdfiumException``;
    - another ``Page`` for the same page lacks the flattened content: it renders the old fields or
@@ -1474,8 +1480,9 @@ be edited. You can also create paths, images and text with
    - ``TextObject::text()`` caches an internal ``FPDF_TEXTPAGE`` for one page per document, so
      reading every text object of a page loads its text once. Reading an object on another page
      closes it and loads that page's text, so go page by page rather than alternating between
-     pages. Editing or rotating the page marks the cache stale, so the next ``text()`` call
-     rebuilds it; write-back, reloading or freeing the page closes it immediately.
+     pages. Editing or rotating the page, or editing a content mark anywhere in the document, marks
+     the cache stale, so the next ``text()`` call rebuilds it; write-back, reloading or freeing the
+     page closes it immediately.
    - A detached ``TextObject`` (newly created, removed from its page or inside a removed
      ``FormXObject``) has no page to load text from, so ``text()`` throws ``PdfiumException``. An
      inactive object (``setActive(false)``) returns ``""``.
@@ -1604,8 +1611,8 @@ be edited. You can also create paths, images and text with
    inserting the clip path or invalidating existing ``PageObject``\ s. A ``MemoryException`` from
    allocating the clip path can still occur after pending edits have been written back. Clipping
    reloads the page handle, invalidating ``PageObject``\ s listed through that ``Page`` (or one
-   sharing its edited copy) and attached ``Font``\ s taken from them, and marking other ``Page``
-   copies out of date (see :ref:`page-copies`).
+   sharing its edited copy) and attached ``ContentMark``\ s and ``Font``\ s taken from them, and
+   marking other ``Page`` copies out of date (see :ref:`page-copies`).
    Annotations and form fields stay valid, and existing ``TextPage``\ s keep the pre-clip page,
    though ``TextPage::textObject()`` throws ``PdfiumException`` on those taken from that ``Page``
    (or one sharing its copy).
@@ -1639,9 +1646,70 @@ be edited. You can also create paths, images and text with
    - Once ``clip()`` or ``flatten()`` changes a page, objects listed through that ``Page``, or a
      ``Page`` sharing its copy, throw; see :ref:`page-copies`.
 
-**Content marks.**
-   ``marks()`` returns the marked-content sequences around an object, outermost first. PDFium has
-   getters for only some parameter types, so ``params`` maps them like this:
+
+.. _content-marks:
+
+Content marks
+-------------
+
+:php:meth:`PageObject::marks <Pdfium\\PageObject::marks>` returns the marked-content sequences
+around an object, outermost first. You can read the marks inside a ``FormXObject`` but not edit
+them. PDFium does not check that a marked-content ID (MCID) is unique or matches the document's
+structure tree.
+
+**Shared marks.**
+   PDFium shares marks between objects, so an edit through one object can change others:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 50 50
+
+      * - Objects
+        - What they share
+      * - In exactly the same marked sequences
+        - The whole list: adding, removing or setting through one changes them all.
+      * - In the same outer sequence, but only one is in an inner sequence
+        - The outer mark's parameters. Adding and removing affect only one of the lists.
+      * - Given the same mark with ``addExistingMark()``
+        - That mark's parameters.
+      * - Marked with the same named property list (``/P /MC0 BDC``)
+        - The parameters, on every page and ``Page`` copy that uses the list.
+
+   An object you remove, or move to another page, still shares marks with its old neighbours, so
+   edits through it still change them.
+
+   PDFium writes a change made through one page, or through a removed object, to another page only
+   when that page is edited too. Named property lists, below, are the exception. Pages with several
+   content streams have limits of their own; see :ref:`page-write-back`.
+
+**Named property lists.**
+   Parameters in a named property list belong to the document. The next save writes a change to them
+   for every page, even if you delete the page you edited.
+
+   PDFium saves such a mark by its list's name only, and each page or form XObject has its own
+   names. If you put the mark on another page with ``addExistingMark()``, move its object there, or
+   share it from inside a ``FormXObject``, the next save can damage it:
+
+   - if the new page does not have the name, the mark is lost;
+   - if the name means another list there, the mark gets that list's parameters.
+
+   Use ``addMark()`` and ``setParam()`` there instead.
+
+**Text.**
+   ``setParam()`` stores a string's bytes as they are, and ``params()`` reads them back as UTF-8.
+   Other PDF readers expect text such as ``/ActualText`` in PDFDocEncoding or in UTF-16BE with a
+   byte-order mark, so use ``setParam()`` only for ASCII text. Write other text with
+   ``setBlobParam()`` and read it with ``blobParam()``: ``params()`` returns garbage for UTF-16.
+
+**Lengths.**
+   PDFium saves names, keys and strings of any length, but cuts long ones when it reads a page. It
+   keeps 32,767 bytes of a string, and 254 bytes of a mark name or parameter key as written, where a
+   byte escaped as ``#20`` counts as three. The next edit of that page saves the cut value.
+
+   In a named property list, strings are not cut and keys keep 255 bytes.
+
+**Parameter types.**
+   PDFium has getters for only some parameter types, so ``params()`` maps them like this:
 
    .. list-table::
       :header-rows: 1
@@ -1655,7 +1723,7 @@ be edited. You can also create paths, images and text with
         - ``int``
       * - Any other number
         - ``float``
-      * - Name, boolean, array or dictionary
+      * - Name, boolean, array, dictionary or indirect reference
         - ``null``
 
    PDFium keeps a number as a 32-bit float, so a ``float`` has about seven significant digits:
@@ -1663,18 +1731,14 @@ be edited. You can also create paths, images and text with
    because PDFium's float and int getters cannot tell it from ``2147483648.0``. A whole number
    outside the 32-bit range reads wrongly when written without a decimal point: ``2147483649`` reads
    as ``int(-2147483647)``, ``4294967295`` as ``int(-1)`` and ``-2147483649`` as ``int(0)``. With a
-   decimal point, such as ``3000000000.0``, it reads as a ``float``.
+   decimal point, such as ``3000000000.0``, it reads as a ``float``. PDFium saves whole floats
+   without a decimal point, so ``setParam('K', 3e9)`` reads wrongly after a save.
 
+**Parameter keys.**
    Keys come in PDFium's sorted order, not the file's. A numeric-string key, such as ``"1"``,
    becomes an ``int`` key, as PHP arrays do. A parameter with an empty key (``/``) is left out. A
    key that is not valid UTF-8 may be left out, or kept cut short with a ``null`` value:
    ``/Bad#FF`` reads as ``"Bad" => null``.
-
-**Not covered.**
-   - The extension does not list the page objects inside an annotation.
-   - It does not create shading or form objects, move objects to another document or edit
-     content marks.
-   - It has no per-type reader for shadings (no shading definition).
 
 
 .. _page-copies:
@@ -1686,8 +1750,9 @@ Each ``Page`` works on its own copy of the page's content and objects; annotatio
 While a page has edits not yet written back, ``Document::page()`` and ``pages()`` return a
 ``Page`` on the edited copy, which shares those edits. Otherwise they load a new copy.
 
-Only one copy of a page can hold object edits: a ``PageObject`` setter, ``remove()``,
-``Page::removeObject()``, ``Page::insertObject()``, ``Page::clip()`` or ``Page::flatten()``.
+Only one copy of a page can hold object edits: a ``PageObject`` setter, a content mark edit,
+``remove()``, ``Page::removeObject()``, ``Page::insertObject()``, ``Page::clip()`` or
+``Page::flatten()``.
 Through any other copy, these throw ``PdfiumException``:
 
 - while another copy has edits not yet written back: edit through that ``Page``, or save first;
@@ -1764,6 +1829,15 @@ rewritten.
    object moved in from another page can end up on top of the page even when inserted at index
    ``0``.
 
+   The exception is a stream whose objects have no colours, such as one with only images: it is
+   rewritten only when you edit one of its own objects. Until then its :ref:`content marks
+   <content-marks>` can go wrong:
+
+   - its objects lose any mark that started in an earlier stream;
+   - a shared mark changed through another stream keeps its old state there;
+   - a mark that this stream opens but does not close still applies to later streams. Once an edit
+     rewrites those, their objects have the mark twice, or once after ``removeMark()``.
+
 
 .. _page-editing:
 
@@ -1777,13 +1851,13 @@ producer (see ``insertPages()`` in :doc:`php_api`).
 **Held pages.**
    A :php:class:`Page <Pdfium\\Page>` taken before an edit keeps working on the same page, and
    ``index()`` reports where that page is now. So do the ``Annotation``, ``FormField``,
-   ``PageObject`` and attached ``Font`` objects of the page: a fill, for instance, reaches the page
-   at its new position.
+   ``PageObject``, attached ``ContentMark`` and attached ``Font`` objects of the page: a fill, for
+   instance, reaches the page at its new position.
 
    Once you delete the page, the ``Page`` and every ``TextPage``, ``Annotation``, ``FormField``,
-   ``PageObject``, attached ``Font`` and annotation ``Attachment`` made from it throw
-   ``PdfiumException`` ("The page was deleted from its document") from every method, ``index()``
-   included. After a failed edit that leaves the page order undefined (see below), they throw
+   ``PageObject``, attached ``ContentMark``, attached ``Font`` and annotation ``Attachment`` made
+   from it throw ``PdfiumException`` ("The page was deleted from its document") from every method,
+   ``index()`` included. After a failed edit that leaves the page order undefined (see below), they throw
    ``PdfiumException`` saying their position is unknown instead (a page deleted before that still
    says it was deleted).
 
@@ -1996,8 +2070,11 @@ Rough memory needed:
    * - ``PageObject::dashArray()``
      - About 36 bytes per dash length.
    * - ``PageObject::marks()``
-     - About 140 bytes per mark, 100 bytes per parameter, and 5 bytes per character of each mark
-       name, parameter key and string value.
+     - About 150 bytes per mark.
+   * - ``ContentMark::name()``, ``params()``
+     - About 100 bytes per parameter, and 5 bytes per character of the name, keys and string values.
+   * - ``ContentMark::blobParam()``
+     - The byte length of the value.
    * - ``PathObject::segments()``, ``PageObject::clipPaths()``, ``Font::glyphPath()``
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
@@ -2125,7 +2202,7 @@ PHP-FPM workers.
   lock throws ``BusyException`` after the stream has been read, so buffer non-replayable streams
   and pass the bytes to ``loadJpegString()``.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field, page
-  object or font, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait for
-  the other thread to finish.
+  object, content mark or font, and ``PageIterator::next()`` and ``rewind()``, never throw it, but
+  may wait for the other thread to finish.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium
   busy forever and hang when it frees a document or page.

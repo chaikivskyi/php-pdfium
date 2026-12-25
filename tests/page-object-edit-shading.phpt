@@ -38,8 +38,6 @@ function describe(Pdfium\Page $page): string
     return implode("\n", $out);
 }
 
-$shadingRes = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
-    . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
 
 echo "-- every write-back path refuses\n";
 $doc = Document::fromString(every_object_pdf());
@@ -67,13 +65,13 @@ echo describe($re->page(0)), "\n";
 echo 'saved: ', color($re->page(0)->object(0)->fillColor()), "\n";
 
 echo "-- shading only inside a form XObject saves and survives\n";
-$doc = edited_doc(objects_pdf('1 0 0 rg 10 10 20 20 re f /Fm1 Do', ['Fm1' => ['/Sh1 sh', $shadingRes]]));
+$doc = edited_doc(objects_pdf('1 0 0 rg 10 10 20 20 re f /Fm1 Do', ['Fm1' => ['/Sh1 sh', SHADING_RESOURCES]]));
 $re = Document::fromString($doc->toString())->page(0);
 echo tree($re);
 echo 'saved: ', color($re->object(0)->fillColor()), "\n";
 
 echo "-- shading in a nested form XObject saves and survives\n";
-$inner = form_xobject('/Sh1 sh', 100, 100, "/Resources << $shadingRes >> ");
+$inner = form_xobject('/Sh1 sh', 100, 100, '/Resources << ' . SHADING_RESOURCES . ' >> ');
 $doc = edited_doc(objects_pdf('1 0 0 rg 10 10 20 20 re f /Fm1 Do', [
     'Fm1' => ['/Fm2 Do', '/XObject << /Fm2 7 0 R >>'],
     'Fm2' => $inner,

@@ -10,6 +10,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj,
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     $bmp = Pdfium\Bitmap::create(1, 1);
     $jpeg = $bmp->toJpeg();
+    $mark = Pdfium\Document::fromString(objects_pdf('/M BMC 0 0 1 1 re f EMC'))->page(0)->object(0)->marks()[0];
     return [
         'Page::index' => fn () => $page->index(),
         'Page::width' => fn () => $page->width(),
@@ -79,6 +80,10 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj,
         'PageObject::dashArray' => fn () => $obj->dashArray(),
         'PageObject::hasTransparency' => fn () => $obj->hasTransparency(),
         'PageObject::marks' => fn () => $obj->marks(),
+        'PageObject::markedContentId' => fn () => $obj->markedContentId(),
+        'PageObject::addMark' => fn () => $obj->addMark('A'),
+        'PageObject::addExistingMark' => fn () => $obj->addExistingMark($mark),
+        'PageObject::removeMark' => fn () => $obj->removeMark($mark),
         'PageObject::clipPaths' => fn () => $obj->clipPaths(),
         'PageObject::transformClipPath' => fn () => $obj->transformClipPath(new Pdfium\Matrix()),
         'PathObject::moveTo' => fn () => $obj->moveTo(0, 0),

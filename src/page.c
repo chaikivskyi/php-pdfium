@@ -470,10 +470,15 @@ void pdfium_page_close_text_cache(pdfium_page_handle *ph)
 	}
 }
 
+void pdfium_doc_outdate_text_cache(pdfium_doc_handle *h)
+{
+	h->text_cache.stale = true;
+}
+
 void pdfium_page_outdate_text_cache(pdfium_page_handle *ph)
 {
 	if (ph->h->text_cache.ph == ph) {
-		ph->h->text_cache.stale = true;
+		pdfium_doc_outdate_text_cache(ph->h);
 	}
 }
 

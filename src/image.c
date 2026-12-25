@@ -143,8 +143,19 @@ ZEND_METHOD(Pdfium_ImageObject, metadata)
 
 typedef unsigned long (*image_data_getter)(FPDF_PAGEOBJECT image_object, void *buffer, unsigned long buflen);
 
-static void image_data_return(INTERNAL_FUNCTION_PARAMETERS, image_data_getter get, const char *oom_what,
-	const char *fail_what)
+typedef struct {
+	FPDF_PAGEOBJECT obj;
+	image_data_getter get;
+} image_data_source;
+
+static size_t image_data_get(void *source, void *buf, size_t size)
+{
+	image_data_source *src = source;
+
+	return src->get(src->obj, buf, (unsigned long) size);
+}
+
+static void image_data_return(INTERNAL_FUNCTION_PARAMETERS, image_data_getter get, const char *what)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 	pdfium_object_record *r = pdfium_page_object_enter(ZEND_THIS);
@@ -152,40 +163,19 @@ static void image_data_return(INTERNAL_FUNCTION_PARAMETERS, image_data_getter ge
 	if (!r) {
 		RETURN_THROWS();
 	}
-	unsigned long len = get(r->obj, NULL, 0);
+	image_data_source src = {r->obj, get};
 
-	if (!len) {
-		pdfium_leave();
-		RETURN_NULL();
-	}
-	if (!pdfium_string_fits(len)) {
-		pdfium_leave();
-		pdfium_memory_throw(oom_what);
-		RETURN_THROWS();
-	}
-	zend_string *s = zend_string_alloc(len, 0);
-	unsigned long got = get(r->obj, ZSTR_VAL(s), len);
-
-	pdfium_leave();
-	if (got != len) {
-		zend_string_efree(s);
-		zend_throw_exception(pdfium_ce_format_exception, fail_what, 0);
-		RETURN_THROWS();
-	}
-	ZSTR_VAL(s)[len] = '\0';
-	RETURN_STR(s);
+	pdfium_bytes_leave_return(return_value, image_data_get, &src, what, pdfium_ce_format_exception);
 }
 
 ZEND_METHOD(Pdfium_ImageObject, rawData)
 {
-	image_data_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFImageObj_GetImageDataRaw, "reading the raw image data",
-		"Cannot read the raw image data");
+	image_data_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFImageObj_GetImageDataRaw, "the raw image data");
 }
 
 ZEND_METHOD(Pdfium_ImageObject, decodedData)
 {
-	image_data_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFImageObj_GetImageDataDecoded,
-		"reading the decoded image data", "Cannot read the decoded image data");
+	image_data_return(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFImageObj_GetImageDataDecoded, "the decoded image data");
 }
 
 static bool filter_append(zval *into, FPDF_PAGEOBJECT obj, int index, bool *oom)
@@ -256,6 +246,19 @@ ZEND_METHOD(Pdfium_ImageObject, filters)
 	pdfium_leave_or_throw(return_value, oom ? "reading the image filters" : NULL);
 }
 
+typedef struct {
+	FPDF_PAGEOBJECT obj;
+	FPDF_PAGE page;
+} icc_source;
+
+static size_t icc_get(void *source, void *buf, size_t size)
+{
+	icc_source *src = source;
+	size_t len = 0;
+
+	return FPDFImageObj_GetIccProfileDataDecoded(src->obj, src->page, buf, size, &len) ? len : 0;
+}
+
 ZEND_METHOD(Pdfium_ImageObject, iccProfile)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -270,29 +273,9 @@ ZEND_METHOD(Pdfium_ImageObject, iccProfile)
 		pdfium_leave();
 		RETURN_NULL();
 	}
-	size_t out_len = 0;
+	icc_source src = {r->obj, ph->page};
 
-	if (!FPDFImageObj_GetIccProfileDataDecoded(r->obj, ph->page, NULL, 0, &out_len) || !out_len) {
-		pdfium_leave();
-		RETURN_NULL();
-	}
-	if (!pdfium_string_fits(out_len)) {
-		pdfium_leave();
-		pdfium_memory_throw("reading the image's ICC profile");
-		RETURN_THROWS();
-	}
-	zend_string *s = zend_string_alloc(out_len, 0);
-	size_t got = 0;
-	bool ok = FPDFImageObj_GetIccProfileDataDecoded(r->obj, ph->page, (uint8_t *) ZSTR_VAL(s), out_len, &got);
-
-	pdfium_leave();
-	if (!ok || got != out_len) {
-		zend_string_efree(s);
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot read the image's ICC profile", 0);
-		RETURN_THROWS();
-	}
-	ZSTR_VAL(s)[out_len] = '\0';
-	RETURN_STR(s);
+	pdfium_bytes_leave_return(return_value, icc_get, &src, "the image's ICC profile", pdfium_ce_format_exception);
 }
 
 ZEND_METHOD(Pdfium_ImageObject, bitmap)

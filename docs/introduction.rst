@@ -29,7 +29,8 @@ What it does
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with
   their bounds, matrices, colours, line style, tiling patterns, clip paths and content marks;
   read text objects and inspect fonts (names, bytes, flags, metrics and glyph outlines); create
-  and inspect paths, and restyle, transform, hide, remove, reorder and move objects.
+  and inspect paths; restyle, transform, hide, remove, reorder and move objects; and edit their
+  content marks.
 - Write text in standard, TrueType, Type 1 and CID fonts, and embed only the glyphs you use.
 - Extract, create and replace embedded images (bitmaps, JPEG passthrough, raw and decoded
   streams, filters, metadata and ICC profiles).

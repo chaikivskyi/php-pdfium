@@ -1,5 +1,5 @@
 --TEST--
-Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField and PageObject (and its subclasses) cannot be created except through the API; the read-only values (including ContentMark) cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
+Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField, ContentMark and PageObject (and its subclasses) cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
 --EXTENSIONS--
 pdfium
 --FILE--
@@ -163,10 +163,10 @@ JavaScript final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created
-ContentMark final=true cloneable=true instantiable=false abstract=false
+ContentMark final=true cloneable=false instantiable=false abstract=false
   Error
-  created
-  created
+  ReflectionException
+  Exception
 PathSegment final=true cloneable=true instantiable=false abstract=false
   Error
   created

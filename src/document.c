@@ -9,7 +9,6 @@
 #include <fpdf_ppo.h>
 #include <fpdf_save.h>
 #include "zend_exceptions.h"
-#include <limits.h>
 
 ZEND_METHOD(Pdfium_Document, __construct)
 {
@@ -898,15 +897,6 @@ static int string_writer_write(FPDF_FILEWRITE *self, const void *data, unsigned 
 	return pdfium_buf_append(&((string_writer *) self)->out, data, size);
 }
 
-static bool version_fits(zend_long version, uint32_t arg)
-{
-	if (version < INT_MIN || version > INT_MAX) {
-		zend_argument_value_error(arg, "must be between %d and %d", INT_MIN, INT_MAX);
-		return false;
-	}
-	return true;
-}
-
 typedef struct {
 	bool remove_security, incremental, version_is_null, subset_fonts;
 	zend_long version;
@@ -964,7 +954,7 @@ ZEND_METHOD(Pdfium_Document, save)
 	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len) || !version_fits(o.version, 4)) {
+	if (!pdfium_path_given(path_len) || !pdfium_int_arg(o.version, 4)) {
 		RETURN_THROWS();
 	}
 	pdfium_write_and_release(serialise(pdfium_this_document(ZEND_THIS), &o), path);
@@ -982,7 +972,7 @@ ZEND_METHOD(Pdfium_Document, toString)
 	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!version_fits(o.version, 3)) {
+	if (!pdfium_int_arg(o.version, 3)) {
 		RETURN_THROWS();
 	}
 	zend_string *bytes = serialise(pdfium_this_document(ZEND_THIS), &o);

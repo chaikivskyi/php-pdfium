@@ -14,12 +14,12 @@ PDF;
 $page = Pdfium\Document::fromString(objects_pdf($content))->page(0);
 
 $marks = $page->object(0)->marks();
-var_dump(count($marks), $marks[0] instanceof Pdfium\ContentMark, $marks[0]->name);
-var_dump($marks[0]->params);
+var_dump(count($marks), $marks[0] instanceof Pdfium\ContentMark, $marks[0]->name());
+var_dump($marks[0]->params());
 
 $marks = $page->object(1)->marks();
-var_dump(array_map(fn($m) => $m->name, $marks));
-var_dump($marks[1]->params);
+var_dump(array_map(fn($m) => $m->name(), $marks));
+var_dump($marks[1]->params());
 
 var_dump($page->object(2)->marks());
 
@@ -29,7 +29,7 @@ try {
     echo get_class($e), "\n";
 }
 try {
-    $marks[0]->name = 'x';
+    $marks[0]->x = 1;
 } catch (Error $e) {
     echo get_class($e), ': ', $e->getMessage(), "\n";
 }
@@ -97,4 +97,4 @@ array(19) {
 array(0) {
 }
 Error
-Error: Cannot modify readonly property Pdfium\ContentMark::$name
+Error: Cannot create dynamic property Pdfium\ContentMark::$x

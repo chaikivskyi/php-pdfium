@@ -8,23 +8,9 @@
 // All wrappers of one object share a record. Its ref on the page handle or form record keeps the
 // object's pointer from being freed and reused while it is in the map.
 
-// PHP hashes on the low bits, which are zero in aligned pointers: mix them in. Both steps are bijective.
-static zend_ulong record_key(FPDF_PAGEOBJECT obj)
-{
-#if SIZEOF_ZEND_LONG == 8
-	zend_ulong k = (zend_ulong) (uintptr_t) obj * (zend_ulong) 0x9E3779B97F4A7C15ULL;
-
-	return k ^ (k >> 32);
-#else
-	zend_ulong k = (zend_ulong) (uintptr_t) obj * (zend_ulong) 0x9E3779B9UL;
-
-	return k ^ (k >> 16);
-#endif
-}
-
 pdfium_object_record *pdfium_object_record_find(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj)
 {
-	return zend_hash_index_find_ptr(&h->objects, record_key(obj));
+	return zend_hash_index_find_ptr(&h->objects, pdfium_pointer_key(obj));
 }
 
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
@@ -49,7 +35,7 @@ pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOB
 	} else if (ph) {
 		pdfium_page_handle_addref(ph);
 	}
-	zend_hash_index_add_new_ptr(&h->objects, record_key(obj), r);
+	zend_hash_index_add_new_ptr(&h->objects, pdfium_pointer_key(obj), r);
 	return r;
 }
 
@@ -102,7 +88,7 @@ void pdfium_object_record_release(pdfium_object_record *r)
 	pdfium_doc_handle *h = r->h;
 
 	if (r->tracked && r->obj) {
-		zend_hash_index_del(&h->objects, record_key(r->obj));
+		zend_hash_index_del(&h->objects, pdfium_pointer_key(r->obj));
 	}
 	if (r->obj && pdfium_object_record_detached(r)) {
 		pdfium_enter_wait();
@@ -126,36 +112,24 @@ bool pdfium_object_record_freed(const pdfium_object_record *r)
 	return false;
 }
 
+bool pdfium_object_record_has_mark(const pdfium_object_record *r, FPDF_PAGEOBJECTMARK mark)
+{
+	int count = FPDFPageObj_CountMarks(r->obj);
+
+	for (int i = 0; i < count; i++) {
+		if (FPDFPageObj_GetMark(r->obj, (unsigned long) i) == mark) {
+			return true;
+		}
+	}
+	return false;
+}
+
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)
 {
 	while (r->parent) {
 		r = r->parent;
 	}
 	return r->ph;
-}
-
-bool pdfium_object_record_reserve_objects(pdfium_doc_handle *h)
-{
-	HashTable *ht = &h->objects;
-	uint32_t count = zend_hash_num_elements(ht);
-
-	if ((HT_FLAGS(ht) & HASH_FLAG_UNINITIALIZED) || count >= ht->nTableSize) {
-		// As zend_hash_extend() sizes it: a power of two, two hash slots per bucket.
-		size_t size = ht->nTableSize;
-
-		while (size < (size_t) count + 1) {
-			size *= 2;
-		}
-		if (size >= HT_MAX_SIZE || !pdfium_memory_fits(size * (sizeof(Bucket) + 2 * sizeof(uint32_t)))) {
-			return false;
-		}
-		zend_hash_extend(ht, count + 1, 0);
-	}
-	// Compact the holes left by removals now, so the add does not grow the table.
-	if (ht->nNumUsed >= ht->nTableSize) {
-		zend_hash_rehash(ht);
-	}
-	return true;
 }
 
 void pdfium_object_record_detach(pdfium_object_record *r)
@@ -174,7 +148,7 @@ void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph
 		}
 		ZEND_ASSERT(r->h == ph->h);
 		ZEND_ASSERT(r->h->objects.nNumUsed < r->h->objects.nTableSize);
-		zend_hash_index_add_new_ptr(&r->h->objects, record_key(r->obj), r);
+		zend_hash_index_add_new_ptr(&r->h->objects, pdfium_pointer_key(r->obj), r);
 		r->tracked = true;
 	}
 	r->ph = ph;
@@ -202,7 +176,7 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 		r->obj = NULL;
 		return;
 	}
-	zend_hash_index_del(&h->objects, record_key(r->obj));
+	zend_hash_index_del(&h->objects, pdfium_pointer_key(r->obj));
 	r->obj = NULL;
 	// Safe while iterating: deleting only marks the bucket unused.
 	ZEND_HASH_FOREACH_NUM_KEY_PTR(&h->objects, key, inner)

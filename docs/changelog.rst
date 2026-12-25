@@ -7,7 +7,8 @@ Unreleased
 - List a page's objects: text, paths, images, shadings and form XObjects, including nested ones.
 - Read a page object's bounds and transformation matrix.
 - Read a page object's colours, line style and transparency.
-- Read a page object's content marks and their parameters.
+- Read a page object's content marks, their parameters and its marked-content ID.
+- Add, share and remove content marks, and change their parameters.
 - Read text objects: text, font size, rendering mode (``TextRenderMode``), rendered bitmap and
   ``Font`` handle.
 - Inspect fonts with ``Font``: names, embedded flag, font program bytes, descriptor flags

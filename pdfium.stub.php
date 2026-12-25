@@ -1227,28 +1227,90 @@ final readonly class JavaScript
 }
 
 /**
- * One content mark, from PageObject::marks().
+ * A content mark on a PageObject, from PageObject::marks() or addMark(). It keeps the object alive,
+ * and becomes unusable once it is removed from that object, or the object's page is deleted, clipped
+ * or flattened.
+ *
+ * @strict-properties
+ * @not-serializable
  */
-final readonly class ContentMark
+final class ContentMark
 {
+    private function __construct() {}
+
     /**
      * The mark's tag, such as "Span" or "Artifact", as UTF-8.
-     */
-    public string $name;
-    /**
-     * The mark's parameters by key, in PDFium's sorted key order. A string reads as UTF-8. A whole
-     * number in the 32-bit range reads as int, except 2147483647, which PDFium cannot tell from
-     * 2147483648.0, so it reads as that. Any other number reads as a float with 32-bit precision,
-     * but one outside the 32-bit range written without a decimal point reads as a wrapped int or
-     * 0. A name, boolean, array or dictionary reads as null, because PDFium cannot read it. PDFium
-     * never reports a blob. A parameter with an empty key is left out; a key that is not valid
-     * UTF-8 may be left out, or kept cut short with a null value.
      *
-     * @var array<int|string, int|float|string|null>
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public array $params;
+    public function name(): string {}
 
-    private function __construct() {}
+    /**
+     * The mark's parameters by key, in PDFium's sorted key order. A string reads as UTF-8; use
+     * blobParam() for UTF-16 text or raw bytes, which read wrongly here. A whole number in the
+     * 32-bit range reads as int, except 2147483647, which PDFium cannot tell from 2147483648.0, so
+     * it reads as that. Any other number reads as a float with 32-bit precision, but one outside
+     * the 32-bit range written without a decimal point reads as a wrapped int or 0. A name,
+     * boolean, array, dictionary or indirect reference reads as null, because PDFium cannot read
+     * it. A parameter with an empty key is left out; a key that is not valid UTF-8 may be left out,
+     * or kept cut short with a null value.
+     *
+     * @return array<int|string, int|float|string|null>
+     * @throws MemoryException when the parameters would not fit under memory_limit
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function params(): array {}
+
+    /**
+     * The raw bytes of a string parameter; null when there is no such parameter, or it is not a
+     * string or is an indirect reference.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws MemoryException when the bytes would not fit under memory_limit
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function blobParam(string $key): ?string {}
+
+    /**
+     * Sets a parameter, replacing one with the same key. It changes for every object that shares
+     * the mark. A string is stored as it is, which other PDF readers take as text only when it is
+     * ASCII; use setBlobParam() for other text. PDFium cuts a string longer than 32767 bytes when
+     * it reads the saved page, except in a named property list.
+     *
+     * @throws \ValueError when $key or a string $value contains a null byte, an int is outside
+     *         the 32-bit range, or a float is not finite or does not fit in a 32-bit float
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, the object is a PathObject not yet inserted onto a page, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setParam(string $key, int|float|string $value): void {}
+
+    /**
+     * Sets a string parameter to raw bytes, such as UTF-16BE text with a byte-order mark. It
+     * changes for every object that shares the mark. PDFium cuts a value longer than 32767 bytes
+     * when it reads the saved page, except in a named property list.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, the object is a PathObject not yet inserted onto a page, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBlobParam(string $key, string $value): void {}
+
+    /**
+     * Removes a parameter, for every object that shares the mark. Returns false when there is no
+     * such parameter.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeParam(string $key): bool {}
 }
 
 /**
@@ -3361,6 +3423,52 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function marks(): array {}
+
+    /**
+     * The object's marked-content ID (MCID), from the outermost mark that has one; null when none
+     * has.
+     *
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function markedContentId(): ?int {}
+
+    /**
+     * Adds a content mark with the tag $name inside the object's other marks. Objects in exactly
+     * the same marked sequences get it too. PDFium cuts a name longer than 254 bytes when it reads
+     * the saved page.
+     *
+     * @throws \ValueError when $name contains a null byte
+     * @throws MemoryException when the mark would not fit under memory_limit
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addMark(string $name): ContentMark {}
+
+    /**
+     * Puts a mark of another object of the same document on this one too. The objects then share
+     * the mark and its parameters; neighbouring objects are saved in one marked sequence. A mark
+     * that uses a named property list may not survive on another page: use addMark() there.
+     *
+     * @throws \ValueError when $mark belongs to another document, or either object is a PathObject
+     *         not yet inserted onto a page
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, the mark was removed or its object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addExistingMark(ContentMark $mark): void {}
+
+    /**
+     * Removes a mark from the object, and from others in exactly the same marked sequences. A mark
+     * put on the object twice is removed once.
+     *
+     * @throws \ValueError when the object does not have $mark
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, the mark was already removed, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeMark(ContentMark $mark): void {}
 
     /**
      * The clip paths applied to the object, each as a list of PathSegment values; empty when
