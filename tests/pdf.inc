@@ -13,6 +13,13 @@ function build_pdf(array $objs, string $trailer = ''): string
         . "trailer\n<< /Size $size /Root 1 0 R $trailer>>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n";
 }
 
+/** The file with every stream that zlib can read appended in plain form. */
+function pdf_with_plain_streams(string $pdf): string
+{
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
+    return implode("\n", [$pdf, ...array_filter(array_map(@gzuncompress(...), $m[1]), is_string(...))]);
+}
+
 function pdf_stream_contains(string $pdf, string $needle): bool
 {
     preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
