@@ -388,6 +388,9 @@ function mark_calls(Pdfium\ContentMark $m): array
         'name' => fn() => $m->name(),
         'params' => fn() => $m->params(),
         'blobParam' => fn() => $m->blobParam('S'),
+        'setParam' => fn() => $m->setParam('S', 'x'),
+        'setBlobParam' => fn() => $m->setBlobParam('S', 'x'),
+        'removeParam' => fn() => $m->removeParam('S'),
     ];
 }
 

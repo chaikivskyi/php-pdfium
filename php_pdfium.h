@@ -490,6 +490,7 @@ void pdfium_live_marks_retire_all(FPDF_PAGEOBJECTMARK mark);
 void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
+bool pdfium_object_record_check_edit(pdfium_object_record *r);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
 zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_record *rec);

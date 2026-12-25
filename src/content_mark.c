@@ -14,6 +14,13 @@ typedef struct {
 	unsigned long index;
 } mark_source;
 
+typedef struct {
+	zend_uchar type;
+	zend_long n;
+	double d;
+	zend_string *str;
+} mark_value;
+
 ZEND_METHOD(Pdfium_ContentMark, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
@@ -243,6 +250,129 @@ static void mark_edit_done(pdfium_object_record *r, bool ok, const char *what)
 		pdfium_doc_outdate_text_cache(r->h);
 	}
 	pdfium_page_object_edit_done(r, ok, what);
+}
+
+static pdfium_content_mark *mark_enter_edit(zval *self)
+{
+	pdfium_content_mark *m = mark_enter(self);
+
+	return m && pdfium_object_record_check_edit(m->rec) ? m : NULL;
+}
+
+static pdfium_content_mark *mark_enter_set(zval *self)
+{
+	pdfium_content_mark *m = mark_enter_edit(self);
+
+	if (m && !m->rec->h) {
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception,
+			"Cannot set a content mark parameter without a document: insert the page object first", 0);
+		return NULL;
+	}
+	return m;
+}
+
+static bool mark_value_parse(zval *zv, uint32_t arg, mark_value *v)
+{
+	bool is_null;
+
+	*v = (mark_value) {.type = Z_TYPE_P(zv) == IS_DOUBLE ? IS_DOUBLE : IS_LONG};
+	if (v->type == IS_DOUBLE) {
+		v->d = Z_DVAL_P(zv);
+		return pdfium_float_arg(v->d, arg);
+	}
+	if (!zend_parse_arg_str_or_long(zv, &v->str, &v->n, &is_null, false, arg)) {
+		if (!EG(exception)) {
+			zend_argument_type_error(arg, "must be of type string|int|float, %s given", zend_zval_type_name(zv));
+		}
+		return false;
+	}
+	if (!v->str) {
+		return pdfium_int_arg(v->n, arg);
+	}
+	v->type = IS_STRING;
+	if (memchr(ZSTR_VAL(v->str), '\0', ZSTR_LEN(v->str))) {
+		zend_argument_value_error(arg, "must not contain any null bytes");
+		return false;
+	}
+	return true;
+}
+
+static bool mark_value_set(const pdfium_content_mark *m, const char *key, const mark_value *v)
+{
+	FPDF_DOCUMENT doc = m->rec->h->doc;
+	FPDF_PAGEOBJECT obj = m->rec->obj;
+
+	switch (v->type) {
+	case IS_DOUBLE:
+		return FPDFPageObjMark_SetFloatParam(doc, obj, m->mark, key, (float) v->d);
+	case IS_STRING:
+		return FPDFPageObjMark_SetStringParam(doc, obj, m->mark, key, ZSTR_VAL(v->str));
+	default:
+		return FPDFPageObjMark_SetIntParam(doc, obj, m->mark, key, (int) v->n);
+	}
+}
+
+ZEND_METHOD(Pdfium_ContentMark, setParam)
+{
+	zend_string *key;
+	zval *zv;
+	mark_value value;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_PATH_STR(key)
+	Z_PARAM_ZVAL(zv)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!mark_value_parse(zv, 2, &value)) {
+		RETURN_THROWS();
+	}
+	pdfium_content_mark *m = mark_enter_set(ZEND_THIS);
+
+	if (!m) {
+		RETURN_THROWS();
+	}
+	mark_edit_done(m->rec, mark_value_set(m, ZSTR_VAL(key), &value), "content mark parameter");
+}
+
+ZEND_METHOD(Pdfium_ContentMark, setBlobParam)
+{
+	zend_string *key, *value;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+	Z_PARAM_PATH_STR(key)
+	Z_PARAM_STR(value)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_content_mark *m = mark_enter_set(ZEND_THIS);
+
+	if (!m) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = m->rec;
+
+	mark_edit_done(r,
+		FPDFPageObjMark_SetBlobParam(r->h->doc, r->obj, m->mark, ZSTR_VAL(key), (const unsigned char *) ZSTR_VAL(value),
+			ZSTR_LEN(value)),
+		"content mark parameter");
+}
+
+ZEND_METHOD(Pdfium_ContentMark, removeParam)
+{
+	zend_string *key;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_PATH_STR(key)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_content_mark *m = mark_enter_edit(ZEND_THIS);
+
+	if (!m) {
+		RETURN_THROWS();
+	}
+	if (!FPDFPageObjMark_RemoveParam(m->rec->obj, m->mark, ZSTR_VAL(key))) {
+		pdfium_leave();
+		RETURN_FALSE;
+	}
+	mark_edit_done(m->rec, true, "content mark parameter");
+	RETURN_TRUE;
 }
 
 ZEND_METHOD(Pdfium_PageObject, marks)

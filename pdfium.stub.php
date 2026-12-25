@@ -1274,6 +1274,43 @@ final class ContentMark
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function blobParam(string $key): ?string {}
+
+    /**
+     * Sets a parameter, replacing one with the same key. It changes for every object that shares
+     * the mark. A string is stored as it is, which other PDF readers take as text only when it is
+     * ASCII; use setBlobParam() for other text. PDFium cuts a string longer than 32767 bytes when
+     * it reads the saved page, except in a named property list.
+     *
+     * @throws \ValueError when $key or a string $value contains a null byte, an int is outside
+     *         the 32-bit range, or a float is not finite or does not fit in a 32-bit float
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, the object is a PathObject not yet inserted onto a page, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setParam(string $key, int|float|string $value): void {}
+
+    /**
+     * Sets a string parameter to raw bytes, such as UTF-16BE text with a byte-order mark. It
+     * changes for every object that shares the mark. PDFium cuts a value longer than 32767 bytes
+     * when it reads the saved page, except in a named property list.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, the object is a PathObject not yet inserted onto a page, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBlobParam(string $key, string $value): void {}
+
+    /**
+     * Removes a parameter, for every object that shares the mark. Returns false when there is no
+     * such parameter.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the mark was removed or its object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeParam(string $key): bool {}
 }
 
 /**

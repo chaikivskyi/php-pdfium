@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 4199ef6093e1505dd8e310b94c7a383e158080b4 */
+ * Stub hash: 093954007e05540174edcde4b03c38e4fb8075f0 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -296,6 +296,20 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ContentMark_blobPar
 	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ContentMark_setParam, 0, 2, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
+	ZEND_ARG_TYPE_MASK(0, value, MAY_BE_LONG|MAY_BE_DOUBLE|MAY_BE_STRING, NULL)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ContentMark_setBlobParam, 0, 2, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_ContentMark_removeParam, 0, 1, _IS_BOOL, 0)
+	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_Page___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Page_index arginfo_class_Pdfium_Document_pageCount
@@ -512,9 +526,7 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_removeInkStrokes, 0, 0, IS_VOID, 0)
 ZEND_END_ARG_INFO()
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_hasKey, 0, 1, _IS_BOOL, 0)
-	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_Annotation_hasKey arginfo_class_Pdfium_ContentMark_removeParam
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_valueType, 0, 1, IS_STRING, 0)
 	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
@@ -530,10 +542,7 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Annotation_linkedAnn
 	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setStringValue, 0, 2, IS_VOID, 0)
-	ZEND_ARG_TYPE_INFO(0, key, IS_STRING, 0)
-	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
-ZEND_END_ARG_INFO()
+#define arginfo_class_Pdfium_Annotation_setStringValue arginfo_class_Pdfium_ContentMark_setBlobParam
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_appearance, 0, 0, IS_STRING, 1)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, mode, IS_LONG, 0, "Pdfium\\Annotation::APPEARANCE_NORMAL")
@@ -581,13 +590,13 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setDescr
 	ZEND_ARG_TYPE_INFO(0, description, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
-#define arginfo_class_Pdfium_Attachment_hasKey arginfo_class_Pdfium_Annotation_hasKey
+#define arginfo_class_Pdfium_Attachment_hasKey arginfo_class_Pdfium_ContentMark_removeParam
 
 #define arginfo_class_Pdfium_Attachment_valueType arginfo_class_Pdfium_Annotation_valueType
 
 #define arginfo_class_Pdfium_Attachment_stringValue arginfo_class_Pdfium_ContentMark_blobParam
 
-#define arginfo_class_Pdfium_Attachment_setStringValue arginfo_class_Pdfium_Annotation_setStringValue
+#define arginfo_class_Pdfium_Attachment_setStringValue arginfo_class_Pdfium_ContentMark_setBlobParam
 
 #define arginfo_class_Pdfium_FormField___construct arginfo_class_Pdfium_Document___construct
 
@@ -1104,6 +1113,9 @@ ZEND_METHOD(Pdfium_ContentMark, __construct);
 ZEND_METHOD(Pdfium_ContentMark, name);
 ZEND_METHOD(Pdfium_ContentMark, params);
 ZEND_METHOD(Pdfium_ContentMark, blobParam);
+ZEND_METHOD(Pdfium_ContentMark, setParam);
+ZEND_METHOD(Pdfium_ContentMark, setBlobParam);
+ZEND_METHOD(Pdfium_ContentMark, removeParam);
 ZEND_METHOD(Pdfium_Page, __construct);
 ZEND_METHOD(Pdfium_Page, index);
 ZEND_METHOD(Pdfium_Page, width);
@@ -1515,6 +1527,9 @@ static const zend_function_entry class_Pdfium_ContentMark_methods[] = {
 	ZEND_ME(Pdfium_ContentMark, name, arginfo_class_Pdfium_ContentMark_name, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ContentMark, params, arginfo_class_Pdfium_ContentMark_params, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_ContentMark, blobParam, arginfo_class_Pdfium_ContentMark_blobParam, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ContentMark, setParam, arginfo_class_Pdfium_ContentMark_setParam, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ContentMark, setBlobParam, arginfo_class_Pdfium_ContentMark_setBlobParam, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_ContentMark, removeParam, arginfo_class_Pdfium_ContentMark_removeParam, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 

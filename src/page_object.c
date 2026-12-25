@@ -477,21 +477,26 @@ static void form_edit_throw(void)
 	zend_throw_exception(pdfium_ce_unsupported_exception, "PDFium cannot save edits inside a form XObject", 0);
 }
 
+bool pdfium_object_record_check_edit(pdfium_object_record *r)
+{
+	if (r->parent) {
+		pdfium_leave();
+		form_edit_throw();
+		return false;
+	}
+	if (r->ph && pdfium_page_edit_refused(r->ph)) {
+		pdfium_leave();
+		pdfium_page_edit_refused_throw(r->ph);
+		return false;
+	}
+	return true;
+}
+
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self)
 {
 	pdfium_object_record *r = pdfium_page_object_enter(self);
 
-	if (r && r->parent) {
-		pdfium_leave();
-		form_edit_throw();
-		return NULL;
-	}
-	if (r && r->ph && pdfium_page_edit_refused(r->ph)) {
-		pdfium_leave();
-		pdfium_page_edit_refused_throw(r->ph);
-		return NULL;
-	}
-	return r;
+	return r && pdfium_object_record_check_edit(r) ? r : NULL;
 }
 
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what)
