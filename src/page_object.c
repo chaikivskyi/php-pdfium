@@ -652,18 +652,10 @@ static void matrix_set(INTERNAL_FUNCTION_PARAMETERS, bool compose)
 	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
-	const char *fault = pdfium_matrix_fault(zm, m);
-
-	if (fault) {
-		zend_argument_value_error(1, "must have %s", fault);
+	if (!pdfium_matrix_arg(zm, 1, m)) {
 		RETURN_THROWS();
 	}
-	if (!pdfium_matrix_fits_float(m)) {
-		zend_argument_value_error(1, "must fit in single-precision floats");
-		RETURN_THROWS();
-	}
-	FS_MATRIX fm = {(float) m[MATRIX_A], (float) m[MATRIX_B], (float) m[MATRIX_C], (float) m[MATRIX_D],
-		(float) m[MATRIX_E], (float) m[MATRIX_F]};
+	FS_MATRIX fm = pdfium_matrix_to_fs(m);
 	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {

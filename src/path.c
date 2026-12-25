@@ -536,14 +536,7 @@ ZEND_METHOD(Pdfium_PageObject, transformClipPath)
 	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
-	const char *fault = pdfium_matrix_fault(zm, m);
-
-	if (fault) {
-		zend_argument_value_error(1, "must have %s", fault);
-		RETURN_THROWS();
-	}
-	if (!pdfium_matrix_fits_float(m)) {
-		zend_argument_value_error(1, "must fit in single-precision floats");
+	if (!pdfium_matrix_arg(zm, 1, m)) {
 		RETURN_THROWS();
 	}
 	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);

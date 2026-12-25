@@ -6,11 +6,6 @@ pdfium
 <?php
 require __DIR__ . '/pdf.inc';
 
-function rect(Pdfium\Rect $r): string
-{
-    return implode(' ', array_map(fn($v) => round($v, 3), [$r->left, $r->bottom, $r->right, $r->top]));
-}
-
 function mat(Pdfium\Matrix $m): string
 {
     return implode(' ', array_map(fn($v) => round($v, 3), [$m->a, $m->b, $m->c, $m->d, $m->e, $m->f]));

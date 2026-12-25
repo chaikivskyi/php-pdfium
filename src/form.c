@@ -354,7 +354,6 @@ ZEND_METHOD(Pdfium_Page, flatten)
 {
 	bool for_print = false;
 	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
-	FPDF_PAGE fresh = NULL;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
 	Z_PARAM_OPTIONAL
@@ -381,21 +380,18 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	if (result == FLATTEN_SUCCESS) {
 		ph->h->annotation_removals++;
 		// Pages sharing this copy keep the old content; this Page moves to a fresh one.
-		fresh = pdfium_page_reload(ph);
+		if (!pdfium_page_rewrite_done(p, "flattened")) {
+			RETURN_THROWS();
+		}
+		RETURN_TRUE;
 	}
 	pdfium_leave();
 	pdfium_doc_drop_holds(ph->h, false);
 	if (result == FLATTEN_NOTHINGTODO) {
 		RETURN_FALSE;
 	}
-	if (result != FLATTEN_SUCCESS) {
-		zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot flatten page %d", ph->index);
-		RETURN_THROWS();
-	}
-	if (!pdfium_page_swap_handle(p, fresh, "flattened")) {
-		RETURN_THROWS();
-	}
-	RETURN_TRUE;
+	zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot flatten page %d", ph->index);
+	RETURN_THROWS();
 }
 
 ZEND_METHOD(Pdfium_FormField, flags)

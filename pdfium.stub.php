@@ -1879,6 +1879,27 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function clip(Rect $rect): void {}
+
+    /**
+     * Transforms the page's content by $matrix in place, clips it to $clip, or both. $clip is in the
+     * page's own space, after the transform. The page boxes keep their sizes. $annotations moves
+     * the rectangles of annotations and form fields by $matrix too, but not their quad points.
+     * Pending PageObject edits are written back first; previously listed PageObjects on this copy
+     * then throw, and other Page copies are marked out of date. See the behaviour docs for details.
+     *
+     * @throws \ValueError when $matrix and $clip are both null, a value of $matrix is unset, not
+     *         finite or outside 32-bit float range, a side of $clip is unset or not finite, or left
+     *         is not less than right or bottom not less than top once clamped and rounded to 32-bit
+     *         floats
+     * @throws UnsupportedException when the page was edited and cannot be written back
+     * @throws PdfiumException when the page cannot be written back, another Page refuses the edit,
+     *         or the page was deleted or its position is unknown
+     * @throws FormatException when PDFium cannot load the transformed page again; the Page then
+     *         throws FormatException from every method except index(); fetch it again with
+     *         Document::page()
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function transform(?Matrix $matrix = null, ?Rect $clip = null, bool $annotations = false): void {}
 }
 
 /**

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 2202b57c21329b5d193c6b0cc36792f46ebb9a7f */
+ * Stub hash: 16c61761e7439f28246edd2d530612b03a6c501a */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -460,6 +460,12 @@ ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_clip, 0, 1, IS_VOID, 0)
 	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_transform, 0, 0, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, matrix, Pdfium\\Matrix, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, clip, Pdfium\\Rect, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, annotations, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Annotation___construct arginfo_class_Pdfium_Document___construct
@@ -1174,6 +1180,7 @@ ZEND_METHOD(Pdfium_Page, formFields);
 ZEND_METHOD(Pdfium_Page, formFieldAt);
 ZEND_METHOD(Pdfium_Page, flatten);
 ZEND_METHOD(Pdfium_Page, clip);
+ZEND_METHOD(Pdfium_Page, transform);
 ZEND_METHOD(Pdfium_Annotation, __construct);
 ZEND_METHOD(Pdfium_Annotation, index);
 ZEND_METHOD(Pdfium_Annotation, type);
@@ -1599,6 +1606,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, formFieldAt, arginfo_class_Pdfium_Page_formFieldAt, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, flatten, arginfo_class_Pdfium_Page_flatten, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, clip, arginfo_class_Pdfium_Page_clip, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, transform, arginfo_class_Pdfium_Page_transform, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
