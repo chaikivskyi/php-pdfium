@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+v0.7.0 (2026-12-26)
+-------------------
 
 - List a page's objects: text, paths, images, shadings and form XObjects, including nested ones.
 - Read a page object's bounds and transformation matrix.
