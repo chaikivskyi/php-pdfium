@@ -9,17 +9,15 @@ require __DIR__ . '/pdf.inc';
 use Pdfium\Color;
 use Pdfium\Document;
 
-$shading = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
-    . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
 
 // Page 0 holds two paths; page 1 a path and a shading, which a write-back of page 1 refuses.
-function two_pages_pdf(string $shading): string
+function two_pages_pdf(): string
 {
     return build_pdf([
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R >>',
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << $shading >> /Contents 6 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << " . SHADING_RESOURCES . ' >> /Contents 6 0 R >>',
         stream_obj('1 0 0 rg 10 10 20 20 re f 1 0 0 rg 40 40 20 20 re f'),
         stream_obj('1 0 0 rg 10 10 20 20 re f /Sh1 sh'),
     ]);
@@ -31,21 +29,21 @@ function fills(Document $doc, int $index): string
 }
 
 echo "-- chained edits through page() land in one copy\n";
-$doc = Document::fromString(two_pages_pdf($shading));
+$doc = Document::fromString(two_pages_pdf());
 $doc->page(0)->object(0)->setFillColor(new Color(0, 0, 255));
 $doc->page(0)->object(1)->setFillColor(new Color(0, 255, 0));
 echo fills($doc, 0), "\n";
 echo fills(Document::fromString($doc->toString()), 0), "\n";
 
 echo "-- after a refused save, removing through a new Page lets it be written\n";
-$doc = Document::fromString(two_pages_pdf($shading));
+$doc = Document::fromString(two_pages_pdf());
 $doc->page(1)->object(0)->setFillColor(new Color(0, 0, 255));
 echo_outcome(fn() => $doc->toString());
 $doc->page(1)->object(1)->remove();
 echo fills(Document::fromString($doc->toString()), 1), "\n";
 
 echo "-- a second copy loaded before the edit refuses to be edited\n";
-$doc = Document::fromString(two_pages_pdf($shading));
+$doc = Document::fromString(two_pages_pdf());
 $a = $doc->page(0);
 $b = $doc->page(0);
 $bObject = $b->object(1);
@@ -100,7 +98,7 @@ var_dump($a->flatten());
 echo_outcome(fn() => $b->flatten());
 
 echo "-- copying pages writes back only the pages copied\n";
-$doc = Document::fromString(two_pages_pdf($shading));
+$doc = Document::fromString(two_pages_pdf());
 $doc->page(0)->object(0)->setFillColor(new Color(0, 0, 255));
 $doc->page(1)->object(0)->setFillColor(new Color(0, 0, 255));
 $out = $doc->extractPages([0]);
@@ -113,9 +111,9 @@ echo_outcome(fn() => Document::create()->insertPages($doc));
 echo_outcome(fn() => $doc->toString());
 
 echo "-- merge() names the source it cannot write\n";
-$good = Document::fromString(two_pages_pdf($shading));
+$good = Document::fromString(two_pages_pdf());
 $good->page(0)->object(0)->setFillColor(new Color(0, 0, 255));
-$bad = Document::fromString(two_pages_pdf($shading));
+$bad = Document::fromString(two_pages_pdf());
 $bad->page(1)->object(0)->setFillColor(new Color(0, 0, 255));
 echo_outcome(fn() => Document::merge([$good, $bad]));
 echo_outcome(fn() => Document::merge(['first' => $good, 'second' => $bad]));

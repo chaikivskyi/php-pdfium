@@ -8,7 +8,6 @@ require __DIR__ . '/pdf.inc';
 
 use Pdfium\Document;
 use Pdfium\Font;
-use Pdfium\PdfiumException;
 use Pdfium\Rect;
 use Pdfium\TextObject;
 
@@ -44,32 +43,6 @@ function text_object_calls(TextObject $obj): array
         'setFontSize' => fn() => $obj->setFontSize(12.0),
         'setRenderMode' => fn() => $obj->setRenderMode(Pdfium\TextRenderMode::Fill),
     ];
-}
-
-function check_all_methods_covered(string $class, array $calls): void
-{
-    $methods = [];
-    foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-        if ($method->getDeclaringClass()->getName() === $class && !$method->isStatic() && !$method->isConstructor()) {
-            $methods[] = $method->getName();
-        }
-    }
-    $missing = array_values(array_diff($methods, array_keys($calls)));
-    echo substr(strrchr($class, '\\'), 1), ' not called: ', json_encode($missing), "\n";
-}
-
-function assert_all_throw(string $label, array $calls): void
-{
-    $messages = [];
-    foreach ($calls as $name => $fn) {
-        try {
-            $fn();
-            $messages[] = "$name did not throw";
-        } catch (PdfiumException $e) {
-            $messages[] = $e->getMessage();
-        }
-    }
-    echo "$label: ", implode(' | ', array_unique($messages)), "\n";
 }
 
 function flat_text_pdf(): string

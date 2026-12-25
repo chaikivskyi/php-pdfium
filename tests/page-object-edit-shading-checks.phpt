@@ -53,9 +53,7 @@ $doc->deletePage(0);
 echo Document::fromString($doc->toString())->pageCount(), " page saved\n";
 
 echo "-- a lost edited page no longer blocks a save\n";
-$shadingRes = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
-    . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
-$doc = Document::fromString(loop_pdf([], $shadingRes, '1 0 0 rg 0 0 5 5 re f /Sh1 sh'));
+$doc = Document::fromString(loop_pdf([], SHADING_RESOURCES, '1 0 0 rg 0 0 5 5 re f /Sh1 sh'));
 $page = $doc->page(0);
 $page->object(0)->setFillColor(new Color(0, 255, 0));
 echo_outcome(fn() => $doc->toString());
