@@ -11,6 +11,7 @@ require __DIR__ . '/pdf.inc';
 use Pdfium\Document;
 use Pdfium\Font;
 use Pdfium\FontType;
+use Pdfium\PageXObject;
 
 function compare(string $label, Document $doc, bool $text = true): void
 {
@@ -51,6 +52,18 @@ $annotated = Document::fromString(build_pdf([
 ]));
 compare('shared with an annotation', $annotated);
 compare('shared with an annotation, extracted', $annotated->extractPages([0]));
+
+$source = Document::create();
+add_text($source, $source->addPage(300, 300), Font::load($source, font_file(), FontType::TrueType), 'ABC', 200);
+$source = reopen($source);
+foreach ([false, true] as $reuse) {
+    $doc = Document::create();
+    $page = $doc->addPage(300, 300);
+    $stamp = $page->stamp(PageXObject::fromPage($doc, $source, 0));
+    $font = $reuse ? $stamp->object(0)->font() : Font::load($doc, font_file(), FontType::TrueType);
+    add_text($doc, $page, $font, 'XYZ', 100);
+    compare($reuse ? "stamp, text in the stamp's font" : 'stamp, text in another font', $doc);
+}
 
 function simple_font_pdf(string $font, int $flags, string $content = '', string $resources = '', array $extra = []): string
 {
@@ -95,6 +108,8 @@ extracted: "xyz\r\nABC" "YZ[\r\nABC" smaller, other look
 reopened, then stamped: "xyz\r\nABC\r\nA-B" "xyz\r\nABC\r\nA-B" smaller, same look
 shared with an annotation: "\"#$" "\"#$" same size, same look
 shared with an annotation, extracted: "\"#$" "\"#$" smaller, other look
+stamp, text in another font: "ABC\r\nXYZ" "ABC\r\nXYZ" smaller, same look
+stamp, text in the stamp's font: "ABC\r\nXYZ" "\"#$\r\nXYZ" smaller, other look
 plain font, opened: "ABC" "ABC" same size, same look
 plain font, extracted: "ABC" "ABC" smaller, same look
 shared with a tiling pattern, opened: "ABC" "ABC" same size, same look
