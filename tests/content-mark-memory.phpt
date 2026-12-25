@@ -1,5 +1,5 @@
 --TEST--
-ContentMark::params() and blobParam() throw MemoryException when the result would not fit under memory_limit, and work again once it does
+ContentMark::name(), params() and blobParam() throw MemoryException when the result would not fit under memory_limit, and work again once it does
 --EXTENSIONS--
 pdfium
 --INI--
@@ -22,16 +22,20 @@ unset($pdf, $keys);
 $long = $string->marks()[0];
 $wide = $many->marks()[0];
 $mixed = $both->marks()[0];
+$named = $many->addMark(str_repeat('n', 6 << 20));
 
 expect_oom('long string', fn() => $long->params(), "reading the content mark's parameters");
 expect_oom('blob', fn() => $long->blobParam('S'), "reading the content mark's blob");
 expect_oom('many keys', fn() => $wide->params(), "reading the content mark's parameters");
 expect_oom('string before many keys', fn() => $mixed->params(), "reading the content mark's parameters");
-echo strlen($long->params()['S']), ' ', strlen($long->blobParam('S')), "\n";
+expect_oom('long name', fn() => $named->name(), "reading the content mark's name");
+echo strlen($long->params()['S']), ' ', strlen($long->blobParam('S')), ' ',
+    strlen($named->name()), "\n";
 ?>
 --EXPECT--
 long string: MemoryException
 blob: MemoryException
 many keys: MemoryException
 string before many keys: MemoryException
-6291456 6291456
+long name: MemoryException
+6291456 6291456 6291456

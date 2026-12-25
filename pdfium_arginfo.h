@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 66e0a8ca7c960dcb04ea2766496239d3baa9df87 */
+ * Stub hash: 4199ef6093e1505dd8e310b94c7a383e158080b4 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -836,6 +836,16 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_PageObject_markedContentId arginfo_class_Pdfium_Document_version
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageObject_addMark, 0, 1, Pdfium\\ContentMark, 0)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_PageObject_addExistingMark, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, mark, Pdfium\\ContentMark, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageObject_removeMark arginfo_class_Pdfium_PageObject_addExistingMark
+
 #define arginfo_class_Pdfium_PageObject_clipPaths arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_PageObject_transformClipPath arginfo_class_Pdfium_PageObject_setMatrix
@@ -1263,6 +1273,9 @@ ZEND_METHOD(Pdfium_PageObject, isDetached);
 ZEND_METHOD(Pdfium_PageObject, remove);
 ZEND_METHOD(Pdfium_PageObject, marks);
 ZEND_METHOD(Pdfium_PageObject, markedContentId);
+ZEND_METHOD(Pdfium_PageObject, addMark);
+ZEND_METHOD(Pdfium_PageObject, addExistingMark);
+ZEND_METHOD(Pdfium_PageObject, removeMark);
 ZEND_METHOD(Pdfium_PageObject, clipPaths);
 ZEND_METHOD(Pdfium_PageObject, transformClipPath);
 ZEND_METHOD(Pdfium_TextObject, create);
@@ -1711,6 +1724,9 @@ static const zend_function_entry class_Pdfium_PageObject_methods[] = {
 	ZEND_ME(Pdfium_PageObject, remove, arginfo_class_Pdfium_PageObject_remove, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, marks, arginfo_class_Pdfium_PageObject_marks, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, markedContentId, arginfo_class_Pdfium_PageObject_markedContentId, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, addMark, arginfo_class_Pdfium_PageObject_addMark, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, addExistingMark, arginfo_class_Pdfium_PageObject_addExistingMark, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageObject, removeMark, arginfo_class_Pdfium_PageObject_removeMark, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, clipPaths, arginfo_class_Pdfium_PageObject_clipPaths, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_PageObject, transformClipPath, arginfo_class_Pdfium_PageObject_transformClipPath, ZEND_ACC_PUBLIC)
 	ZEND_FE_END

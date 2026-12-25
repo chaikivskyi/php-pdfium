@@ -24,6 +24,7 @@ void pdfium_content_mark_free_obj(zend_object *obj)
 	pdfium_content_mark *m = pdfium_content_mark_from_obj(obj);
 
 	if (m->rec) {
+		pdfium_live_marks_untrack(m);
 		pdfium_object_record_release(m->rec);
 	}
 	zend_object_std_dtor(obj);
@@ -39,18 +40,46 @@ static zend_object *mark_new(pdfium_object_record *rec, FPDF_PAGEOBJECTMARK mark
 	pdfium_object_record_addref(rec);
 	m->rec = rec;
 	m->mark = mark;
+	pdfium_live_marks_track(m);
 	return Z_OBJ(zv);
+}
+
+static void mark_gone_throw(void)
+{
+	zend_throw_exception(pdfium_ce_exception, "The content mark is gone: it was removed from its page object", 0);
+}
+
+static bool mark_check(pdfium_content_mark *m)
+{
+	if (!m->rec) {
+		pdfium_uncreated_throw(&m->std);
+		return false;
+	}
+	if (!m->mark) {
+		mark_gone_throw();
+		return false;
+	}
+	return true;
+}
+
+static bool mark_lost_leave(pdfium_content_mark *m)
+{
+	if (!pdfium_live_marks_retire_if_lost(m)) {
+		return false;
+	}
+	pdfium_leave();
+	mark_gone_throw();
+	return true;
 }
 
 static pdfium_content_mark *mark_enter(zval *self)
 {
 	pdfium_content_mark *m = pdfium_content_mark_from_obj(Z_OBJ_P(self));
 
-	if (!m->rec) {
-		pdfium_uncreated_throw(&m->std);
+	if (!mark_check(m) || !pdfium_object_record_enter(m->rec, "content mark", "its page object")) {
 		return NULL;
 	}
-	return pdfium_object_record_enter(m->rec, "content mark", "its page object") ? m : NULL;
+	return mark_lost_leave(m) ? NULL : m;
 }
 
 static unsigned long mark_name_get(void *source, unsigned short *buf, unsigned long bytes)
@@ -208,6 +237,14 @@ ZEND_METHOD(Pdfium_ContentMark, blobParam)
 	pdfium_bytes_leave_return(return_value, mark_blob_get, &src, "the content mark's blob", pdfium_ce_exception);
 }
 
+static void mark_edit_done(pdfium_object_record *r, bool ok, const char *what)
+{
+	if (ok && r->h) {
+		pdfium_doc_outdate_text_cache(r->h);
+	}
+	pdfium_page_object_edit_done(r, ok, what);
+}
+
 ZEND_METHOD(Pdfium_PageObject, marks)
 {
 	bool oom = false;
@@ -222,7 +259,7 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 
 	if (count <= 0) {
 		ZVAL_EMPTY_ARRAY(return_value);
-	} else if (!pdfium_memory_fits(pdfium_array_bytes(count, true) + (size_t) count * sizeof(pdfium_content_mark))) {
+	} else if (!pdfium_live_marks_reserve((uint32_t) count, pdfium_array_bytes(count, true))) {
 		oom = true;
 	} else {
 		array_init_size(return_value, (uint32_t) count);
@@ -237,6 +274,7 @@ ZEND_METHOD(Pdfium_PageObject, marks)
 			}
 		}
 	}
+	pdfium_live_marks_trim();
 	pdfium_leave_or_throw(return_value, oom ? "reading the content marks" : NULL);
 }
 
@@ -255,4 +293,94 @@ ZEND_METHOD(Pdfium_PageObject, markedContentId)
 		RETURN_NULL();
 	}
 	RETURN_LONG(id);
+}
+
+ZEND_METHOD(Pdfium_PageObject, addMark)
+{
+	zend_string *name;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_PATH_STR(name)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_live_marks_reserve(1, 0)) {
+		pdfium_leave();
+		pdfium_memory_throw("adding the content mark");
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECTMARK mark = FPDFPageObj_AddMark(r->obj, ZSTR_VAL(name));
+
+	if (mark) {
+		pdfium_live_marks_retire_all(mark);
+		RETVAL_OBJ(mark_new(r, mark));
+	} else {
+		pdfium_live_marks_trim();
+	}
+	mark_edit_done(r, mark != NULL, "content marks");
+}
+
+ZEND_METHOD(Pdfium_PageObject, addExistingMark)
+{
+	zval *zm;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_content_mark)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_content_mark *m = mark_enter(zm);
+
+	if (!m) {
+		RETURN_THROWS();
+	}
+	pdfium_leave();
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (!r->h || r->h != m->rec->h) {
+		pdfium_leave();
+		zend_argument_value_error(1, "must belong to the same document as this page object");
+		RETURN_THROWS();
+	}
+	mark_edit_done(r, FPDFPageObj_AddExistingMark(r->obj, m->mark), "content marks");
+}
+
+ZEND_METHOD(Pdfium_PageObject, removeMark)
+{
+	zval *zm;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_content_mark)
+	ZEND_PARSE_PARAMETERS_END();
+	pdfium_content_mark *m = pdfium_content_mark_from_obj(Z_OBJ_P(zm));
+
+	if (!mark_check(m)) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
+
+	if (!r) {
+		RETURN_THROWS();
+	}
+	if (mark_lost_leave(m)) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_object_record_has_mark(r, m->mark)) {
+		pdfium_leave();
+		zend_argument_value_error(1, "must be a content mark of this page object");
+		RETURN_THROWS();
+	}
+	bool ok = FPDFPageObj_RemoveMark(r->obj, m->mark);
+
+	if (ok) {
+		pdfium_live_marks_note_removal(m->mark);
+		if (m->rec == r) {
+			pdfium_live_marks_retire_if_lost(m);
+		}
+	}
+	mark_edit_done(r, ok, "content marks");
 }

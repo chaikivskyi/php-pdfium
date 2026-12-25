@@ -1227,8 +1227,9 @@ final readonly class JavaScript
 }
 
 /**
- * A content mark on a PageObject, from PageObject::marks(). It keeps the object alive, and becomes
- * unusable once the object's page is deleted, clipped or flattened.
+ * A content mark on a PageObject, from PageObject::marks() or addMark(). It keeps the object alive,
+ * and becomes unusable once it is removed from that object, or the object's page is deleted, clipped
+ * or flattened.
  *
  * @strict-properties
  * @not-serializable
@@ -1241,7 +1242,7 @@ final class ContentMark
      * The mark's tag, such as "Span" or "Artifact", as UTF-8.
      *
      * @throws MemoryException when the name would not fit under memory_limit
-     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function name(): string {}
@@ -1258,7 +1259,7 @@ final class ContentMark
      *
      * @return array<int|string, int|float|string|null>
      * @throws MemoryException when the parameters would not fit under memory_limit
-     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function params(): array {}
@@ -1269,7 +1270,7 @@ final class ContentMark
      *
      * @throws \ValueError when $key contains a null byte
      * @throws MemoryException when the bytes would not fit under memory_limit
-     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws PdfiumException when the mark was removed or its object is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function blobParam(string $key): ?string {}
@@ -3394,6 +3395,43 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function markedContentId(): ?int {}
+
+    /**
+     * Adds a content mark with the tag $name inside the object's other marks. Objects in exactly
+     * the same marked sequences get it too. PDFium cuts a name longer than 254 bytes when it reads
+     * the saved page.
+     *
+     * @throws \ValueError when $name contains a null byte
+     * @throws MemoryException when the mark would not fit under memory_limit
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addMark(string $name): ContentMark {}
+
+    /**
+     * Puts a mark of another object of the same document on this one too. The objects then share
+     * the mark and its parameters; neighbouring objects are saved in one marked sequence. A mark
+     * that uses a named property list may not survive on another page: use addMark() there.
+     *
+     * @throws \ValueError when $mark belongs to another document, or either object is a PathObject
+     *         not yet inserted onto a page
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, the mark was removed or its object is gone, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addExistingMark(ContentMark $mark): void {}
+
+    /**
+     * Removes a mark from the object, and from others in exactly the same marked sequences. A mark
+     * put on the object twice is removed once.
+     *
+     * @throws \ValueError when the object does not have $mark
+     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws PdfiumException when the object is gone, the mark was already removed, or PDFium or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeMark(ContentMark $mark): void {}
 
     /**
      * The clip paths applied to the object, each as a list of PathSegment values; empty when

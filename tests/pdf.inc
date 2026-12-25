@@ -365,6 +365,23 @@ function objects_pdf(string $content, array $xobjects = [], string $resources = 
     return page_pdf(612, 792, $content, $resources, $extra);
 }
 
+function content_streams_pdf(array $streams, string $resources = '', array $extra = []): string
+{
+    $refs = implode(' ', array_map(fn($i) => ($i + 4) . ' 0 R', array_keys($streams)));
+    return build_pdf([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << $resources >> /Contents [$refs] >>",
+        ...array_map('stream_obj', $streams),
+        ...$extra,
+    ]);
+}
+
+function page_objects(string $content): array
+{
+    return Pdfium\Document::fromString(objects_pdf($content))->page(0)->objects();
+}
+
 function mark_calls(Pdfium\ContentMark $m): array
 {
     return [

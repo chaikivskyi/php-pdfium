@@ -155,9 +155,11 @@ typedef struct {
 	pdfium_object_record *rec;
 	zend_object std;
 } pdfium_font;
-typedef struct {
+typedef struct pdfium_content_mark {
 	pdfium_object_record *rec;
 	FPDF_PAGEOBJECTMARK mark;
+	bool unchecked;
+	struct pdfium_content_mark *prev, *next;
 	zend_object std;
 } pdfium_content_mark;
 typedef struct {
@@ -338,6 +340,7 @@ FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph);
 int pdfium_page_rotation(FPDF_PAGE page);
 void pdfium_page_handle_release(pdfium_page_handle *ph);
 void pdfium_page_close_text_cache(pdfium_page_handle *ph);
+void pdfium_doc_outdate_text_cache(pdfium_doc_handle *h);
 void pdfium_page_outdate_text_cache(pdfium_page_handle *ph);
 FPDF_TEXTPAGE pdfium_page_text_cache(pdfium_page_handle *ph);
 bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason);
@@ -476,6 +479,14 @@ void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_ob
 FPDF_FONT pdfium_font_enter(zval *self);
 bool pdfium_font_size_arg(double size, uint32_t arg, float *out);
 void pdfium_content_mark_free_obj(zend_object *obj);
+void pdfium_live_marks_request_start(void);
+bool pdfium_live_marks_reserve(uint32_t count, size_t extra_bytes);
+void pdfium_live_marks_trim(void);
+void pdfium_live_marks_track(pdfium_content_mark *m);
+void pdfium_live_marks_untrack(pdfium_content_mark *m);
+void pdfium_live_marks_note_removal(FPDF_PAGEOBJECTMARK mark);
+bool pdfium_live_marks_retire_if_lost(pdfium_content_mark *m);
+void pdfium_live_marks_retire_all(FPDF_PAGEOBJECTMARK mark);
 void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
@@ -493,6 +504,7 @@ pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FP
 void pdfium_object_record_addref(pdfium_object_record *r);
 void pdfium_object_record_release(pdfium_object_record *r);
 bool pdfium_object_record_freed(const pdfium_object_record *r);
+bool pdfium_object_record_has_mark(const pdfium_object_record *r, FPDF_PAGEOBJECTMARK mark);
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
 void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);

@@ -112,6 +112,18 @@ bool pdfium_object_record_freed(const pdfium_object_record *r)
 	return false;
 }
 
+bool pdfium_object_record_has_mark(const pdfium_object_record *r, FPDF_PAGEOBJECTMARK mark)
+{
+	int count = FPDFPageObj_CountMarks(r->obj);
+
+	for (int i = 0; i < count; i++) {
+		if (FPDFPageObj_GetMark(r->obj, (unsigned long) i) == mark) {
+			return true;
+		}
+	}
+	return false;
+}
+
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r)
 {
 	while (r->parent) {

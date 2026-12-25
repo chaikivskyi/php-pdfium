@@ -411,6 +411,7 @@ PHP_RINIT_FUNCTION(pdfium)
 	ZEND_TSRMLS_CACHE_UPDATE();
 #endif
 	pdfium_io_request_start();
+	pdfium_live_marks_request_start();
 	return SUCCESS;
 }
 
