@@ -1228,8 +1228,8 @@ final readonly class JavaScript
 
 /**
  * A content mark on a PageObject, from PageObject::marks() or addMark(). It keeps the object alive,
- * and becomes unusable once it is removed from that object, or the object's page is deleted, clipped
- * or flattened.
+ * and becomes unusable once it is removed from that object, or the object is gone: see PageObject,
+ * also for the objects of an annotation.
  *
  * @strict-properties
  * @not-serializable
@@ -2242,6 +2242,10 @@ final class Annotation
      * the whole stream stored as UTF-16, which draws nothing. On a /NeedAppearances form, render()
      * with form support replaces a Widget's stream.
      *
+     * Do not add images, text or transparent objects to this appearance with appendObject(): they can
+     * disappear when the page is edited or flattened. See "Page objects in annotations" in the
+     * documentation.
+     *
      * @throws \ValueError when $stream is not valid UTF-8 or contains a null byte, or $mode is not
      *         one of the APPEARANCE_* constants
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
@@ -2261,6 +2265,119 @@ final class Annotation
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function clearAppearance(int $mode = Annotation::APPEARANCE_NORMAL): void {}
+
+    /**
+     * Whether PDFium can change the page objects of this annotation's appearance: true for Stamp
+     * and Ink. objects() reads those of any type.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function supportsObjects(): bool {}
+
+    /**
+     * The number of page objects in the normal appearance; 0 without one. Reads the appearance as
+     * objects() does.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objectCount(): int {}
+
+    /**
+     * Every page object of the normal appearance, in drawing order (back to front), keyed by the
+     * index object() takes; [] without a normal appearance. An entry PDFium cannot read is left out,
+     * so keys can skip numbers. Each Annotation object reads the appearance once, at its first call,
+     * and keeps that copy. Positions are in the appearance's own coordinates, before its /Matrix.
+     *
+     * @return array<int, PageObject>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function objects(): array {}
+
+    /**
+     * One page object of the normal appearance, read as by objects().
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws FormatException when PDFium cannot read the object
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the object would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function object(int $index): PageObject {}
+
+    /**
+     * Draws a detached object (a removed object from any page of this document, or a newly created
+     * one) on top of the normal appearance of a Stamp or Ink annotation, creating the appearance if
+     * there is none. The object then belongs to the annotation. An appearance created here uses page
+     * coordinates and clips to the rect() of that moment: a later setRect() stretches it, new objects
+     * included. An appearance from another tool has its own coordinates.
+     *
+     * PDFium writes the whole appearance again: colours become RGB, and hidden objects are written
+     * and drawn as visible ones. Many images in one annotation make this slow. An object moved from a
+     * hidden layer can become visible.
+     *
+     * On an appearance made by setAppearance(), and on some from other tools, appended images, fonts
+     * and opacity can disappear when the page is edited or flattened. To avoid that, call
+     * clearAppearance(), which deletes the drawing, get the annotation again and append the whole
+     * drawing. A form XObject moved from a page can lose its own images, fonts and opacity at once.
+     * See "Page objects in annotations" in the documentation.
+     *
+     * @throws \ValueError when $object is not detached or belongs to another document
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         shadings, Type 3 text, clipping text or tiling patterns, hidden or not, of the
+     *         appearance or $object
+     * @throws MemoryException when $object is newly created and the document's object table would not
+     *         fit under memory_limit
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, by setAppearance(), clearAppearance(), setBorder(), setStringValue() with AP, AS,
+     *         V or Parent, a form field change when it has a /V or /Parent, or object edits through
+     *         another Annotation: get the annotation again; also when $object is gone, the annotation
+     *         was removed from its page, or PDFium cannot append the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function appendObject(PageObject $object): void {}
+
+    /**
+     * Writes the changes made to an object of this annotation into the appearance. PDFium writes the
+     * whole appearance, so pending changes to the other objects are written too. It also draws
+     * inactive objects, so setActive(false) does not hide an annotation's object.
+     *
+     * A new image or opacity can disappear later, as with appendObject().
+     *
+     * @throws \ValueError when $object is not an object of this Annotation, including one inside a
+     *         form XObject or one from another Annotation object
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         content of the appearance, as for appendObject()
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, as for appendObject(): get the annotation again; also when $object is gone, the
+     *         annotation was removed from its page, or PDFium cannot update the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function updateObject(PageObject $object): void {}
+
+    /**
+     * Removes the object at $index in objects() from the appearance and destroys it: every PageObject
+     * for it or for an object inside it, and every Font read from them, throws from then on. PDFium
+     * writes the whole appearance, so pending changes to the other objects are written too.
+     *
+     * Do not use this to redact: the object is no longer drawn, but its image or font, and everything
+     * inside a removed form XObject, including its text, stay in the saved file and can be extracted.
+     * So do its patterns, soft masks and content mark parameters kept in the appearance's resources.
+     * Removed images also stay in memory until the document is freed.
+     *
+     * @throws \ValueError when $index is outside 0..objectCount()-1
+     * @throws UnsupportedException when the annotation is not a Stamp or Ink, or PDFium would drop
+     *         content of the appearance, as for appendObject(), even when the object at $index is the
+     *         only such content
+     * @throws PdfiumException when the normal appearance changed since this Annotation's objects were
+     *         read, as for appendObject(): get the annotation again; also when the annotation was
+     *         removed from its page, or PDFium cannot remove the object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeObject(int $index): void {}
 
     /**
      * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
@@ -3149,6 +3266,11 @@ enum BlendMode: string
  * a failed edit, its page is clipped or flattened through the Page that listed it (or one sharing
  * its copy), or PDFium failed to insert it.
  *
+ * Annotation::objects() lists the objects of an annotation. Their setters change nothing on the page
+ * or in the file until Annotation::updateObject(). They keep working after Page::clip(), and throw
+ * once Annotation::removeObject() destroys them, their annotation is removed or its page is
+ * flattened.
+ *
  * @strict-properties
  * @not-serializable
  */
@@ -3384,7 +3506,8 @@ abstract class PageObject
     public function isActive(): bool {}
 
     /**
-     * Shows or hides the object. A hidden object is not drawn and is left out of the saved file.
+     * Shows or hides the object. A hidden object is not drawn and is left out of the saved file. It
+     * does not hide an annotation's object.
      *
      * @throws UnsupportedException when the object is inside a form XObject
      * @throws PdfiumException when the object is gone, or PDFium or another Page refuses the edit
@@ -3406,7 +3529,7 @@ abstract class PageObject
      * Takes the object off its page and leaves it detached; Page::insertObject() puts it back.
      * It is freed with its last PHP reference. Later objects move down one index.
      *
-     * @throws UnsupportedException when the object is inside a form XObject
+     * @throws UnsupportedException when the object is inside a form XObject or belongs to an annotation
      * @throws PdfiumException when the object is detached or gone, or PDFium or another Page
      *         refuses the removal
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -3550,7 +3673,7 @@ final class TextObject extends PageObject
      *
      * @throws FormatException when PDFium cannot load the page's text
      * @throws MemoryException when the text would not fit under memory_limit
-     * @throws PdfiumException when the object is detached or gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws PdfiumException when the object is detached, belongs to an annotation, or is gone: its page was deleted, clipped or flattened, or its position is unknown
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function text(): string {}
@@ -3677,7 +3800,8 @@ enum FontType
  * A font loaded into a Document, or used by a TextObject. A loaded font keeps its document alive and
  * does not depend on any page. A font from TextObject::font() keeps that object's handle alive, and
  * becomes unusable if its page is deleted, clipped or flattened, its position is unknown, or
- * inserting the text object (or an enclosing form XObject) fails.
+ * inserting the text object (or an enclosing form XObject) fails. The font of an annotation's text
+ * works as long as its object; see PageObject.
  *
  * @strict-properties
  * @not-serializable
@@ -4020,7 +4144,8 @@ final class ImageObject extends PageObject
     public static function create(Document $document): ImageObject {}
 
     /**
-     * Replaces the image's pixel data from $bitmap.
+     * Replaces the image's pixel data from $bitmap. Other objects that use the same image from the
+     * file then draw the new one too.
      *
      * @throws MemoryException when the loaded-page list does not fit under memory_limit, or PDFium
      *         cannot wrap the bitmap

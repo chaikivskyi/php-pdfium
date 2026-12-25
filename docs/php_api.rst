@@ -1679,6 +1679,9 @@ Page objects
    unknown after a failed edit, its page is clipped or flattened through the :php:class:`Page`
    that listed it (or one sharing its copy), or PDFium failed to insert it. See :ref:`page-objects`.
 
+   Objects from :php:meth:`Annotation::objects` have their own rules for writing changes and for how
+   long they work; see :ref:`annotation-objects`.
+
    .. rubric:: Geometry
 
    .. php:method:: bounds() -> Rect
@@ -1926,7 +1929,8 @@ Page objects
 
    .. php:method:: setActive(bool $active = true) -> void
 
-      Shows or hides the object. A hidden object is not drawn and is left out of the saved file.
+      Shows or hides the object. A hidden object is not drawn and is left out of the saved file. It
+      does not hide an annotation's object; see :ref:`annotation-objects`.
 
       :param bool $active: ``true`` to show the object, ``false`` to hide it.
       :throws UnsupportedException: The object is inside a form XObject.
@@ -1950,7 +1954,8 @@ Page objects
       back. It is freed with its last PHP reference. Later objects move down one index. See
       :ref:`page-objects`.
 
-      :throws UnsupportedException: The object is inside a form XObject.
+      :throws UnsupportedException: The object is inside a form XObject, or belongs to an annotation
+         (use :php:meth:`Annotation::removeObject`).
       :throws PdfiumException: The object is detached or gone, or PDFium or another ``Page`` refuses
          the removal.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -2166,7 +2171,7 @@ Page objects
       :rtype: string
       :throws FormatException: PDFium cannot load the page's text.
       :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws PdfiumException: The object is detached or gone.
+      :throws PdfiumException: The object is detached, belongs to an annotation, or is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: fontSize() -> float
@@ -2607,7 +2612,8 @@ Page objects
 
    .. php:method:: setBitmap(Bitmap $bitmap) -> void
 
-      Replaces the image's pixel data from ``$bitmap``.
+      Replaces the image's pixel data from ``$bitmap``. Other objects can use the same image and
+      change too; see :ref:`Shared images <shared-images>`.
 
       :param Bitmap $bitmap: The pixel data to store.
       :throws MemoryException: The loaded-page list does not fit under ``memory_limit``, or PDFium
@@ -2619,7 +2625,8 @@ Page objects
 
    .. php:method:: loadJpegString(string $bytes) -> void
 
-      Replaces the image with raw JPEG bytes (``/DCTDecode``) without re-encoding. See
+      Replaces the image with raw JPEG bytes (``/DCTDecode``) without re-encoding. Other objects can
+      use the same image and change too; see :ref:`Shared images <shared-images>`. See
       :ref:`page-objects` for header validation and the truncation caveat.
 
       :param string $bytes: Raw JPEG bytes.
@@ -2972,8 +2979,8 @@ Page objects
 
    A content mark on a page object, from :php:meth:`PageObject::marks` or
    :php:meth:`PageObject::addMark`. It keeps the object alive, and every method throws
-   :php:exc:`PdfiumException` once the mark is removed from that object. The setters change the mark
-   for every object that shares it; see :ref:`content-marks`.
+   :php:exc:`PdfiumException` once the mark is removed from that object or the object is gone. The
+   setters change the mark for every object that shares it; see :ref:`content-marks`.
 
    .. php:method:: name() -> string
 
@@ -3599,8 +3606,8 @@ Annotations
    :php:meth:`Page::annotation`, :php:meth:`Page::addAnnotation`, :php:meth:`Page::linkAnnotationAt`
    or :php:meth:`linkedAnnotation`. It keeps its page and document alive.
 
-   Two objects for the same annotation see each other's changes, but they are not ``==``; compare
-   :php:meth:`index` instead.
+   Two objects for the same annotation see each other's changes, except to page objects already read
+   (see :ref:`annotation-objects`). They are not ``==``; compare :php:meth:`index` instead.
 
    Every method throws :php:exc:`PdfiumException` once the annotation is removed from its page,
    by :php:meth:`remove` or :php:meth:`Page::removeAnnotation`, or its page is flattened with
@@ -4124,7 +4131,8 @@ Annotations
    .. php:method:: setAppearance(string $stream, int $mode = Annotation::APPEARANCE_NORMAL) -> void
 
       Sets the appearance stream for one mode: PDF content operators that :php:meth:`Page::render`
-      draws instead of what PDFium would generate. Use it to give a Stamp a picture.
+      draws instead of what PDFium would generate. Use it to give a Stamp a picture, or build one from
+      page objects with :php:meth:`appendObject`.
 
       PDFium gives the stream the annotation's rectangle as its bounding box, so it draws in page
       coordinates:
@@ -4138,6 +4146,11 @@ Annotations
       outside PDFDocEncoding store as UTF-16 and draw nothing. On forms with
       ``/NeedAppearances true``, the next render with form support replaces a Widget's stream; see
       :ref:`annotations`.
+
+      .. warning::
+
+         Do not add images, text or transparent objects to this appearance with
+         :php:meth:`appendObject`: they :ref:`can disappear later <appearance-resources>`.
 
       :param string $stream: The content stream, as UTF-8.
       :param int $mode: One of the ``APPEARANCE_*`` constants.
@@ -4161,6 +4174,129 @@ Annotations
       :param int $mode: One of the ``APPEARANCE_*`` constants.
       :throws \\ValueError: ``$mode`` is not one of the ``APPEARANCE_*`` constants.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: supportsObjects() -> bool
+
+      Returns whether PDFium can change the page objects of this annotation: ``true`` for a Stamp or
+      an Ink. :php:meth:`objects` reads those of any type.
+
+      :rtype: bool
+      :throws PdfiumException: The annotation was removed from its page.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: objectCount() -> int
+
+      Returns the number of page objects in the annotation's normal appearance; ``0`` without one.
+
+      :rtype: int
+      :throws PdfiumException: The annotation was removed from its page.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: objects() -> array
+
+      Returns the page objects of the annotation's normal appearance, back to front, keyed by the
+      index that :php:meth:`object` takes; an empty array without a normal appearance. An
+      object PDFium cannot read is left out, so keys can skip numbers.
+
+      Positions are in the appearance's own coordinates. The ``Annotation`` reads its appearance once
+      and keeps that copy; see :ref:`annotation-objects`.
+
+      :rtype: PageObject[]
+      :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The annotation was removed from its page.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: object(int $index) -> PageObject
+
+      Returns one page object of the normal appearance, as a new object.
+
+      :param int $index: Object number, starting at 0.
+      :rtype: PageObject
+      :throws \\ValueError: The index is out of range.
+      :throws FormatException: PDFium cannot read the object.
+      :throws PdfiumException: The annotation was removed from its page.
+      :throws MemoryException: The object would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: appendObject(PageObject $object) -> void
+
+      Draws a detached object (a removed object from any page of this document, or a newly created
+      one) on top of the normal appearance of a Stamp or Ink, and creates the appearance when there
+      is none. The object then belongs to the annotation.
+
+      .. code-block:: php
+
+         $stamp = $page->addAnnotation('Stamp', new Pdfium\Rect(100, 650, 300, 700));
+         $box = Pdfium\PathObject::fromRect(new Pdfium\Rect(110, 660, 290, 690));
+         $box->setDrawMode(Pdfium\FillMode::Winding, false);
+         $box->setFillColor(new Pdfium\Color(200, 0, 0));
+         $stamp->appendObject($box);
+
+      Set the rectangle first: objects outside it are not drawn. On an Ink, call
+      :php:meth:`Page::render` first, or its strokes are no longer drawn. See
+      :ref:`annotation-objects` for coordinates, many images and objects moved from a page.
+
+      .. warning::
+
+         On an appearance from :php:meth:`setAppearance` or another tool, appended images, text and
+         transparent objects :ref:`can disappear later <appearance-resources>`.
+
+      :param PageObject $object: A detached object: :php:meth:`PageObject::isDetached` is
+         ``true``.
+      :throws \\ValueError: The object is not detached or belongs to another document.
+      :throws UnsupportedException: The annotation is not a Stamp or Ink, or the appearance or the
+         object holds :ref:`content PDFium would drop <page-write-back>`, hidden or not.
+      :throws MemoryException: The object is newly created and the document's object table would not
+         fit under ``memory_limit``.
+      :throws PdfiumException: The normal appearance changed since this ``Annotation`` read its
+         objects (get the annotation again); or the object is gone, the annotation was removed from
+         its page, or PDFium cannot append the object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: updateObject(PageObject $object) -> void
+
+      Writes the changes you made to an object of this annotation into the appearance. Until then
+      they are not drawn or saved. The call also writes the pending changes to the annotation's other
+      objects. A new image or opacity :ref:`can disappear later <appearance-resources>`, as with
+      :php:meth:`appendObject`.
+
+      .. code-block:: php
+
+         $box = $stamp->objects()[0];
+         $box->setFillColor(new Pdfium\Color(0, 120, 0));
+         $stamp->updateObject($box);
+
+      :param PageObject $object: An object from this ``Annotation`` object: from :php:meth:`objects`,
+         or one you appended.
+      :throws \\ValueError: The object is not from this ``Annotation`` object, or is inside a form
+         XObject.
+      :throws UnsupportedException: The annotation is not a Stamp or Ink, or the appearance holds
+         :ref:`content PDFium would drop <page-write-back>`, hidden or not.
+      :throws PdfiumException: The normal appearance changed since this ``Annotation`` read its
+         objects (get the annotation again); or the object is gone, the annotation was removed from
+         its page, or PDFium cannot update the object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: removeObject(int $index) -> void
+
+      Removes an object from the appearance and destroys it: every :php:class:`PageObject` for it or
+      for an object inside it, and every :php:class:`Font` read from them, throws from then on. The
+      call also writes the pending changes to the annotation's other objects.
+
+      .. warning::
+
+         Do not use this to redact: images, fonts and the text inside a form XObject stay in the
+         saved file. See :ref:`removed-annotation-data` for the steps that get them out.
+
+      :param int $index: Object number in :php:meth:`objects`, starting at 0.
+      :throws \\ValueError: The index is out of range.
+      :throws UnsupportedException: The annotation is not a Stamp or Ink, or the appearance holds
+         :ref:`content PDFium would drop <page-write-back>`, hidden or not, even when it is the object
+         at ``$index``.
+      :throws PdfiumException: The normal appearance changed since this ``Annotation`` read its
+         objects (get the annotation again); or the annotation was removed from its page, or PDFium
+         cannot remove the object.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: link() -> ?Link
@@ -5374,7 +5510,7 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      object, or generate page content;
    - when a :php:class:`FormField` cannot be read or changed;
    - when :php:meth:`Font::standard` gets a name PDFium does not know;
-   - by :php:meth:`TextObject::text` on a detached object;
+   - by :php:meth:`TextObject::text` on a detached object or an annotation's object;
    - when PDFium cannot read a page's bounding box for :php:meth:`Page::boundingBox`, or lists
      more trailer ends than it counted for :php:meth:`Document::trailerEnds`;
    - when :php:meth:`Attachment::contents` fails partway through reading a file;
@@ -5382,12 +5518,16 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - by a :php:class:`Page`, :php:class:`TextPage`, :php:class:`Annotation`,
      :php:class:`FormField`, an attached :php:class:`Font` or a :php:class:`PageObject` whose page
      was deleted or whose position is unknown after a failed edit;
-   - by a :php:class:`PageObject` or an attached :php:class:`Font` once its page is clipped or
-     flattened through the :php:class:`Page` that owns it (or one sharing its copy), by
+   - by a page's own :php:class:`PageObject` or its attached :php:class:`Font` once the page is
+     clipped or flattened through the :php:class:`Page` that owns it (or one sharing its copy), by
      :php:meth:`TextPage::textObject` on a :php:class:`TextPage` from that :php:class:`Page` (or
      one sharing its copy), and by listing, removing or inserting objects on a copy sharing that
      page;
-   - by an :php:class:`Annotation` once its annotation is removed from its page;
+   - by :php:meth:`Annotation::appendObject`, :php:meth:`Annotation::updateObject` and
+     :php:meth:`Annotation::removeObject` when the appearance changed since the annotation's objects
+     were read (see :ref:`annotation-objects`);
+   - by an :php:class:`Annotation`, and its objects and their fonts, once the annotation is removed
+     from its page, and by an object and its fonts after :php:meth:`Annotation::removeObject`;
    - by a :php:class:`ContentMark` once it is removed from its object, or its object is gone;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
@@ -5459,6 +5599,11 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - :php:meth:`Page::addAnnotation` gets a type PDFium cannot create;
    - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper;
    - you edit an object inside a :php:class:`FormXObject`, or its content marks;
+   - :php:meth:`Annotation::appendObject`, :php:meth:`Annotation::updateObject` or
+     :php:meth:`Annotation::removeObject` is called on an annotation that is not a Stamp or Ink, or
+     when its appearance or the appended object holds content PDFium would drop (see
+     :ref:`annotation-objects`);
+   - you call :php:meth:`PageObject::remove` on an annotation's object;
    - an edited page has content PDFium cannot write back (see :ref:`page-write-back`);
    - you set a colour on a :php:class:`PageObject` that has none.
 

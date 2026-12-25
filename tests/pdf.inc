@@ -13,6 +13,13 @@ function build_pdf(array $objs, string $trailer = ''): string
         . "trailer\n<< /Size $size /Root 1 0 R $trailer>>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n";
 }
 
+/** The file with every stream that zlib can read appended in plain form. */
+function pdf_with_plain_streams(string $pdf): string
+{
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
+    return implode("\n", [$pdf, ...array_filter(array_map(@gzuncompress(...), $m[1]), is_string(...))]);
+}
+
 function pdf_stream_contains(string $pdf, string $needle): bool
 {
     preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m);
@@ -120,6 +127,26 @@ function annots_pdf(string ...$annots): string
         }
     }
     return nav_pdf(extra: $objs, pageExtra: ['/Annots [' . implode(' ', $refs) . ']', '', '']);
+}
+
+/** An annotation (object 6) on the first page with $content as its normal appearance (object 7); $extra starts at object 8. */
+function appearance_pdf(string $content, string $subtype = 'Stamp', string $resources = '', array $extra = []): string
+{
+    return nav_pdf(extra: [
+        "<< /Type /Annot /Subtype /$subtype /Rect [0 0 200 200] /AP << /N 7 0 R >> >>",
+        form_xobject($content, 200, 200, "/Resources << $resources >> "),
+        ...$extra,
+    ], pageExtra: ['/Annots [6 0 R]', '', '']);
+}
+
+/** A Stamp (object 6) whose normal appearance has the states $first (object 7) and B (object 8), with $state choosing one. */
+function states_pdf(string $state, string $a, string $b, string $resources = '', string $first = 'A'): string
+{
+    return nav_pdf(extra: [
+        "<< /Type /Annot /Subtype /Stamp /Rect [0 0 200 200] $state /AP << /N << /$first 7 0 R /B 8 0 R >> >> >>",
+        form_xobject($a, 200, 200),
+        form_xobject($b, 200, 200, "/Resources << $resources >> "),
+    ], pageExtra: ['/Annots [6 0 R]', '', '']);
 }
 
 function attach_pdf(string $names, array $extra = [], string $catalog = ''): string
@@ -345,6 +372,7 @@ function out_of_range_color(): Pdfium\Color
     return unserialize('O:12:"Pdfium\Color":4:{s:3:"red";i:300;s:5:"green";i:0;s:4:"blue";i:0;s:5:"alpha";i:255;}');
 }
 
+const HELVETICA = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
 const SHADING_RESOURCES = '/Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] '
     . '/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >>';
 
@@ -596,14 +624,35 @@ function font_file(string $name = 'PdfiumTestText.ttf'): string
     return file_get_contents(__DIR__ . "/fixtures/fonts/$name");
 }
 
-/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
-function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
+function text_object(Pdfium\Document $doc, Pdfium\Font $font, string|array $content, float $x, float $y, float $size = 20.0): Pdfium\TextObject
 {
     $text = Pdfium\TextObject::create($doc, $font, $size);
     is_array($content) ? $text->setCharcodes($content) : $text->setText($content);
-    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, 20, $y));
-    $page->insertObject($text);
+    $text->setMatrix(new Pdfium\Matrix(1, 0, 0, 1, $x, $y));
     return $text;
+}
+
+function image_object(Pdfium\Document $doc, Pdfium\Bitmap $bitmap, float $x, float $y, float $side = 40): Pdfium\ImageObject
+{
+    $image = Pdfium\ImageObject::create($doc);
+    $image->setBitmap($bitmap);
+    $image->setMatrix(new Pdfium\Matrix($side, 0, 0, $side, $x, $y));
+    return $image;
+}
+
+/** Adds $content to the page, 20 points from the left: a string as text, an array as character codes. */
+function add_text(Pdfium\Document $doc, Pdfium\Page $page, Pdfium\Font $font, string|array $content, float $y, float $size = 20.0): Pdfium\TextObject
+{
+    $page->insertObject($text = text_object($doc, $font, $content, 20, $y, $size));
+    return $text;
+}
+
+function square(float $x, float $y, Pdfium\Color $c, float $side = 20): Pdfium\PathObject
+{
+    $o = Pdfium\PathObject::fromRect(new Pdfium\Rect($x, $y, $x + $side, $y + $side));
+    $o->setDrawMode(Pdfium\FillMode::Winding, false);
+    $o->setFillColor($c);
+    return $o;
 }
 
 function reopen(Pdfium\Document $doc, bool $subset = false): Pdfium\Document

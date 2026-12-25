@@ -39,6 +39,8 @@ typedef struct {
 	bool stale;
 } pdfium_text_cache;
 
+typedef struct pdfium_annotation pdfium_annotation;
+
 typedef struct pdfium_doc_handle {
 	FPDF_DOCUMENT doc;
 	FPDF_FORMHANDLE form;
@@ -50,6 +52,7 @@ typedef struct pdfium_doc_handle {
 	uint32_t refs;
 	uint64_t attachment_changes;
 	struct pdfium_page_handle *pages;
+	pdfium_annotation *parsed_annotations;
 	pdfium_text_cache text_cache;
 	uint64_t annotation_removals;
 	uint64_t form_changes;
@@ -122,19 +125,24 @@ typedef struct {
 	zend_object *owner;
 	zend_object std;
 } pdfium_attachment;
-typedef struct {
+struct pdfium_annotation {
 	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
 	uint64_t removals;
 	bool removed;
+	bool parsed, stale, had_value;
+	zend_ulong digest;
+	pdfium_annotation *prev, *next;
 	zend_object std;
-} pdfium_annotation;
-// On a page (ph), inside a form XObject (parent), or detached (neither). Each pointer holds a ref.
-// tracked is false for newly created objects not yet inserted onto a page.
+};
+
+// On a page (ph), in an annotation (annot), inside a form XObject (parent), or detached (none). Each pointer holds a
+// ref. tracked is false for newly created objects not yet inserted onto a page.
 typedef struct pdfium_object_record {
 	FPDF_PAGEOBJECT obj;
 	pdfium_doc_handle *h;
 	pdfium_page_handle *ph;
+	pdfium_annotation *annot;
 	struct pdfium_object_record *parent;
 	uint32_t refs;
 	bool tracked;
@@ -142,7 +150,7 @@ typedef struct pdfium_object_record {
 
 static inline bool pdfium_object_record_detached(const pdfium_object_record *r)
 {
-	return !r->ph && !r->parent;
+	return !r->ph && !r->annot && !r->parent;
 }
 
 typedef struct {
@@ -471,6 +479,14 @@ void pdfium_annotation_free_obj(zend_object *obj);
 FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation);
 zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot);
 FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
+bool pdfium_annotation_check_listed(pdfium_annotation *a);
+pdfium_annotation *pdfium_annotation_enter(zend_object *obj);
+const char *pdfium_annotation_type_name(FPDF_ANNOTATION_SUBTYPE subtype);
+pdfium_annotation *pdfium_annotation_objects_enter(zval *self);
+void pdfium_annotation_objects_untrack(pdfium_annotation *a);
+void pdfium_annotation_appearance_changed(pdfium_annotation *a);
+bool pdfium_annotation_appearance_replaced(pdfium_annotation *a, FPDF_WIDESTRING stream);
+void pdfium_annotation_value_changed(pdfium_doc_handle *h);
 bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
@@ -489,6 +505,9 @@ bool pdfium_live_marks_retire_if_lost(pdfium_content_mark *m);
 void pdfium_live_marks_retire_all(FPDF_PAGEOBJECTMARK mark);
 void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
+pdfium_object_record *pdfium_page_object_insertable(zval *zo, pdfium_doc_handle *h, const char *foreign);
+pdfium_object_record *pdfium_page_object_of_annotation(zval *zo, const pdfium_annotation *a);
+bool pdfium_object_record_check_alive(const pdfium_object_record *r, const char *noun, const char *owner);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
 bool pdfium_object_record_check_edit(pdfium_object_record *r);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
@@ -499,16 +518,19 @@ zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handl
 size_t pdfium_object_records_bytes(pdfium_doc_handle *h, int count);
 pdfium_object_record *pdfium_object_record_find(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 pdfium_object_record *pdfium_object_record_get(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj, pdfium_page_handle *ph,
-	pdfium_object_record *parent);
+	pdfium_annotation *annot, pdfium_object_record *parent);
 pdfium_object_record *pdfium_object_record_create_standalone(FPDF_PAGEOBJECT obj);
 pdfium_object_record *pdfium_object_record_create_owned(pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
 void pdfium_object_record_addref(pdfium_object_record *r);
 void pdfium_object_record_release(pdfium_object_record *r);
 bool pdfium_object_record_freed(const pdfium_object_record *r);
 bool pdfium_object_record_has_mark(const pdfium_object_record *r, FPDF_PAGEOBJECTMARK mark);
+pdfium_annotation *pdfium_object_record_annotation(const pdfium_object_record *r);
 pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
+void pdfium_object_record_mark_dirty(pdfium_object_record *r);
 void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
+void pdfium_object_record_attach_annotation(pdfium_object_record *r, pdfium_annotation *a);
 void pdfium_object_record_forget(pdfium_object_record *r);
 bool pdfium_path_slots_match(void);
 typedef FPDF_PATHSEGMENT (*pdfium_segment_getter)(const void *ctx, int index);
@@ -521,6 +543,8 @@ pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index);
 bool pdfium_page_edit_refused(const pdfium_page_handle *ph);
 void pdfium_page_edit_refused_throw(const pdfium_page_handle *ph);
 bool pdfium_page_prepare_rewrite(pdfium_page_handle *ph);
+const char *pdfium_object_lost_on_rewrite(FPDF_DOCUMENT doc, FPDF_PAGE page, FPDF_PAGEOBJECT obj);
+bool pdfium_object_colors_to_rgb(FPDF_PAGEOBJECT obj);
 FPDF_PAGE pdfium_page_reload(pdfium_page_handle *ph);
 void pdfium_page_mark_dirty(pdfium_page_handle *ph);
 bool pdfium_page_write_back(pdfium_page_handle *ph);

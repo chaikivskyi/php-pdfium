@@ -39,6 +39,8 @@ Unreleased
   and ``toString()``.
 - Build a PDF directly from ``Bitmap`` instances and JPEG/PNG files with
   ``Document::fromImages()``.
+- List the text, images and shapes an annotation is drawn with, and add, change and remove them in
+  stamps and ink drawings; see :ref:`annotation-objects`.
 - Remove a page object and insert it again, to reorder it or move it to another page.
 - Write edited pages back on save, page copies, flatten, clip and n-up; see :ref:`page-write-back`.
 

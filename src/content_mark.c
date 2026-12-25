@@ -62,6 +62,9 @@ static bool mark_check(pdfium_content_mark *m)
 		pdfium_uncreated_throw(&m->std);
 		return false;
 	}
+	if (!pdfium_object_record_check_alive(m->rec, "content mark", "its page object")) {
+		return false;
+	}
 	if (!m->mark) {
 		mark_gone_throw();
 		return false;

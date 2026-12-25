@@ -24,6 +24,7 @@ What it does
 - Check whether a document is tagged, and read or set its language.
 - List, read, add, change and remove annotations, such as highlights, notes and links. Change and
   remove form fields as Widget annotations; you cannot add them.
+- Build stamps from text, images and shapes.
 - Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
   flatten a page's annotations and fields into page content.
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with
@@ -377,6 +378,36 @@ Annotations
 
 Other viewers draw an annotation from its appearance stream. ``render()`` generates one for most
 types, so render the page before you save. See :ref:`annotations`.
+
+A Stamp gets no generated appearance. Build one from page objects:
+
+.. code-block:: php
+
+   use Pdfium\Color;
+   use Pdfium\FillMode;
+   use Pdfium\Font;
+   use Pdfium\FontType;
+   use Pdfium\Matrix;
+   use Pdfium\PathObject;
+   use Pdfium\Rect;
+   use Pdfium\TextObject;
+
+   $stamp = $page->addAnnotation('Stamp', new Rect(100, 650, 300, 700));
+
+   $box = PathObject::fromRect(new Rect(102, 652, 298, 698));
+   $box->setDrawMode(FillMode::None, true);
+   $box->setStrokeColor(new Color(200, 0, 0));
+   $stamp->appendObject($box);
+
+   $font = Font::load($doc, file_get_contents('/tmp/DejaVuSans.ttf'), FontType::TrueType);
+   $text = TextObject::create($doc, $font, 24.0);
+   $text->setText('APPROVED');
+   $text->setMatrix(new Matrix(1, 0, 0, 1, 120, 667));
+   $stamp->appendObject($text);
+
+   $doc->save('/tmp/approved.pdf');
+
+See :ref:`annotation-objects` for changing and removing objects.
 
 Fill in a form
 ~~~~~~~~~~~~~~
