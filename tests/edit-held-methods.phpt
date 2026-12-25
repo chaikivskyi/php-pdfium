@@ -10,6 +10,8 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj,
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     $bmp = Pdfium\Bitmap::create(1, 1);
     $jpeg = $bmp->toJpeg();
+    $source = Pdfium\Document::fromString(objects_pdf(''));
+    $stamp = Pdfium\PageXObject::fromPage($source, $source, 0);
     $mark = Pdfium\Document::fromString(objects_pdf('/M BMC 0 0 1 1 re f EMC'))->page(0)->object(0)->marks()[0];
     return [
         'Page::index' => fn () => $page->index(),
@@ -53,6 +55,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PathObject $obj,
         'Page::formFieldAt' => fn () => $page->formFieldAt(100, 100),
         'Page::flatten' => fn () => $page->flatten(),
         'Page::clip' => fn () => $page->clip($rect),
+        'Page::stamp' => fn () => $page->stamp($stamp),
         'Page::transform' => fn () => $page->transform(new Pdfium\Matrix()),
         'PageObject::bounds' => fn () => $obj->bounds(),
         'PageObject::matrix' => fn () => $obj->matrix(),

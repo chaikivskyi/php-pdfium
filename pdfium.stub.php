@@ -1881,6 +1881,23 @@ final class Page
     public function clip(Rect $rect): void {}
 
     /**
+     * Draws $xObject on the page, over its content or, with $under, below it, and returns the new
+     * form object. $matrix places it in the page's space; without one its corner is at the origin.
+     * The object can be edited and removed like any other, and is written when the page is. Stamping
+     * many pages with one PageXObject stores its page once.
+     *
+     * @throws \ValueError when $xObject belongs to another document, or a value of $matrix is unset,
+     *         not finite or outside 32-bit float range
+     * @throws MemoryException when PDFium cannot allocate the form object, or the document's object
+     *         table would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, it was clipped, transformed or flattened through another Page
+     *         sharing its copy, or another Page refuses the edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function stamp(PageXObject $xObject, ?Matrix $matrix = null, bool $under = false): FormXObject {}
+
+    /**
      * Transforms the page's content by $matrix in place, clips it to $clip, or both. $clip is in the
      * page's own space, after the transform. The page boxes keep their sizes. $annotations moves
      * the rectangles of annotations and form fields by $matrix too, but not their quad points.

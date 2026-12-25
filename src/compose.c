@@ -126,3 +126,50 @@ ZEND_METHOD(Pdfium_PageXObject, toFormObject)
 	pdfium_leave();
 	RETURN_OBJ(form);
 }
+
+ZEND_METHOD(Pdfium_Page, stamp)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+	zval *zx, *zm = NULL;
+	bool under = false;
+	double m[MATRIX_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(1, 3)
+	Z_PARAM_OBJECT_OF_CLASS(zx, pdfium_ce_page_x_object)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zm, pdfium_ce_matrix)
+	Z_PARAM_BOOL(under)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_page_usable(ph)) {
+		RETURN_THROWS();
+	}
+	pdfium_page_xobject *x = pdfium_page_xobject_from_obj(Z_OBJ_P(zx));
+
+	if (x->h != ph->h) {
+		zend_argument_value_error(1, "must belong to this page's document");
+		RETURN_THROWS();
+	}
+	if (zm && !pdfium_matrix_arg(zm, 2, m)) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_enter() || !pdfium_page_check_unreplaced(ph)) {
+		RETURN_THROWS();
+	}
+	zend_object *form = form_object_new(x);
+
+	if (!form) {
+		RETURN_THROWS();
+	}
+	pdfium_object_record *r = pdfium_page_object_from_obj(form)->rec;
+
+	if (zm) {
+		FS_MATRIX matrix = pdfium_matrix_to_fs(m);
+
+		FPDFPageObj_TransformF(r->obj, &matrix);
+	}
+	if (!pdfium_page_insert_record(ph, r, under ? 0 : FPDFPage_CountObjects(ph->page))) {
+		OBJ_RELEASE(form);
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(form);
+}

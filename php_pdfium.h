@@ -524,6 +524,7 @@ bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const
 bool pdfium_object_record_check_edit(pdfium_object_record *r);
 pdfium_object_record *pdfium_page_object_enter_edit(zval *self);
 void pdfium_page_object_edit_done(pdfium_object_record *r, bool ok, const char *what);
+bool pdfium_page_insert_record(pdfium_page_handle *ph, pdfium_object_record *r, int index);
 zend_object *pdfium_page_object_new_record(zend_class_entry *ce, pdfium_object_record *rec);
 zend_object *pdfium_page_object_new_standalone(zend_class_entry *ce, FPDF_PAGEOBJECT obj);
 zend_object *pdfium_page_object_new_owned(zend_class_entry *ce, pdfium_doc_handle *h, FPDF_PAGEOBJECT obj);
