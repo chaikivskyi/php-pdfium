@@ -322,6 +322,11 @@ function rect(Pdfium\Rect $r): string
     return implode(' ', array_map(fn($v) => round($v, 3), [$r->left, $r->bottom, $r->right, $r->top]));
 }
 
+function words(Pdfium\Page $page): string
+{
+    return implode(' ', preg_split('/\s+/', trim($page->text())));
+}
+
 function first_char_at(Pdfium\Page $page): string
 {
     $c = $page->textPage()->chars()[0];

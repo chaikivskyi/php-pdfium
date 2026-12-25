@@ -163,6 +163,11 @@ typedef struct {
 	pdfium_object_record *rec;
 	zend_object std;
 } pdfium_font;
+typedef struct {
+	FPDF_XOBJECT xobject;
+	pdfium_doc_handle *h;
+	zend_object std;
+} pdfium_page_xobject;
 typedef struct pdfium_content_mark {
 	pdfium_object_record *rec;
 	FPDF_PAGEOBJECTMARK mark;
@@ -210,6 +215,7 @@ extern zend_class_entry *pdfium_ce_page_object;
 extern zend_class_entry *pdfium_ce_text_object;
 extern zend_class_entry *pdfium_ce_text_render_mode;
 extern zend_class_entry *pdfium_ce_font;
+extern zend_class_entry *pdfium_ce_page_x_object;
 extern zend_class_entry *pdfium_ce_font_type;
 extern zend_class_entry *pdfium_ce_path_object;
 extern zend_class_entry *pdfium_ce_image_object;
@@ -318,6 +324,11 @@ static inline pdfium_annotation *pdfium_annotation_from_obj(zend_object *obj)
 static inline pdfium_page_object *pdfium_page_object_from_obj(zend_object *obj)
 {
 	return (pdfium_page_object *) ((char *) obj - XtOffsetOf(pdfium_page_object, std));
+}
+
+static inline pdfium_page_xobject *pdfium_page_xobject_from_obj(zend_object *obj)
+{
+	return (pdfium_page_xobject *) ((char *) obj - XtOffsetOf(pdfium_page_xobject, std));
 }
 
 static inline pdfium_font *pdfium_font_from_obj(zend_object *obj)
@@ -491,6 +502,7 @@ bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_object_free_obj(zend_object *obj);
 void pdfium_font_free_obj(zend_object *obj);
+void pdfium_page_xobject_free_obj(zend_object *obj);
 void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_object_record *rec);
 FPDF_FONT pdfium_font_enter(zval *self);
 bool pdfium_font_size_arg(double size, uint32_t arg, float *out);

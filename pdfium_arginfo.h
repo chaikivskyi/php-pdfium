@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 16c61761e7439f28246edd2d530612b03a6c501a */
+ * Stub hash: 0b1d4d8a21d9d9dd192cce460edc521f9a93bd5f */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -1056,6 +1056,18 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_FormXObject_removeObject arginfo_class_Pdfium_Page_object
 
+#define arginfo_class_Pdfium_PageXObject___construct arginfo_class_Pdfium_Document___construct
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageXObject_fromPage, 0, 3, Pdfium\\PageXObject, 0)
+	ZEND_ARG_OBJ_INFO(0, document, Pdfium\\Document, 0)
+	ZEND_ARG_OBJ_INFO(0, source, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, removeSecurity, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageXObject_toFormObject, 0, 0, Pdfium\\FormXObject, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_METHOD(Pdfium_Document, __construct);
 ZEND_METHOD(Pdfium_Document, fromFile);
 ZEND_METHOD(Pdfium_Document, create);
@@ -1374,6 +1386,9 @@ ZEND_METHOD(Pdfium_FormXObject, objectCount);
 ZEND_METHOD(Pdfium_FormXObject, objects);
 ZEND_METHOD(Pdfium_FormXObject, object);
 ZEND_METHOD(Pdfium_FormXObject, removeObject);
+ZEND_METHOD(Pdfium_PageXObject, __construct);
+ZEND_METHOD(Pdfium_PageXObject, fromPage);
+ZEND_METHOD(Pdfium_PageXObject, toFormObject);
 
 static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, __construct, arginfo_class_Pdfium_Document___construct, ZEND_ACC_PRIVATE)
@@ -1861,6 +1876,13 @@ static const zend_function_entry class_Pdfium_FormXObject_methods[] = {
 	ZEND_ME(Pdfium_FormXObject, objects, arginfo_class_Pdfium_FormXObject_objects, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormXObject, object, arginfo_class_Pdfium_FormXObject_object, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormXObject, removeObject, arginfo_class_Pdfium_FormXObject_removeObject, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_PageXObject_methods[] = {
+	ZEND_ME(Pdfium_PageXObject, __construct, arginfo_class_Pdfium_PageXObject___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_PageXObject, fromPage, arginfo_class_Pdfium_PageXObject_fromPage, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_PageXObject, toFormObject, arginfo_class_Pdfium_PageXObject_toFormObject, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -3799,6 +3821,21 @@ static zend_class_entry *register_class_Pdfium_FormXObject(zend_class_entry *cla
 	class_entry = zend_register_internal_class_with_flags(&ce, class_entry_Pdfium_PageObject, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else
 	class_entry = zend_register_internal_class_ex(&ce, class_entry_Pdfium_PageObject);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
+#endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_PageXObject(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PageXObject", class_Pdfium_PageXObject_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
 	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
 #endif
 

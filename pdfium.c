@@ -30,6 +30,7 @@ zend_class_entry *pdfium_ce_page_object;
 zend_class_entry *pdfium_ce_text_object;
 zend_class_entry *pdfium_ce_text_render_mode;
 zend_class_entry *pdfium_ce_font;
+zend_class_entry *pdfium_ce_page_x_object;
 zend_class_entry *pdfium_ce_font_type;
 zend_class_entry *pdfium_ce_path_object;
 zend_class_entry *pdfium_ce_image_object;
@@ -80,6 +81,7 @@ static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
 static zend_object_handlers page_object_handlers;
 static zend_object_handlers font_handlers;
+static zend_object_handlers page_xobject_handlers;
 static zend_object_handlers content_mark_handlers;
 static zend_object_handlers form_field_handlers;
 
@@ -136,6 +138,11 @@ static zend_object *page_object_create(zend_class_entry *ce)
 static zend_object *font_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_font), &font_handlers);
+}
+
+static zend_object *page_xobject_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_page_xobject), &page_xobject_handlers);
 }
 
 static zend_object *content_mark_create(zend_class_entry *ce)
@@ -307,6 +314,9 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_shading_object = register_class_Pdfium_ShadingObject(pdfium_ce_page_object);
 	pdfium_ce_unknown_object = register_class_Pdfium_UnknownObject(pdfium_ce_page_object);
 	pdfium_ce_form_x_object = register_class_Pdfium_FormXObject(pdfium_ce_page_object);
+	init_handlers(&page_xobject_handlers, XtOffsetOf(pdfium_page_xobject, std), pdfium_page_xobject_free_obj);
+	pdfium_ce_page_x_object = register_class_Pdfium_PageXObject();
+	pdfium_ce_page_x_object->create_object = page_xobject_create;
 
 	pdfium_ce_form_type = register_class_Pdfium_FormType();
 	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();

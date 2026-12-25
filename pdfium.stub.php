@@ -4377,3 +4377,41 @@ final class FormXObject extends PageObject
      */
     public function removeObject(int $index): PageObject {}
 }
+
+/**
+ * A copy of a page, kept in a document for reuse: a letterhead, a watermark or an overlay. The
+ * document stores the page once, however many form objects are made from it. It keeps its document
+ * alive, but not the one the page came from.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class PageXObject
+{
+    private function __construct() {}
+
+    /**
+     * Copies a page of $source, which may be $document itself, into $document. Edits to the page are
+     * written back first. Its annotations and form fields are not copied. A rotated or cropped page
+     * is copied as displayed, with the corner of its crop box at the origin.
+     *
+     * @param bool $removeSecurity must be true when $source is another, encrypted document, because
+     *        the copy leaves its encryption
+     * @throws \ValueError when $index is outside 0..$source->pageCount()-1
+     * @throws UnsupportedException when $source is another, encrypted document and $removeSecurity is
+     *         false, or the page was edited and cannot be written back
+     * @throws FormatException when $source was opened lazily and its file could not be read in full
+     * @throws PdfiumException when PDFium cannot copy the page or write its edits
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromPage(Document $document, Document $source, int $index, bool $removeSecurity = false): PageXObject {}
+
+    /**
+     * Makes a new form object that draws the page, for Page::insertObject(). Each call returns a
+     * separate object, which stays usable after this one is gone.
+     *
+     * @throws MemoryException when PDFium cannot allocate the form object
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function toFormObject(): FormXObject {}
+}
