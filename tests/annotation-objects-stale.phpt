@@ -266,6 +266,18 @@ foreach ([$left, $held, $right] as $x) {
 unset($x, $left, $right);
 $page->annotation(0)->appendObject(square(90, 130, $blue));
 expect_throws('held between freed ones', PdfiumException::class, fn() => $held->appendObject(square(0, 0, $blue)), STALE);
+
+echo "failed validation does not mark annotation parsed\n";
+$doc = Document::fromString(appearance_pdf('0 0 5 5 re f'));
+$page = $doc->page(0);
+$page->insertObject($onPage = square(0, 0, $blue));
+$a = $page->annotation(0);
+$b = $page->annotation(0);
+expect_throws('append invalid', ValueError::class, fn() => $a->appendObject($onPage), 'must be a detached page object');
+expect_throws('update invalid', ValueError::class, fn() => $a->updateObject(square(0, 0, $blue)), 'must be an object of this annotation');
+$b->setAppearance('0 0 9 9 re f');
+$a->appendObject(square(50, 50, $blue));
+var_dump(count($a->objects()));
 ?>
 --EXPECT--
 append through another: ok
@@ -403,3 +415,7 @@ freed annotations leave the list
 first: ok
 int(8)
 held between freed ones: ok
+failed validation does not mark annotation parsed
+append invalid: ok
+update invalid: ok
+int(2)

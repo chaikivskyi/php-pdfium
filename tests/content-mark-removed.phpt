@@ -142,4 +142,4 @@ address reuse, loaded mark shared: 0 wrong
 removed, then put back: The content mark is gone: it was removed from its page object
 put back: A
 0 marks after the clip
-clipped: The content mark is gone: its page was clipped; list the objects again | The page object is gone: its page was clipped; list the objects again
+clipped: The content mark is gone: its page was clipped; list the objects again

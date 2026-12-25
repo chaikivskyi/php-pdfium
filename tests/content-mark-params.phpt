@@ -126,6 +126,19 @@ expect_throws('outdated setParam', PdfiumException::class, fn() => $m->setParam(
 expect_throws('outdated setBlobParam', PdfiumException::class, fn() => $m->setBlobParam('K', 'x'), $outdated);
 expect_throws('outdated removeParam', PdfiumException::class, fn() => $m->removeParam('K'), $outdated);
 echo json_encode($m->params()), "\n";
+
+echo "-- weak-mode coercion\n";
+$doc = Document::fromString(objects_pdf('0 0 5 5 re f'));
+$m = $doc->page(0)->object(0)->addMark('Span');
+$m->setParam('BoolT', true);
+$m->setParam('BoolF', false);
+set_error_handler(function (int $no, string $msg): bool {
+    echo "deprecated: $msg\n";
+    return true;
+});
+$m->setParam('NullVal', null);
+restore_error_handler();
+var_dump($m->params());
 ?>
 --EXPECT--
 set: {"EB":"","F":1.5,"I":-5,"Min":-2147483648,"Numeric":"3","S":"h(e)l\\lo П😀","U":"\u0004\u001f","Whole":2,"k e/y#":1} B=00ff28295c0a EB='' U=feff041f
@@ -163,3 +176,13 @@ outdated setParam: ok
 outdated setBlobParam: ok
 outdated removeParam: ok
 {"K":1}
+-- weak-mode coercion
+deprecated: Pdfium\ContentMark::setParam(): Passing null to parameter #2 ($value) of type string|int|float is deprecated
+array(3) {
+  ["BoolF"]=>
+  int(0)
+  ["BoolT"]=>
+  int(1)
+  ["NullVal"]=>
+  int(0)
+}

@@ -160,7 +160,7 @@ static bool rewrite_keeps(const pdfium_annotation *a, FPDF_PAGEOBJECT obj)
 	return false;
 }
 
-static pdfium_annotation *objects_edit_enter(zval *self)
+static pdfium_annotation *objects_edit_check(zval *self)
 {
 	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(self));
 
@@ -182,14 +182,17 @@ static pdfium_annotation *objects_edit_enter(zval *self)
 			"The annotation's appearance changed since its objects were read: get the annotation again", 0);
 		return NULL;
 	}
-	int count = objects_parse(a);
+	return a;
+}
 
+static bool objects_rewrite_check(const pdfium_annotation *a, int count)
+{
 	for (int i = 0; i < count; i++) {
 		if (!rewrite_keeps(a, FPDFAnnot_GetObject(a->annot, i))) {
-			return NULL;
+			return false;
 		}
 	}
-	return a;
+	return true;
 }
 
 static bool objects_edit_done(pdfium_annotation *a, bool done, const char *refusal)
@@ -226,7 +229,7 @@ ZEND_METHOD(Pdfium_Annotation, appendObject)
 	Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_page_object)
 	ZEND_PARSE_PARAMETERS_END();
 
-	pdfium_annotation *a = objects_edit_enter(ZEND_THIS);
+	pdfium_annotation *a = objects_edit_check(ZEND_THIS);
 
 	if (!a) {
 		RETURN_THROWS();
@@ -234,7 +237,12 @@ ZEND_METHOD(Pdfium_Annotation, appendObject)
 	pdfium_doc_handle *h = a->ph->h;
 	pdfium_object_record *r = pdfium_page_object_insertable(zo, h, "must belong to this annotation's document");
 
-	if (!r || !rewrite_keeps(a, r->obj)) {
+	if (!r) {
+		RETURN_THROWS();
+	}
+	int count = objects_parse(a);
+
+	if (!objects_rewrite_check(a, count) || !rewrite_keeps(a, r->obj)) {
 		RETURN_THROWS();
 	}
 	if (!r->tracked && !pdfium_table_reserve(&h->objects, 1)) {
@@ -260,7 +268,7 @@ ZEND_METHOD(Pdfium_Annotation, updateObject)
 	Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_page_object)
 	ZEND_PARSE_PARAMETERS_END();
 
-	pdfium_annotation *a = objects_edit_enter(ZEND_THIS);
+	pdfium_annotation *a = objects_edit_check(ZEND_THIS);
 
 	if (!a) {
 		RETURN_THROWS();
@@ -268,6 +276,11 @@ ZEND_METHOD(Pdfium_Annotation, updateObject)
 	pdfium_object_record *r = pdfium_page_object_of_annotation(zo, a);
 
 	if (!r) {
+		RETURN_THROWS();
+	}
+	int count = objects_parse(a);
+
+	if (!objects_rewrite_check(a, count)) {
 		RETURN_THROWS();
 	}
 	bool done = objects_colors_to_rgb(a) && FPDFAnnot_UpdateObject(a->annot, r->obj);
@@ -285,16 +298,19 @@ ZEND_METHOD(Pdfium_Annotation, removeObject)
 	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
 
-	pdfium_annotation *a = objects_edit_enter(ZEND_THIS);
+	pdfium_annotation *a = objects_edit_check(ZEND_THIS);
 
 	if (!a) {
 		RETURN_THROWS();
 	}
-	int count = FPDFAnnot_GetObjectCount(a->annot);
+	int count = FPDFAnnot_HasKey(a->annot, "AP") ? objects_parse(a) : 0;
 
 	if (index < 0 || index >= count) {
 		pdfium_leave();
 		pdfium_index_error(1, count, "a page object index", "the annotation has no objects");
+		RETURN_THROWS();
+	}
+	if (!objects_rewrite_check(a, count)) {
 		RETURN_THROWS();
 	}
 	pdfium_object_record *r = pdfium_object_record_find(a->ph->h, FPDFAnnot_GetObject(a->annot, (int) index));

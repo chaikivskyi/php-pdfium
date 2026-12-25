@@ -58,23 +58,24 @@ others as follows:
        or :php:meth:`PageObject::matrix`.
    * - :php:class:`PathObject`
      - Create a detached path with :php:meth:`PathObject::create` or
-       :php:meth:`PathObject::fromRect` and insert it with :php:meth:`Page::insertObject`, or get
-       existing ones from a page.
+       :php:meth:`PathObject::fromRect` and insert it with :php:meth:`Page::insertObject` or
+       :php:meth:`Annotation::appendObject`, or get existing ones from a page.
    * - :php:class:`ImageObject`
      - Create a detached image bound to a document with :php:meth:`ImageObject::create`, load data
        with :php:meth:`ImageObject::setBitmap`, :php:meth:`ImageObject::loadJpegString` or
-       :php:meth:`ImageObject::loadJpegFile`, and insert it with :php:meth:`Page::insertObject`, or
-       get existing ones from a page.
+       :php:meth:`ImageObject::loadJpegFile`, and insert it with :php:meth:`Page::insertObject` or
+       :php:meth:`Annotation::appendObject`, or get existing ones from a page.
    * - :php:class:`Font`
      - Load it into a document with :php:meth:`Font::standard`, :php:meth:`Font::load` or
        :php:meth:`Font::loadCidType2`, or get it from a text object.
    * - :php:class:`TextObject`
      - Create detached text with :php:meth:`TextObject::create`, fill it with
-       :php:meth:`TextObject::setText`, and insert it with :php:meth:`Page::insertObject`, or get
-       existing ones from a page.
+       :php:meth:`TextObject::setText`, and insert it with :php:meth:`Page::insertObject` or
+       :php:meth:`Annotation::appendObject`, or get existing ones from a page.
    * - :php:class:`PageXObject`
      - Copy a page into a document with :php:meth:`PageXObject::fromPage`, then draw it with
-       :php:meth:`Page::stamp`.
+       :php:meth:`Page::stamp` or turn it into a detached form object with
+       :php:meth:`PageXObject::toFormObject`.
    * - Everything else
      - Get it from the document.
 
@@ -1591,6 +1592,7 @@ Pages
       :rtype: FormXObject
       :throws \\ValueError: ``$xObject`` belongs to another document, or a value of ``$matrix`` is
          unset, not finite or outside 32-bit float range.
+      :throws FormatException: PDFium cannot read the page's object list.
       :throws MemoryException: PDFium cannot create the form object, or the document's object table
          would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit, or
@@ -1714,6 +1716,7 @@ Page objects
    An object in a page's content, from :php:meth:`Page::objects`, :php:meth:`Page::object`,
    :php:meth:`Page::removeObject`, :php:meth:`TextPage::textObject`,
    :php:meth:`FormXObject::objects`, :php:meth:`FormXObject::object`,
+   :php:meth:`Annotation::objects`, :php:meth:`Annotation::object`,
    :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
    :php:meth:`ImageObject::create`, :php:meth:`TextObject::create`,
    :php:meth:`PageXObject::toFormObject` or :php:meth:`Page::stamp`. It is abstract: ``new`` does
@@ -1997,7 +2000,8 @@ Page objects
       Returns whether the object is detached: newly created (:php:meth:`PathObject::create`,
       :php:meth:`PathObject::fromRect`, :php:meth:`ImageObject::create`,
       :php:meth:`TextObject::create`, :php:meth:`PageXObject::toFormObject`) or removed
-      (:php:meth:`remove`, :php:meth:`Page::removeObject`) and not inserted onto a page.
+      (:php:meth:`remove`, :php:meth:`Page::removeObject`) and not inserted onto a page or appended
+      to an annotation.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
@@ -5612,8 +5616,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    - by a page's own :php:class:`PageObject` or its attached :php:class:`Font` once the page is
      clipped, transformed or flattened through the :php:class:`Page` that owns it (or one sharing its
      copy), by :php:meth:`TextPage::textObject` on a :php:class:`TextPage` from that
-     :php:class:`Page` (or one sharing its copy), and by listing, removing or inserting objects on a
-     copy sharing that page;
+     :php:class:`Page` (or one sharing its copy), by every :php:class:`TextPage` method once a text
+     object or form XObject is removed from its page, and by listing, removing or inserting objects
+     on a copy sharing that page;
    - by :php:meth:`Annotation::appendObject`, :php:meth:`Annotation::updateObject` and
      :php:meth:`Annotation::removeObject` when the appearance changed since the annotation's objects
      were read (see :ref:`annotation-objects`);
@@ -5652,8 +5657,10 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      (:php:meth:`Document::attachment`) cannot be loaded;
    - an entry of a page's annotation list is not an annotation;
    - a page's object list (:php:meth:`Page::objectCount`, :php:meth:`Page::objects`,
-     :php:meth:`Page::object`), a page object (:php:meth:`Page::object`,
-     :php:meth:`FormXObject::object`), or a page object's bounds, rotated bounds, matrix or
+     :php:meth:`Page::object`, :php:meth:`Page::removeObject`, :php:meth:`Page::insertObject`,
+     :php:meth:`Page::stamp`), a page object (:php:meth:`Page::object`,
+     :php:meth:`Page::removeObject`, :php:meth:`FormXObject::object`,
+     :php:meth:`Annotation::object`), or a page object's bounds, rotated bounds, matrix or
      rendered pattern (:php:meth:`PageObject::fillPattern`,
      :php:meth:`PageObject::strokePattern`) cannot be read;
    - an :php:class:`ImageObject`'s pixel size, metadata, stream data, filters, ICC profile or
@@ -5704,12 +5711,15 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    See :ref:`memory-limit`.
 
    Also thrown when PDFium cannot create a document, a page, a path, image, text or form object, a
-   bitmap wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode
-   size overflows; raising ``memory_limit`` does not help then.
+   bitmap wrapper or a clip path, when ``libpng`` fails to allocate its reader or writer, when a
+   JPEG decode size overflows, or when the system allocator fails in a :php:class:`FormField` method;
+   raising ``memory_limit`` does not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
    :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
    :php:meth:`Document::insertPages` when it copies pages within one document,
+   :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`, :php:meth:`Bitmap::toPng`,
+   :php:meth:`Bitmap::savePng`, :php:class:`FormField` methods,
    :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
    :php:meth:`ImageObject::create`, :php:meth:`ImageObject::setBitmap`,
    :php:meth:`TextObject::create`, :php:meth:`PageXObject::toFormObject`, :php:meth:`Page::stamp`,
@@ -5726,8 +5736,9 @@ throws ``\ArithmeticError``. Everything else throws one of these:
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
    :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`, :php:class:`Font`,
-   :php:class:`ContentMark` and :php:class:`PageObject` method can throw it, including
-   ``current()`` and ``valid()`` in the middle of a ``foreach``. These methods do not throw it:
+   :php:class:`ContentMark`, :php:class:`PageObject` and :php:class:`PageXObject` method can throw
+   it, including ``current()`` and ``valid()`` in the middle of a ``foreach``. These methods do not
+   throw it:
 
    - :php:meth:`Document::pages` and :php:meth:`Document::getIterator`;
    - :php:meth:`Page::index`;

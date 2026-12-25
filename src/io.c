@@ -57,6 +57,10 @@ void pdfium_memory_throw(const char *what)
 	size_t tried = denied;
 
 	denied = 0;
+	if (PG(memory_limit) == -1) {
+		pdfium_out_of_memory_throw(what);
+		return;
+	}
 	if (tried) {
 		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
 			"Allowed memory size of %zu bytes exhausted %s (tried to allocate %zu bytes)", (size_t) PG(memory_limit),
@@ -375,6 +379,7 @@ ZEND_TLS pdfium_local_file *local_files;
 
 void pdfium_io_request_start(void)
 {
+	denied = 0;
 	local_files = NULL;
 }
 

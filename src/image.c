@@ -840,6 +840,24 @@ fail:
 	return false;
 }
 
+static bool append_image_sources(FPDF_DOCUMENT doc, const image_source *sources, size_t n, double dpi)
+{
+	for (size_t i = 0; i < n; i++) {
+		loaded_image img;
+
+		if (!load_image_source(&sources[i], &img)) {
+			return false;
+		}
+		bool ok = append_image_page(doc, (int) i, dpi, &img);
+
+		release_loaded_image(&img);
+		if (!ok) {
+			return false;
+		}
+	}
+	return true;
+}
+
 ZEND_METHOD(Pdfium_Document, fromImages)
 {
 	HashTable *ht;
@@ -872,18 +890,20 @@ ZEND_METHOD(Pdfium_Document, fromImages)
 		pdfium_out_of_memory_throw("creating a new document");
 		goto fail;
 	}
-	for (size_t i = 0; i < n; i++) {
-		loaded_image img;
+	volatile bool ok = false;
 
-		if (!load_image_source(&sources[i], &img)) {
-			goto fail;
-		}
-		bool ok = append_image_page(doc, (int) i, dpi, &img);
-
-		release_loaded_image(&img);
-		if (!ok) {
-			goto fail;
-		}
+	zend_try
+	{
+		ok = append_image_sources(doc, sources, n, dpi);
+	}
+	zend_catch
+	{
+		close_partial_doc(doc);
+		zend_bailout();
+	}
+	zend_end_try();
+	if (!ok) {
+		goto fail;
 	}
 	release_image_sources(sources, n);
 

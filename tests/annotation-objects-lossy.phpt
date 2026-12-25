@@ -61,6 +61,17 @@ $doc->page(0)->annotation(0)->appendObject(square(50, 50, $blue));
 $after = $pixel(reopen($doc));
 var_dump($after === $before, $pixel($doc) === $before);
 var_dump(abs($after[0] - 255) <= 40 && $after[1] <= 40 && $after[2] <= 40);
+
+echo "invalid arguments fail before lossy rewrite check\n";
+$doc = Document::fromString(appearance_pdf('/Sh1 sh 0 0 1 rg 0 0 5 5 re f', 'Stamp', SHADING_RESOURCES));
+$page = $doc->page(0);
+$page->insertObject($onPage = square(0, 0, $blue));
+$a = $page->annotation(0);
+$other = square(10, 10, $blue);
+expect_throws('append invalid', ValueError::class, fn() => $a->appendObject($onPage), 'must be a detached page object');
+expect_throws('update invalid', ValueError::class, fn() => $a->updateObject($other), 'must be an object of this annotation');
+expect_throws('remove -1', ValueError::class, fn() => $a->removeObject(-1), 'must be between 0 and 1');
+expect_throws('remove 99', ValueError::class, fn() => $a->removeObject(99), 'must be between 0 and 1');
 ?>
 --EXPECT--
 shading objects: ok
@@ -92,3 +103,8 @@ CMYK
 bool(true)
 bool(true)
 bool(true)
+invalid arguments fail before lossy rewrite check
+append invalid: ok
+update invalid: ok
+remove -1: ok
+remove 99: ok

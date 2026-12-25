@@ -1179,6 +1179,9 @@ static bool png_write(png_structp png, png_infop info, const pdfium_bitmap *img,
 
 static zend_string *encode_png(const pdfium_bitmap *img)
 {
+	if (!pdfium_fits_or_throw((size_t) img->width * (size_t) out_channels(img->format, true), "encoding the PNG")) {
+		return NULL;
+	}
 	char message[PDFIUM_PNG_MSG] = "out of memory";
 	png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, message, png_on_error, png_on_warning);
 	png_infop info = png ? png_create_info_struct(png) : NULL;
@@ -1293,6 +1296,10 @@ static struct jpeg_error_mgr *jpeg_err_init(jpeg_err *err)
 
 static zend_string *encode_jpeg(const pdfium_bitmap *img, int quality)
 {
+	if (!pdfium_fits_or_throw(sizeof(jpeg_dest) + (size_t) img->width * (size_t) out_channels(img->format, false),
+			"encoding the JPEG")) {
+		return NULL;
+	}
 	struct jpeg_compress_struct cinfo;
 	jpeg_err err;
 	jpeg_dest *dest = emalloc(sizeof(*dest));

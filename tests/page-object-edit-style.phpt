@@ -113,6 +113,8 @@ $o->setStrokeWidth(-0.0);
 var_dump($o->strokeWidth());
 $o->setDashPattern([1e300, -0.0, 2], 1e300);
 echo json_encode($o->dashArray()), ' ', $o->dashPhase(), "\n";
+$o->setDashPattern([4, 2], -0.0);
+var_dump($o->dashPhase());
 $o->setDashPhase(-0.0);
 var_dump($o->dashPhase());
 $o->setDashPhase(1e300);
@@ -238,6 +240,7 @@ ValueError: Pdfium\PageObject::transform(): Argument #1 ($matrix) must keep the 
 3.4028235E+38
 float(0)
 [3.4028235e+38,0,2] 3.4028235E+38
+float(0)
 float(0)
 3.4028235E+38
 -- every kind of object

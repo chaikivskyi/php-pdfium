@@ -155,6 +155,13 @@ ZEND_METHOD(Pdfium_Page, stamp)
 	if (!pdfium_enter() || !pdfium_page_check_unreplaced(ph)) {
 		RETURN_THROWS();
 	}
+	int count = FPDFPage_CountObjects(ph->page);
+
+	if (count < 0) {
+		pdfium_leave();
+		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read the objects of page %d", ph->index);
+		RETURN_THROWS();
+	}
 	zend_object *form = form_object_new(x);
 
 	if (!form) {
@@ -167,7 +174,7 @@ ZEND_METHOD(Pdfium_Page, stamp)
 
 		FPDFPageObj_TransformF(r->obj, &matrix);
 	}
-	if (!pdfium_page_insert_record(ph, r, under ? 0 : FPDFPage_CountObjects(ph->page))) {
+	if (!pdfium_page_insert_record(ph, r, under ? 0 : count)) {
 		OBJ_RELEASE(form);
 		RETURN_THROWS();
 	}

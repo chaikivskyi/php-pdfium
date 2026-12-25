@@ -162,7 +162,7 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * The PDF version as 10 × major + minor (17 for PDF 1.7): the catalog's /Version when it is a
      * name of one digit, a dot and one digit, such as /2.0, otherwise the file header's; 0 when
-     * neither gives one. Null for documents from create(), extractPages(), merge() and nUp().
+     * neither gives one. Null for documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -170,7 +170,7 @@ final class Document implements \Countable, \IteratorAggregate
 
     /**
      * Whether PDFium read the file's cross-reference table without rebuilding it; false for
-     * documents from create(), extractPages(), merge() and nUp().
+     * documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -180,7 +180,7 @@ final class Document implements \Countable, \IteratorAggregate
      * The byte offset where each trailer of the file ends, counted from the file's %PDF- header, in
      * file order; each incremental save adds one, and a linearized file lists its first-page
      * trailer too. PDFium can miss ends, and ends 4 GiB or more into the file wrap around. Empty
-     * for documents from create(), extractPages(), merge() and nUp().
+     * for documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
      * @return int[]
      * @throws MemoryException when the offsets would not fit under memory_limit
@@ -195,7 +195,7 @@ final class Document implements \Countable, \IteratorAggregate
      * Whether the file is linearized ("fast web view"), judged from the bytes the document was
      * opened from: edits since then do not change the answer. False also for a linearized file
      * whose length changed after it was linearized, as when a byte is added at its end. Null for
-     * documents from create(), extractPages(), merge() and nUp().
+     * documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
      * @throws FormatException when the document was opened lazily and this call could not read its file in
      *         full; the document can still be saved
@@ -515,6 +515,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws UnsupportedException when a document is encrypted and $removeSecurity is false, or an
      *         edited page cannot be written back
      * @throws FormatException when a document was opened lazily and its file could not be read in full
+     * @throws MemoryException when PDFium cannot create the new document
      * @throws PdfiumException when PDFium cannot import the pages or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -554,7 +555,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @param bool $incremental true keeps the original file from its %PDF header on and appends
      *        the changes, with copies of the objects PDFium has read. PDFium writes a full copy
      *        instead when $removeSecurity is true, or when the document came from create(),
-     *        extractPages(), merge() or nUp() and has no original bytes.
+     *        fromImages(), extractPages(), merge() or nUp() and has no original bytes.
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
@@ -579,7 +580,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @param bool $incremental true keeps the original file from its %PDF header on and appends
      *        the changes, with copies of the objects PDFium has read. PDFium writes a full copy
      *        instead when $removeSecurity is true, or when the document came from create(),
-     *        extractPages(), merge() or nUp() and has no original bytes.
+     *        fromImages(), extractPages(), merge() or nUp() and has no original bytes.
      * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
      *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
      *        original header unless it falls back to a full copy.
@@ -1723,6 +1724,7 @@ final class Page
     public function linkAnnotationAt(float $x, float $y): ?Annotation {}
 
     /**
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function annotationCount(): int {}
@@ -1734,6 +1736,7 @@ final class Page
      *
      * @return array<int, Annotation>
      * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function annotations(): array {}
@@ -1741,6 +1744,7 @@ final class Page
     /**
      * @throws \ValueError when $index is outside 0..annotationCount()-1
      * @throws FormatException when the entry is not an annotation, in a damaged list
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function annotation(int $index): Annotation {}
@@ -1834,6 +1838,7 @@ final class Page
      *
      * @return FormField[]
      * @throws MemoryException when the fields would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function formFields(): array {}
@@ -1843,6 +1848,7 @@ final class Page
      * is none. Like formFields(), it can add appearance streams that a later save() writes.
      *
      * @throws \ValueError when $x or $y is not finite
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function formFieldAt(float $x, float $y): ?FormField {}
@@ -1889,6 +1895,7 @@ final class Page
      *
      * @throws \ValueError when $xObject belongs to another document, or a value of $matrix is unset,
      *         not finite or outside 32-bit float range
+     * @throws FormatException when the page's object list cannot be read
      * @throws MemoryException when PDFium cannot allocate the form object, or the document's object
      *         table would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, its position is unknown

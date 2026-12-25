@@ -277,28 +277,69 @@ static pdfium_content_mark *mark_enter_set(zval *self)
 
 static bool mark_value_parse(zval *zv, uint32_t arg, mark_value *v)
 {
-	bool is_null;
-
-	*v = (mark_value) {.type = Z_TYPE_P(zv) == IS_DOUBLE ? IS_DOUBLE : IS_LONG};
-	if (v->type == IS_DOUBLE) {
+	switch (Z_TYPE_P(zv)) {
+	case IS_LONG:
+		v->type = IS_LONG;
+		v->n = Z_LVAL_P(zv);
+		return pdfium_int_arg(v->n, arg);
+	case IS_DOUBLE:
+		v->type = IS_DOUBLE;
 		v->d = Z_DVAL_P(zv);
 		return pdfium_float_arg(v->d, arg);
-	}
-	if (!zend_parse_arg_str_or_long(zv, &v->str, &v->n, &is_null, false, arg)) {
-		if (!EG(exception)) {
-			zend_argument_type_error(arg, "must be of type string|int|float, %s given", zend_zval_type_name(zv));
+	case IS_STRING:
+		v->type = IS_STRING;
+		v->str = Z_STR_P(zv);
+		if (memchr(ZSTR_VAL(v->str), '\0', ZSTR_LEN(v->str))) {
+			zend_argument_value_error(arg, "must not contain any null bytes");
+			return false;
 		}
-		return false;
+		return true;
+#if PHP_VERSION_ID < 80300
+	case IS_TRUE:
+	case IS_FALSE:
+		if (!ZEND_ARG_USES_STRICT_TYPES()) {
+			v->type = IS_LONG;
+			v->n = Z_TYPE_P(zv) == IS_TRUE;
+			return true;
+		}
+		break;
+	case IS_NULL:
+		if (!ZEND_ARG_USES_STRICT_TYPES()) {
+			zend_error(E_DEPRECATED,
+				"Pdfium\\ContentMark::setParam(): Passing null to parameter #%u ($value) of type string|int|float is "
+				"deprecated",
+				arg);
+			if (EG(exception)) {
+				return false;
+			}
+			v->type = IS_LONG;
+			v->n = 0;
+			return true;
+		}
+		break;
+	case IS_OBJECT:
+		if (!ZEND_ARG_USES_STRICT_TYPES() && zend_parse_arg_str_weak(zv, &v->str, arg)) {
+			v->type = IS_STRING;
+			if (memchr(ZSTR_VAL(v->str), '\0', ZSTR_LEN(v->str))) {
+				zend_argument_value_error(arg, "must not contain any null bytes");
+				return false;
+			}
+			return true;
+		}
+		break;
+	default:
+		break;
+#else
+	default:
+		ZEND_UNREACHABLE();
+#endif
 	}
-	if (!v->str) {
-		return pdfium_int_arg(v->n, arg);
+#if PHP_VERSION_ID < 80300
+	if (!EG(exception)) {
+		zend_argument_type_error(arg, "must be of type string|int|float, %s given", zend_zval_type_name(zv));
 	}
-	v->type = IS_STRING;
-	if (memchr(ZSTR_VAL(v->str), '\0', ZSTR_LEN(v->str))) {
-		zend_argument_value_error(arg, "must not contain any null bytes");
-		return false;
-	}
-	return true;
+	return false;
+#endif
 }
 
 static bool mark_value_set(const pdfium_content_mark *m, const char *key, const mark_value *v)
@@ -320,11 +361,15 @@ ZEND_METHOD(Pdfium_ContentMark, setParam)
 {
 	zend_string *key;
 	zval *zv;
-	mark_value value;
+	mark_value value = {0};
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
 	Z_PARAM_PATH_STR(key)
+#if PHP_VERSION_ID >= 80300
+	Z_PARAM_NUMBER_OR_STR(zv)
+#else
 	Z_PARAM_ZVAL(zv)
+#endif
 	ZEND_PARSE_PARAMETERS_END();
 	if (!mark_value_parse(zv, 2, &value)) {
 		RETURN_THROWS();
@@ -489,17 +534,15 @@ ZEND_METHOD(Pdfium_PageObject, removeMark)
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_content_mark)
 	ZEND_PARSE_PARAMETERS_END();
-	pdfium_content_mark *m = pdfium_content_mark_from_obj(Z_OBJ_P(zm));
+	pdfium_content_mark *m = mark_enter(zm);
 
-	if (!mark_check(m)) {
+	if (!m) {
 		RETURN_THROWS();
 	}
+	pdfium_leave();
 	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
-		RETURN_THROWS();
-	}
-	if (mark_lost_leave(m)) {
 		RETURN_THROWS();
 	}
 	if (!pdfium_object_record_has_mark(r, m->mark)) {

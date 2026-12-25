@@ -834,7 +834,7 @@ ZEND_METHOD(Pdfium_PageObject, setDashPattern)
 		efree(dashes);
 		RETURN_THROWS();
 	}
-	bool ok = FPDFPageObj_SetDashArray(r->obj, dashes, count, pdfium_float_side(phase));
+	bool ok = FPDFPageObj_SetDashArray(r->obj, dashes, count, pdfium_float_side(phase) + 0.0f);
 
 	efree(dashes);
 	pdfium_page_object_edit_done(r, ok, "dash pattern");

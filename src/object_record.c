@@ -214,12 +214,13 @@ void pdfium_object_record_forget(pdfium_object_record *r)
 	pdfium_object_record *inner;
 
 	ZEND_ASSERT(!r->ph && !r->parent);
-	if (!r->tracked) {
-		r->obj = NULL;
+	if (r->tracked) {
+		zend_hash_index_del(&h->objects, pdfium_pointer_key(r->obj));
+	}
+	r->obj = NULL;
+	if (!h) {
 		return;
 	}
-	zend_hash_index_del(&h->objects, pdfium_pointer_key(r->obj));
-	r->obj = NULL;
 	// Safe while iterating: deleting only marks the bucket unused.
 	ZEND_HASH_FOREACH_NUM_KEY_PTR(&h->objects, key, inner)
 	{

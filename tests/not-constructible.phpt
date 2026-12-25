@@ -1,10 +1,10 @@
 --TEST--
-Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField, ContentMark and PageObject (and its subclasses) cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
+Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField, ContentMark, Font, PageXObject and PageObject (and its subclasses) cannot be created except through the API; the read-only values cannot be created with new, except Rect, Quad, Point, Color, ColorScheme and Matrix, but can be cloned and serialized
 --EXTENSIONS--
 pdfium
 --FILE--
 <?php
-foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageObject', 'TextObject', 'PathObject', 'ImageObject', 'ShadingObject', 'UnknownObject', 'FormXObject', 'Font', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'ContentMark', 'PathSegment', 'Border', 'Rect', 'Point'] as $c) {
+foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageObject', 'TextObject', 'PathObject', 'ImageObject', 'ShadingObject', 'UnknownObject', 'FormXObject', 'PageXObject', 'Font', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'ContentMark', 'PathSegment', 'Border', 'Rect', 'Point'] as $c) {
     $fq = "Pdfium\\$c";
     $r = new ReflectionClass($fq);
     echo $c, ' final=', var_export($r->isFinal(), true), ' cloneable=', var_export($r->isCloneable(), true),
@@ -76,6 +76,10 @@ UnknownObject final=true cloneable=false instantiable=false abstract=false
   ReflectionException
   Exception
 FormXObject final=true cloneable=false instantiable=false abstract=false
+  Error
+  ReflectionException
+  Exception
+PageXObject final=true cloneable=false instantiable=false abstract=false
   Error
   ReflectionException
   Exception

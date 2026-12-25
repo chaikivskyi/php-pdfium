@@ -3,8 +3,8 @@ php-pdfium
 
 **pdfium** is a PHP extension built on Google's
 `PDFium <https://pdfium.googlesource.com/pdfium/>`_, the PDF engine inside Chrome. Read, search,
-render, annotate and fill in PDFs; edit, split and merge their pages; put several pages on one
-sheet; or start a new document.
+render, annotate and fill in PDFs; edit their pages and the objects on them; stamp, split and merge
+pages; put several pages on one sheet; or start a new document.
 
 Pages load only when you ask for them, so walking a long document does not hold every page in memory.
 

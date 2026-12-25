@@ -58,9 +58,9 @@ The extension follows PDFium and adds few rules of its own:
   :php:exc:`Pdfium\\FormatException`; see :ref:`large-files`.
 
 **In-memory edits.**
-   Every mutating method (page edits, attachments, language, annotations, form filling and
-   flattening) changes only the loaded document, never the file or string it came from. Call
-   ``save()`` or ``toString()`` to write the changes out.
+   Every mutating method (page and object edits, transforms, stamping, attachments, language,
+   annotations, form filling and flattening) changes only the loaded document, never the file or
+   string it came from. Call ``save()`` or ``toString()`` to write the changes out.
 
    In an encrypted document, saving encrypts the changes with the same password unless you pass
    ``removeSecurity: true``.
@@ -148,8 +148,8 @@ The extension follows PDFium and adds few rules of its own:
    PDFium writes a full copy instead, and reports success, in two cases:
 
    - with ``removeSecurity: true``;
-   - for a document from ``create()``, ``extractPages()``, ``merge()`` or ``nUp()``, which has no
-     original bytes.
+   - for a document from ``create()``, ``fromImages()``, ``extractPages()``, ``merge()`` or
+     ``nUp()``, which has no original bytes.
 
    To check that a save was incremental, test that it starts with the original from its ``%PDF``
    on:
@@ -186,8 +186,9 @@ The extension follows PDFium and adds few rules of its own:
       * - ``10`` to ``17``
         - ``%PDF-1.0`` to ``%PDF-1.7``
       * - any other value, or not given
-        - The source's 1.x version, or 1.7 for a document from ``create()``, ``extractPages()``,
-          ``merge()`` or ``nUp()``. PDFium ignores out-of-range values without an error.
+        - The source's 1.x version, or 1.7 for a document from ``create()``, ``fromImages()``,
+          ``extractPages()``, ``merge()`` or ``nUp()``. PDFium ignores out-of-range values without
+          an error.
 
    PDFium converts nothing in the document to suit an older version, and an incremental save keeps
    the original header (so ``version`` applies only when the save falls back to a full copy). A
@@ -2598,7 +2599,7 @@ PHP-FPM workers.
   lock throws ``BusyException`` after the stream has been read, so buffer non-replayable streams
   and pass the bytes to ``loadJpegString()``.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field, page
-  object, content mark or font, and ``PageIterator::next()`` and ``rewind()``, never throw it, but
-  may wait for the other thread to finish.
+  object, page XObject, content mark or font, and ``PageIterator::next()`` and ``rewind()``, never
+  throw it, but may wait for the other thread to finish.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium
   busy forever and hang when it frees a document or page.
