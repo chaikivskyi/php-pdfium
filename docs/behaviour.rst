@@ -22,7 +22,7 @@ A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its p
 :php:meth:`TextObject::font <Pdfium\\TextObject::font>` keeps its text object's handle alive. Both
 therefore keep the page (if still attached) and document alive. A ``Font`` from
 ``Font::standard()``, ``load()`` or ``loadCidType2()`` keeps only its document alive. An
-``Attachment`` from an annotation keeps that annotation alive.
+``Attachment`` or a ``PageObject`` from an annotation keeps that annotation alive.
 
 A document from ``fromString()`` keeps its string in memory, and one from ``fromFile(lazy: true)``
 keeps its file open.
@@ -706,7 +706,7 @@ work too.
 **Fonts shared with other content.**
    When a page's own text and a form XObject, annotation appearance or tiling pattern use one newly
    loaded font, PDFium keeps only the glyphs the page's own text needs. The rest of the text loses
-   its glyphs.
+   its glyphs. For an annotation, load the font a second time; see :ref:`annotation-objects`.
 
 **Stamping again.**
    If you embedded a subset with ``cid: false``, load the font with ``cid: true`` the next time you
@@ -1091,7 +1091,8 @@ Annotations
    changes, and so do two :php:class:`Page <Pdfium\\Page>` objects for the same page (from two
    ``page()`` calls): the other ``Page`` counts, reads and draws annotations you add, change or
    remove through the first, and an ``Annotation`` from one throws once you remove its annotation
-   through the other.
+   through the other. Page objects are the exception: each ``Annotation`` keeps the ones it has read;
+   see :ref:`annotation-objects`.
 
 **Adding.**
    ``addAnnotation()`` adds these 13 types: ``"Text"``, ``"Link"``, ``"FreeText"``, ``"Square"``,
@@ -1133,11 +1134,12 @@ Annotations
    Other types get no generated appearance: ``"Stamp"``, ``"FileAttachment"``, ``"Link"``,
    ``"Popup"`` (even one attached to another annotation), and types PDFium cannot add such as
    ``"Line"`` or ``"Polygon"`` (form fields are the exception; see **Form fields** below). A Stamp
-   draws nothing until ``setAppearance()`` gives it one; PDFium uses the annotation's rectangle as
-   its bounding box, so the stream draws in page coordinates.
+   draws nothing until ``setAppearance()`` or ``appendObject()`` (see :ref:`annotation-objects`)
+   gives it one; PDFium uses the annotation's rectangle as its bounding box, so the appearance draws
+   in page coordinates.
 
-   Once an annotation has a normal appearance stream (generated, set with ``setAppearance()``, or
-   written by another tool):
+   Once an annotation has a normal appearance stream (generated, made with ``setAppearance()``
+   or ``appendObject()``, or written by another tool):
 
    .. list-table::
       :header-rows: 1
@@ -1279,12 +1281,280 @@ Annotations
      step.
 
 **Not covered.**
-   - The extension does not expose page objects inside an annotation (such as the text and images
-     of a Stamp); see :ref:`page-objects` for the objects of the page itself.
+   - Only the normal appearance has page objects you can read; for the rollover and down ones, use
+     ``appearance()`` and ``setAppearance()``.
    - Annotation methods expose only a Widget's common properties; read a field's value, options and
      flags via ``formFields()`` (see :ref:`forms`).
    - PDFium has no API to remove a key, write a non-string dictionary value, or remove a single
      quad from quad points.
+
+
+.. _annotation-objects:
+
+Page objects in annotations
+---------------------------
+
+``Annotation::objects()`` lists the page objects of an annotation's normal appearance, for any type
+of annotation. ``objectCount()`` and ``object()`` work as they do on a page. In a Stamp or an Ink
+(``supportsObjects()``), you can also append, change and remove objects:
+
+.. code-block:: php
+
+   $stamp = $page->addAnnotation('Stamp', new Rect(100, 650, 300, 700));
+   $stamp->appendObject($box);       // a new or removed object, as for Page::insertObject()
+   $stamp->appendObject($text);
+
+   $box->setFillColor(new Color(255, 240, 200));
+   $stamp->updateObject($box);       // without this, the change is not drawn or saved
+
+.. warning::
+
+   - Do not append images, text or transparent objects to an appearance made by
+     ``setAppearance()`` or another tool. They can disappear later; see :ref:`Lost images and text
+     <appearance-resources>`.
+   - Do not use ``removeObject()`` to redact. The removed data stays in the saved file; see
+     :ref:`removed-annotation-data`.
+
+**Writing changes.**
+   A setter or a :ref:`content mark <content-marks>` edit on an annotation's object changes nothing
+   on the page or in the file until you call ``updateObject()``. A replaced image can be drawn before
+   that, but also needs ``updateObject()`` to reach the file. Changes you never write are lost, also
+   when you call ``flatten()``.
+
+   PDFium writes the whole appearance on every edit. ``updateObject()``, ``appendObject()`` and
+   ``removeObject()`` therefore also write the pending changes to the annotation's other objects.
+
+**Changed appearances.**
+   An ``Annotation`` reads its objects once, at the first ``objects()``, ``objectCount()``,
+   ``object()`` or edit, and keeps that copy. If the normal appearance changes another way after that,
+   ``appendObject()``, ``updateObject()`` and ``removeObject()`` throw ``PdfiumException`` instead of
+   overwriting the newer one. Get the annotation again and repeat the edit through it. Objects of the
+   old ``Annotation`` do not work there, so list them again or create new ones:
+
+   .. code-block:: php
+
+      $stamp->clearAppearance();
+      $stamp = $page->annotation($stamp->index());
+      $stamp->appendObject($newText);   // not $text, which belongs to the old $stamp
+
+   These count as a change:
+
+   - ``setAppearance()`` and ``clearAppearance()`` for the normal mode, and ``setBorder()``, which
+     removes the appearance;
+   - ``setStringValue()`` with the key ``AP``, ``AS``, ``V`` or ``Parent``;
+   - an edit through another ``Annotation`` object for the same annotation, or for one that shares its
+     appearance;
+   - for an annotation with a ``/V`` or ``/Parent``: setting ``V`` on any annotation, or changing a
+     form field, even when the call fails. PDFium can select the :ref:`state <appearance-states>`
+     from ``/V``.
+
+**Hidden objects.**
+   PDFium draws and writes an annotation's object even after ``setActive(false)``. Use
+   ``removeObject()`` instead.
+
+**Shared images.**
+   When you replace an image the opened PDF already had, such as a logo in every stamp, PDFium draws
+   the new one :ref:`everywhere it is used <shared-images>`. To change one annotation only, append a
+   new image from ``ImageObject::create()`` and remove the old one. In an appearance from another
+   tool, the new image :ref:`can disappear later <appearance-resources>`, so rebuild the drawing
+   there.
+
+**Position and size.**
+   An appearance made by ``appendObject()`` or ``setAppearance()`` uses page coordinates and covers
+   the rectangle the annotation has at that moment. Objects outside it are not drawn, so set the
+   rectangle first. A later ``setRect()`` stretches the drawing, including objects you append after
+   it. To start over in the new rectangle, call ``clearAppearance()``, get the annotation again and
+   append new objects.
+
+   An appearance from another tool has its own coordinates, which often start at ``0, 0``.
+   ``objects()`` reports positions in them, and an appended object must use them too. If the
+   appearance has a ``/Matrix``, PDFium applies it to the new object as well, and can draw it rotated.
+
+   Unlike ``Page::insertObject()``, ``appendObject()`` does not compute the ``bounds()`` of a newly
+   created path, so they can stay ``0, 0, 0, 0``. Get the annotation again and read ``objects()`` for
+   the right bounds.
+
+**Shared appearances.**
+   Two annotations can share one appearance, as stamps from other tools do. An edit through one shows
+   on both. If you read the objects of both first, the second edit throws, so finish with one before
+   you read the other.
+
+   Page copies made in one call, such as ``extractPages([0, 0])`` or ``insertPages($doc, [0, 0])``,
+   share appearances too. In most files they share the whole annotation, so ``setRect()`` on one also
+   changes the other. To keep the copies apart, call ``insertPages()`` once for each.
+
+**Refused content.**
+   When the appearance or the new object holds :ref:`content PDFium would drop <page-write-back>`,
+   the call throws ``UnsupportedException`` and changes nothing. Unlike on a page, hidden objects
+   count, and you cannot remove the object that causes it. For content already in the appearance:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 35 65
+
+      * - Content
+        - What you can do
+      * - Clipping text
+        - Call ``setRenderMode()`` with another mode, then ``updateObject()``.
+      * - Tiling patterns
+        - Call ``setFillColor()`` or ``setStrokeColor()``, then ``updateObject()``.
+      * - Shadings, Type 3 text
+        - Call ``clearAppearance()``, get the annotation again and append new objects.
+
+   If several objects hold such content, change all of them before you call ``updateObject()``. For
+   an object you want to append, make the same change, then call ``appendObject()``. You cannot append
+   shadings or Type 3 text.
+
+**Converted and lost content.**
+   Every edit writes the appearance's colours as RGB and loses other content without an error, as
+   :ref:`on a page <page-write-back>`. An object from a page can also :ref:`leave its layer and
+   become visible <moving-content-marks>`.
+
+.. _appearance-resources:
+
+**Lost images and text.**
+   Images, text and transparent objects that you append can be drawn and saved at first, and
+   disappear later without an error. So can an image or opacity you set on an object and write with
+   ``updateObject()``. This happens when the appearance has no ``/Resources`` of its own and the
+   page has one, as most pages do:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 45 55
+
+      * - Appearance
+        - Appended objects
+      * - Made by ``appendObject()``, or by ``render()`` for an Ink
+        - Safe
+      * - Made by ``setAppearance()``
+        - Can disappear
+      * - From another tool
+        - Can disappear; PDFium gives no way to tell
+
+   PDFium lists the new images, fonts and opacity in the page's ``/Resources`` and drops them when:
+
+   - you edit the page, before or after the append, and :ref:`PDFium writes it back
+     <page-write-back>`. Images disappear, text gets another font, and transparent objects become
+     opaque;
+   - you call ``flatten()``, even on a page you did not edit. Images disappear, and fonts and opacity
+     can too.
+
+   To be safe, call ``clearAppearance()``, get the annotation again, and build the whole drawing with
+   ``appendObject()``.
+
+   Two more cases lose images, fonts and opacity taken from the page's ``/Resources``:
+
+   - a ``setAppearance()`` stream that uses them by name loses them when the page is edited, even if
+     you append nothing;
+   - a form XObject without ``/Resources`` loses them as soon as you move it from the page to an
+     annotation, whatever made the appearance.
+
+**Many images.**
+   A stamp built from many images gets slow and large, because each edit lists all of them again: 80
+   small images took 2 to 3 seconds, against a few milliseconds on a page. You cannot interrupt the
+   call. Combine the images into one ``Bitmap``, or spread them over several stamps. Text and shapes
+   do not have this cost.
+
+**Ink strokes.**
+   PDFium draws an Ink from its strokes only while it has no appearance. If you append an object to an
+   Ink that was never rendered, only that object is drawn, although ``inkStrokes()`` still returns the
+   strokes. Call ``render()`` first: PDFium then generates an appearance from the strokes, and
+   ``appendObject()`` adds to it.
+
+.. _appearance-states:
+
+**Appearance states.**
+   An appearance can hold several states. ``objects()`` reads the selected one, and an edit changes
+   that one and keeps the others. PDFium selects the state named by the first of these that is not
+   empty:
+
+   1. ``/AS``;
+   2. ``/V``, or the ``/V`` of the ``/Parent`` when the annotation has none. If no state has that
+      name, PDFium uses ``Off``;
+   3. ``Off``.
+
+   When the selected state does not exist, ``objects()`` is empty and ``appendObject()`` replaces all
+   the states with the new object. PDFium does not fall back to ``Off`` when ``/AS`` names a missing
+   state.
+
+**Fonts.**
+   If a page and its annotation need the same font and you save with ``subsetFonts: true``, call
+   ``Font::load()`` once for each. With one shared ``Font``, the annotation's text :ref:`loses its
+   glyphs <font-subsetting>`. PDFium saves a font used only in annotations whole.
+
+**Reading text and images.**
+   ``TextObject::text()`` throws ``PdfiumException`` for an annotation's object: PDFium reads
+   text only from pages. ``ImageObject::iccProfile()`` returns ``null`` when the page has no
+   ``/Resources`` dictionary, even if the image has a profile.
+
+**Lifetime.**
+   An annotation's object keeps its annotation, page and document open. It keeps working after
+   ``Page::clip()``, unlike the page's own objects. It throws ``PdfiumException`` once you remove its
+   annotation, or flatten or delete the page.
+
+   ``removeObject()`` destroys the object, so you cannot insert it elsewhere.
+
+
+.. _removed-annotation-data:
+
+Removed data
+------------
+
+``Annotation::removeObject()`` removes from the saved file only what the object wrote directly into
+the appearance, such as the characters of a text. PDFium keeps everything the appearance lists in its
+``/Resources``, also after ``flatten()`` or after you open the file and save it again:
+
+- the data of a removed image and its mask, and of an image you replaced with ``setBitmap()`` and
+  ``updateObject()``;
+- the font of a removed text. If the file embeds only the characters it needs, the font shows which
+  ones those were;
+- everything inside a removed form XObject: its text, paths, images and nested forms;
+- patterns, also one you replaced with ``setFillColor()``, and soft masks, with any text in them;
+- content mark parameters kept in ``/Resources``, which can hold the text again as ``ActualText``.
+
+Removed images also stay in memory until PHP frees the document.
+
+**Objects on a page.**
+   When you open a file and remove an image, a text or a form XObject from a page, or replace an image
+   there, the next save leaves the old data out. If another page shares the ``/Resources``, the data
+   stays until you edit that page too. Content mark parameters kept in the page's ``/Resources``
+   always stay.
+
+**Getting the data out.**
+   Follow all of these steps to get a removed image, font or form XObject out of the file:
+
+   1. Call ``clearAppearance()``, even if you want to ``remove()`` the annotation. Without it, a
+      pop-up that belongs to the annotation can keep the data.
+   2. Get the annotation again and append new objects for what you want to keep, or call ``remove()``.
+   3. Edit every page, since the pages' ``/Resources`` can list the data too. An object that draws
+      nothing is enough. Leave it on the page: if you remove it again, PDFium may not rewrite an empty
+      page.
+
+      .. code-block:: php
+
+         foreach ($doc->pages() as $page) {
+             $page->insertObject(PathObject::fromRect(new Rect(0, 0, 1, 1)));
+         }
+
+   4. Save without ``incremental: true``, which keeps the old data.
+   5. If you added the removed image, font or form XObject after you opened the ``Document``, open the
+      saved file and save it again, also without ``incremental: true``. The first file can still
+      contain the data.
+
+   Step 3 rewrites every page, with the losses listed in :ref:`page-write-back`, and can make
+   :ref:`images and text in other annotations disappear <appearance-resources>`. When a page holds
+   content PDFium cannot write, saving throws ``UnsupportedException``.
+
+**What the steps leave.**
+   - Data that something else in the document uses, such as the same image or font on a page.
+   - Data in a ``/Resources``, or in one of its dictionaries such as ``/XObject``, that another
+     annotation's appearance or a form XObject on a page shares, even if neither draws it.
+   - Patterns, colour profiles and content mark parameters listed in a page's ``/Resources``, where a
+     stamp from another tool can keep them.
+
+   PDFium cannot tell you whether the data is gone. If it must not leak, check the saved file with
+   another tool, or build a new document from rendered pages with ``Document::fromImages()``. That
+   document contains only pictures of the pages, without text or annotations.
 
 
 .. _forms:
@@ -1430,7 +1700,8 @@ images, shadings and form XObjects. They give a bounding box, a transformation m
 line style, tiling patterns, clip paths, transparency and the content marks they sit in, and can
 be edited. You can also create paths, images and text with
 :php:class:`PathObject <Pdfium\\PathObject>`, :php:class:`ImageObject <Pdfium\\ImageObject>` and
-:php:class:`TextObject <Pdfium\\TextObject>`.
+:php:class:`TextObject <Pdfium\\TextObject>`. Annotations have page objects too; see
+:ref:`annotation-objects` for what differs there.
 
 **Coordinates.**
    An object on the page reports its bounds in page space, in points (see :ref:`text-positions`). A
@@ -1510,7 +1781,8 @@ be edited. You can also create paths, images and text with
    - A ``Font`` from ``font()`` stays valid after its ``TextObject`` is removed and unset. While
      attached, it throws ``PdfiumException`` once its page is deleted, clipped or flattened or its
      position is unknown. It also throws if inserting its text object (or an enclosing form XObject)
-     failed.
+     failed. The font of an annotation's text works as long as :ref:`its object
+     <annotation-objects>`.
 
 **Paths.**
    ``PathObject::segments()`` returns logical :php:class:`PathSegment <Pdfium\\PathSegment>`
@@ -1581,9 +1853,8 @@ be edited. You can also create paths, images and text with
      writing the page back drops it (see :ref:`page-write-back`). On the live ``Page``, the object
      keeps its ``isActive()`` state afterwards, because the extension hides active empty images
      only during each render call.
-   - ``setBitmap()``, ``loadJpegString()`` and ``loadJpegFile()`` keep the object's matrix and
-     invalidate PDFium's cached copies of a shared image XObject on every loaded page in the
-     document.
+   - ``setBitmap()``, ``loadJpegString()`` and ``loadJpegFile()`` keep the object's matrix. See
+     **Shared images** below for images used in several places.
    - ``loadJpegString()``, ``loadJpegFile()`` and JPEG paths in
      :php:meth:`Document::fromImages <Pdfium\\Document::fromImages>` embed bytes as
      ``/DCTDecode`` without re-encoding and without ``Bitmap``'s 100,000,000-pixel ceiling.
@@ -1594,6 +1865,17 @@ be edited. You can also create paths, images and text with
      validation, so PDFium may store or ignore it. When PDFium ignores it, an existing image is
      left unchanged, while an empty object or ``Document::fromImages()`` throws
      ``FormatException``.
+
+.. _shared-images:
+
+**Shared images.**
+   PDFium keeps an image from the file once, even when several pages or annotations use it. When you
+   replace it with ``setBitmap()``, ``loadJpegString()`` or ``loadJpegFile()``, all of them draw the
+   new image at once.
+
+   In the saved file, the others can still have the old image, even when you edit them for another
+   reason. To replace it everywhere, do so through an object of each page and of each annotation, and
+   call ``updateObject()`` on the annotations.
 
 **Clip paths.**
    ``PageObject::clipPaths()`` returns the clip paths applied to an object, each as a list of
@@ -1633,6 +1915,7 @@ be edited. You can also create paths, images and text with
      before keeps its old keys. Work with the objects, not the indexes.
    - Removing a text object or a form XObject puts the page's text pages out of date.
    - A removed object is freed with its last PHP reference: keep it if you want to insert it again.
+   - Removed data can stay in the saved file; see :ref:`removed-annotation-data`.
 
 **Lifetime.**
    An object on a page keeps its page and document alive; a removed object or a newly created
@@ -1687,13 +1970,28 @@ structure tree.
    for every page, even if you delete the page you edited.
 
    PDFium saves such a mark by its list's name only, and each page or form XObject has its own
-   names. If you put the mark on another page with ``addExistingMark()``, move its object there, or
-   share it from inside a ``FormXObject``, the next save can damage it:
+   names. If you put the mark on another page with ``addExistingMark()``, move its object there or
+   into an annotation there, or share it from inside a ``FormXObject``, the next save can damage it:
 
    - if the new page does not have the name, the mark is lost;
    - if the name means another list there, the mark gets that list's parameters.
 
-   Use ``addMark()`` and ``setParam()`` there instead.
+   An annotation from another tool can have its own names too, even on the same page.
+
+   In all these places, add a new mark with ``addMark()`` and ``setParam()`` instead.
+
+.. _moving-content-marks:
+
+.. warning::
+
+   Moving an object to another page, or into an annotation, can make hidden content visible. The
+   ``OC`` mark that puts an object on a layer always uses a named property list, so the move can
+   lose it. The object then shows in the saved file or, in an annotation, at once. Before you move
+   an object, look for a mark named ``OC`` in ``marks()``. If there is one, use only the two moves
+   below.
+
+   These two moves keep the marks: within the same page, and into an annotation on that page whose
+   appearance ``appendObject()`` made.
 
 **Text.**
    ``setParam()`` stores a string's bytes as they are, and ``params()`` reads them back as UTF-8.
@@ -1819,7 +2117,10 @@ rewritten.
      flatness;
    - inline font dictionaries in the page's resources: their text falls back to a standard or
      substitute font;
-   - pattern colours, font, spacing and render mode that a form XObject inherits from the page.
+   - pattern colours, font, spacing and render mode that a form XObject inherits from the page;
+   - images, fonts and opacity that a form XObject or an annotation's appearance takes from the page's
+     ``/Resources``, having none of its own; see :ref:`the warning for annotations
+     <appearance-resources>`.
 
    To keep such content, do not edit its page.
 
@@ -2042,7 +2343,7 @@ Rough memory needed:
    * - ``movePages()``
      - 12 bytes per index moved.
    * - ``annotations()``
-     - About 120 bytes per annotation.
+     - About 150 bytes per annotation.
    * - ``Annotation::quadPoints()``
      - About 256 bytes per quad.
    * - ``Annotation::vertices()``, ``inkStrokes()``
@@ -2056,7 +2357,7 @@ Rough memory needed:
      - About 100 bytes per annotation on the page.
    * - ``FormField::options()``
      - About 150 bytes per option and 5 bytes per character of the labels.
-   * - ``Page::objects()``, ``FormXObject::objects()``
+   * - ``Page::objects()``, ``FormXObject::objects()``, ``Annotation::objects()``
      - About 200 bytes per object.
    * - ``TextObject::text()``
      - About 2.5× the UTF-16LE byte length of the text object's string (5 bytes per UTF-16 code
@@ -2078,8 +2379,8 @@ Rough memory needed:
    * - ``PathObject::segments()``, ``PageObject::clipPaths()``, ``Font::glyphPath()``
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
-   * - ``Page::insertObject()``
-     - About 40 bytes per slot when inserting a newly created ``PathObject``, ``ImageObject`` or
+   * - ``Page::insertObject()``, ``Annotation::appendObject()``
+     - About 40 bytes per slot when adding a newly created ``PathObject``, ``ImageObject`` or
        ``TextObject`` grows the document's object table.
    * - ``TextObject::setText()``
      - 2 bytes per UTF-16 code unit.
