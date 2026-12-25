@@ -365,6 +365,15 @@ function objects_pdf(string $content, array $xobjects = [], string $resources = 
     return page_pdf(612, 792, $content, $resources, $extra);
 }
 
+function mark_calls(Pdfium\ContentMark $m): array
+{
+    return [
+        'name' => fn() => $m->name(),
+        'params' => fn() => $m->params(),
+        'blobParam' => fn() => $m->blobParam('S'),
+    ];
+}
+
 function image_xobject(
     string $data = "\xff\x00\x00",
     int $w = 1,

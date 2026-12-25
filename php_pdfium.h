@@ -156,6 +156,11 @@ typedef struct {
 	zend_object std;
 } pdfium_font;
 typedef struct {
+	pdfium_object_record *rec;
+	FPDF_PAGEOBJECTMARK mark;
+	zend_object std;
+} pdfium_content_mark;
+typedef struct {
 	pdfium_page_handle *ph;
 	FPDF_ANNOTATION annot;
 	uint64_t removals;
@@ -308,6 +313,11 @@ static inline pdfium_page_object *pdfium_page_object_from_obj(zend_object *obj)
 static inline pdfium_font *pdfium_font_from_obj(zend_object *obj)
 {
 	return (pdfium_font *) ((char *) obj - XtOffsetOf(pdfium_font, std));
+}
+
+static inline pdfium_content_mark *pdfium_content_mark_from_obj(zend_object *obj)
+{
+	return (pdfium_content_mark *) ((char *) obj - XtOffsetOf(pdfium_content_mark, std));
 }
 
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
@@ -465,6 +475,7 @@ void pdfium_font_free_obj(zend_object *obj);
 void pdfium_font_init(zval *out, pdfium_doc_handle *h, FPDF_FONT font, pdfium_object_record *rec);
 FPDF_FONT pdfium_font_enter(zval *self);
 bool pdfium_font_size_arg(double size, uint32_t arg, float *out);
+void pdfium_content_mark_free_obj(zend_object *obj);
 void pdfium_uncreated_throw(const zend_object *obj);
 pdfium_object_record *pdfium_page_object_enter(zval *self);
 bool pdfium_object_record_enter(pdfium_object_record *r, const char *noun, const char *owner);
@@ -486,7 +497,6 @@ pdfium_page_handle *pdfium_object_record_page(const pdfium_object_record *r);
 void pdfium_object_record_detach(pdfium_object_record *r);
 void pdfium_object_record_attach(pdfium_object_record *r, pdfium_page_handle *ph);
 void pdfium_object_record_forget(pdfium_object_record *r);
-bool pdfium_page_object_slots_match(void);
 bool pdfium_path_slots_match(void);
 typedef FPDF_PATHSEGMENT (*pdfium_segment_getter)(const void *ctx, int index);
 const char *pdfium_path_segments_fill(zval *return_value, pdfium_segment_getter get, const void *ctx, int raw_count,

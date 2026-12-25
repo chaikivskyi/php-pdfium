@@ -1227,28 +1227,52 @@ final readonly class JavaScript
 }
 
 /**
- * One content mark, from PageObject::marks().
+ * A content mark on a PageObject, from PageObject::marks(). It keeps the object alive, and becomes
+ * unusable once the object's page is deleted, clipped or flattened.
+ *
+ * @strict-properties
+ * @not-serializable
  */
-final readonly class ContentMark
+final class ContentMark
 {
+    private function __construct() {}
+
     /**
      * The mark's tag, such as "Span" or "Artifact", as UTF-8.
-     */
-    public string $name;
-    /**
-     * The mark's parameters by key, in PDFium's sorted key order. A string reads as UTF-8. A whole
-     * number in the 32-bit range reads as int, except 2147483647, which PDFium cannot tell from
-     * 2147483648.0, so it reads as that. Any other number reads as a float with 32-bit precision,
-     * but one outside the 32-bit range written without a decimal point reads as a wrapped int or
-     * 0. A name, boolean, array or dictionary reads as null, because PDFium cannot read it. PDFium
-     * never reports a blob. A parameter with an empty key is left out; a key that is not valid
-     * UTF-8 may be left out, or kept cut short with a null value.
      *
-     * @var array<int|string, int|float|string|null>
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public array $params;
+    public function name(): string {}
 
-    private function __construct() {}
+    /**
+     * The mark's parameters by key, in PDFium's sorted key order. A string reads as UTF-8; use
+     * blobParam() for UTF-16 text or raw bytes, which read wrongly here. A whole number in the
+     * 32-bit range reads as int, except 2147483647, which PDFium cannot tell from 2147483648.0, so
+     * it reads as that. Any other number reads as a float with 32-bit precision, but one outside
+     * the 32-bit range written without a decimal point reads as a wrapped int or 0. A name,
+     * boolean, array, dictionary or indirect reference reads as null, because PDFium cannot read
+     * it. A parameter with an empty key is left out; a key that is not valid UTF-8 may be left out,
+     * or kept cut short with a null value.
+     *
+     * @return array<int|string, int|float|string|null>
+     * @throws MemoryException when the parameters would not fit under memory_limit
+     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function params(): array {}
+
+    /**
+     * The raw bytes of a string parameter; null when there is no such parameter, or it is not a
+     * string or is an indirect reference.
+     *
+     * @throws \ValueError when $key contains a null byte
+     * @throws MemoryException when the bytes would not fit under memory_limit
+     * @throws PdfiumException when its object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function blobParam(string $key): ?string {}
 }
 
 /**
@@ -3361,6 +3385,15 @@ abstract class PageObject
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function marks(): array {}
+
+    /**
+     * The object's marked-content ID (MCID), from the outermost mark that has one; null when none
+     * has.
+     *
+     * @throws PdfiumException when the object is gone: its page was deleted, clipped or flattened, or its position is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function markedContentId(): ?int {}
 
     /**
      * The clip paths applied to the object, each as a list of PathSegment values; empty when
