@@ -25,8 +25,9 @@ others as follows:
    * - :php:class:`Rect`
      - Create it with ``new`` and pass it to :php:meth:`TextPage::textIn`,
        :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`,
-       :php:meth:`Page::clip`, :php:meth:`PathObject::fromRect`, :php:meth:`Annotation::setRect`,
-       :php:meth:`Matrix::applyToRect` or a box setter such as :php:meth:`Page::setCropBox`.
+       :php:meth:`Page::clip`, :php:meth:`Page::transform`, :php:meth:`PathObject::fromRect`,
+       :php:meth:`Annotation::setRect`, :php:meth:`Matrix::applyToRect` or a box setter such as
+       :php:meth:`Page::setCropBox`.
    * - :php:class:`Quad`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addQuadPoints` and
        :php:meth:`Annotation::setQuadPoints`.
@@ -51,9 +52,10 @@ others as follows:
        :php:meth:`Page::render`.
    * - :php:class:`Matrix`
      - Create it with ``new`` or :php:meth:`Matrix::identity` to pass to
-       :php:meth:`Page::renderWithMatrix`, :php:meth:`PageObject::setMatrix`,
-       :php:meth:`PageObject::transform` or :php:meth:`PageObject::transformClipPath`, or read
-       :php:attr:`Char::matrix <Char::$matrix>` or :php:meth:`PageObject::matrix`.
+       :php:meth:`Page::renderWithMatrix`, :php:meth:`Page::transform`, :php:meth:`Page::stamp`,
+       :php:meth:`PageObject::setMatrix`, :php:meth:`PageObject::transform` or
+       :php:meth:`PageObject::transformClipPath`, or read :php:attr:`Char::matrix <Char::$matrix>`
+       or :php:meth:`PageObject::matrix`.
    * - :php:class:`PathObject`
      - Create a detached path with :php:meth:`PathObject::create` or
        :php:meth:`PathObject::fromRect` and insert it with :php:meth:`Page::insertObject`, or get
@@ -70,6 +72,9 @@ others as follows:
      - Create detached text with :php:meth:`TextObject::create`, fill it with
        :php:meth:`TextObject::setText`, and insert it with :php:meth:`Page::insertObject`, or get
        existing ones from a page.
+   * - :php:class:`PageXObject`
+     - Copy a page into a document with :php:meth:`PageXObject::fromPage`, then draw it with
+       :php:meth:`Page::stamp`.
    * - Everything else
      - Get it from the document.
 
@@ -83,8 +88,8 @@ Cloning and serialising:
      - Clone and serialise
    * - :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
        :php:class:`Bitmap`, :php:class:`Attachment`, :php:class:`Annotation`,
-       :php:class:`FormField`, :php:class:`Font`, :php:class:`ContentMark` and
-       :php:class:`PageObject` (and its subclasses)
+       :php:class:`FormField`, :php:class:`Font`, :php:class:`ContentMark`,
+       :php:class:`PageXObject` and :php:class:`PageObject` (and its subclasses)
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`ColorScheme`,
@@ -1008,7 +1013,7 @@ Pages
    :php:exc:`PdfiumException`; see :ref:`page-editing`.
 
    Only one of several ``Page``\ s for a page can edit its objects, and listing them throws once
-   another clips or flattens the page; see :ref:`page-copies`.
+   another clips, transforms or flattens the page; see :ref:`page-copies`.
 
    .. php:method:: index() -> int
 
@@ -1449,7 +1454,7 @@ Pages
       :rtype: int
       :throws FormatException: PDFium cannot read the page's object list.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
-         or it was clipped or flattened through another ``Page`` sharing its copy.
+         or it was clipped, transformed or flattened through another ``Page`` sharing its copy.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: objects() -> array
@@ -1468,7 +1473,7 @@ Pages
       :throws FormatException: PDFium cannot read the page's object list.
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
-         or it was clipped or flattened through another ``Page`` sharing its copy.
+         or it was clipped, transformed or flattened through another ``Page`` sharing its copy.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: object(int $index) -> PageObject
@@ -1480,7 +1485,7 @@ Pages
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the page's object list or the object.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
-         or it was clipped or flattened through another ``Page`` sharing its copy.
+         or it was clipped, transformed or flattened through another ``Page`` sharing its copy.
       :throws MemoryException: The object would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1506,9 +1511,10 @@ Pages
    .. php:method:: insertObject(PageObject $object, ?int $index = null) -> void
 
       Puts a detached object (a removed object from any page of this document, or a newly created
-      :php:class:`PathObject`, :php:class:`ImageObject` or :php:class:`TextObject`) on this page at
-      ``$index`` in drawing order. Later objects move up one index. A newly created ``PathObject``
-      becomes bound to this document once inserted; the other two already are bound to theirs.
+      :php:class:`PathObject`, :php:class:`ImageObject`, :php:class:`TextObject` or
+      :php:class:`FormXObject`) on this page at ``$index`` in drawing order. Later objects move up
+      one index. A newly created ``PathObject`` becomes bound to this document once inserted; the
+      others already are bound to theirs.
 
       :param PageObject $object: A detached object: :php:meth:`PageObject::isDetached` is
          ``true``.
@@ -1542,6 +1548,53 @@ Pages
       :throws FormatException: PDFium cannot load the clipped page again; every later call on this
          ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
          :php:meth:`Document::page`.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: transform(?Matrix $matrix = null, ?Rect $clip = null, bool $annotations = false) -> void
+
+      Transforms the page's content by ``$matrix`` in place, clips it to ``$clip``, or both. The
+      page keeps its size; change it with :php:meth:`setMediaBox` and the other box setters. Objects
+      listed before the call then throw, as after :php:meth:`clip`, and a :php:class:`TextPage`
+      taken before it keeps the old positions. See :ref:`stamping`.
+
+      .. code-block:: php
+
+         $half = new Pdfium\Matrix(0.5, 0, 0, 0.5, 0, 0);
+         $page->transform($half, new Pdfium\Rect(0, 0, 306, 396), annotations: true);
+
+      :param ?Matrix $matrix: The matrix to apply, or ``null`` to only clip.
+      :param ?Rect $clip: Clipping rectangle in points, in the page's space after the transform, or
+         ``null`` for no clip.
+      :param bool $annotations: Also move annotations and form fields by ``$matrix``. PDFium moves
+         only their rectangles; see :ref:`stamping`.
+      :throws \\ValueError: Both ``$matrix`` and ``$clip`` are ``null``; a value of ``$matrix`` is
+         unset, not finite or outside 32-bit float range; or ``$clip`` is not a rectangle that
+         :php:meth:`clip` takes.
+      :throws UnsupportedException: The page was edited and holds
+         :ref:`refused content <page-write-back>`.
+      :throws PdfiumException: The page cannot be written back, another ``Page`` refuses the edit
+         (see :ref:`page-copies`), or the page was deleted or its position is unknown.
+      :throws FormatException: PDFium cannot load the transformed page again; every later call on
+         this ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
+         :php:meth:`Document::page`.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: stamp(PageXObject $xObject, ?Matrix $matrix = null, bool $under = false) -> FormXObject
+
+      Draws a copied page over the page's content, or below it, and returns the new form object,
+      which you can edit or remove like any other. See :ref:`stamping`.
+
+      :param PageXObject $xObject: The page to draw, copied into this page's document.
+      :param ?Matrix $matrix: Where to draw it. ``null`` puts its bottom left corner at the origin,
+         in its own size.
+      :param bool $under: Draw it below the existing content.
+      :rtype: FormXObject
+      :throws \\ValueError: ``$xObject`` belongs to another document, or a value of ``$matrix`` is
+         unset, not finite or outside 32-bit float range.
+      :throws MemoryException: PDFium cannot create the form object, or the document's object table
+         would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit, or
+         another ``Page`` refuses the edit (see :ref:`page-copies`).
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Forms
@@ -1662,9 +1715,10 @@ Page objects
    :php:meth:`Page::removeObject`, :php:meth:`TextPage::textObject`,
    :php:meth:`FormXObject::objects`, :php:meth:`FormXObject::object`,
    :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
-   :php:meth:`ImageObject::create` or :php:meth:`TextObject::create`. It is abstract: ``new``
-   does not work, and an object is one of the six subclasses below. See
-   :ref:`page-objects` for what an object keeps alive.
+   :php:meth:`ImageObject::create`, :php:meth:`TextObject::create`,
+   :php:meth:`PageXObject::toFormObject` or :php:meth:`Page::stamp`. It is abstract: ``new`` does
+   not work, and an object is one of the six subclasses below. See :ref:`page-objects` for what an
+   object keeps alive.
 
    Each call that lists objects returns new ones, so two objects for the same content are not
    ``===`` or ``==``; compare what they read, such as :php:meth:`bounds`.
@@ -1672,12 +1726,13 @@ Page objects
    Edits reach the file when the page is written back, which can lose content or convert colours;
    see :ref:`page-write-back`. Objects inside a :php:class:`FormXObject` cannot be edited. An edit
    throws :php:exc:`PdfiumException` while another ``Page`` holds edits to the page, or once
-   another ``Page`` wrote, clipped or flattened it; see :ref:`page-copies`.
+   another ``Page`` wrote, clipped, transformed or flattened it; see :ref:`page-copies`.
 
    It follows its page when pages are moved, added or deleted. Once the object is gone, every
    method throws :php:exc:`PdfiumException`. It is gone when its page is deleted, its position is
-   unknown after a failed edit, its page is clipped or flattened through the :php:class:`Page`
-   that listed it (or one sharing its copy), or PDFium failed to insert it. See :ref:`page-objects`.
+   unknown after a failed edit, its page is clipped, transformed or flattened through the
+   :php:class:`Page` that listed it (or one sharing its copy), or PDFium failed to insert it. See
+   :ref:`page-objects`.
 
    Objects from :php:meth:`Annotation::objects` have their own rules for writing changes and for how
    long they work; see :ref:`annotation-objects`.
@@ -1941,8 +1996,8 @@ Page objects
 
       Returns whether the object is detached: newly created (:php:meth:`PathObject::create`,
       :php:meth:`PathObject::fromRect`, :php:meth:`ImageObject::create`,
-      :php:meth:`TextObject::create`) or removed (:php:meth:`remove`,
-      :php:meth:`Page::removeObject`) and not inserted onto a page.
+      :php:meth:`TextObject::create`, :php:meth:`PageXObject::toFormObject`) or removed
+      (:php:meth:`remove`, :php:meth:`Page::removeObject`) and not inserted onto a page.
 
       :rtype: bool
       :throws PdfiumException: The object is gone.
@@ -2835,6 +2890,40 @@ Page objects
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
+.. php:class:: PageXObject
+
+   A page copied into a document for reuse, such as a letterhead or a watermark. See
+   :ref:`stamping`.
+
+   .. php:staticmethod:: fromPage(Document $document, Document $source, int $index, bool $removeSecurity = false) -> PageXObject
+
+      Copies a page into ``$document``, without its annotations and form fields. Edits to the page
+      are written back first.
+
+      :param Document $document: The document to copy the page into.
+      :param Document $source: The document to copy it from; may be ``$document``.
+      :param int $index: The page's index in ``$source``, from ``0``.
+      :param bool $removeSecurity: Must be ``true`` when ``$source`` is another, encrypted document,
+         because the copy leaves its encryption.
+      :rtype: PageXObject
+      :throws \\ValueError: ``$index`` is outside ``0..$source->pageCount()-1``.
+      :throws UnsupportedException: ``$source`` is another, encrypted document and
+         ``$removeSecurity`` is ``false``, or the page was edited and holds
+         :ref:`refused content <page-write-back>`.
+      :throws FormatException: ``$source`` was opened lazily and its file could not be read in full.
+      :throws PdfiumException: PDFium cannot copy the page or write its edits.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: toFormObject() -> FormXObject
+
+      Returns a new detached form object that draws the page, for :php:meth:`Page::insertObject`. It
+      stays usable after the ``PageXObject`` is gone.
+
+      :rtype: FormXObject
+      :throws MemoryException: PDFium cannot create the form object.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+
 .. php:class:: LineJoin
 
    An enum of join styles between stroked line segments for :php:meth:`PageObject::lineJoin` and
@@ -3073,9 +3162,9 @@ Text
 
    Once a text object or form XObject is removed through its :php:class:`Page` or one sharing its
    copy, the text page is out of date: every method throws :php:exc:`PdfiumException`. Call
-   :php:meth:`Page::textPage` again. After :php:meth:`Page::clip` or :php:meth:`Page::flatten` on
-   that :php:class:`Page` (or one sharing its copy), :php:meth:`textObject` also throws
-   :php:exc:`PdfiumException` (see :ref:`page-copies`).
+   :php:meth:`Page::textPage` again. After :php:meth:`Page::clip`, :php:meth:`Page::transform` or
+   :php:meth:`Page::flatten` on that :php:class:`Page` (or one sharing its copy),
+   :php:meth:`textObject` also throws :php:exc:`PdfiumException` (see :ref:`page-copies`).
 
    .. php:method:: text() -> string
 
@@ -3158,9 +3247,10 @@ Text
       :throws MemoryException: The object wrapper or record table would not fit under
          ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
-         it was replaced by :php:meth:`Page::clip` or :php:meth:`Page::flatten` through its
-         :php:class:`Page` (or one sharing its copy; see :ref:`page-copies`), or a text object or
-         form XObject was removed since :php:meth:`Page::textPage` was called.
+         it was replaced by :php:meth:`Page::clip`, :php:meth:`Page::transform` or
+         :php:meth:`Page::flatten` through its :php:class:`Page` (or one sharing its copy; see
+         :ref:`page-copies`), or a text object or form XObject was removed since
+         :php:meth:`Page::textPage` was called.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textIn(Rect $rect) -> string
@@ -5201,11 +5291,12 @@ Geometry and colour
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Page::clip`,
-   :php:meth:`PathObject::fromRect`, :php:meth:`Annotation::setRect`,
+   :php:meth:`Page::transform`, :php:meth:`PathObject::fromRect`, :php:meth:`Annotation::setRect`,
    :php:meth:`Matrix::applyToRect` or a box setter such as :php:meth:`Page::setCropBox`.
 
-   The box setters and :php:meth:`Page::clip` need ``left`` less than ``right`` and ``bottom``
-   less than ``top``; the constructor and :php:meth:`PathObject::fromRect` also accept them equal.
+   The box setters, :php:meth:`Page::clip` and :php:meth:`Page::transform` need ``left`` less than
+   ``right`` and ``bottom`` less than ``top``; the constructor and :php:meth:`PathObject::fromRect`
+   also accept them equal.
 
    .. php:method:: __construct(float $left, float $bottom, float $right, float $top)
 
@@ -5519,10 +5610,10 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      :php:class:`FormField`, an attached :php:class:`Font` or a :php:class:`PageObject` whose page
      was deleted or whose position is unknown after a failed edit;
    - by a page's own :php:class:`PageObject` or its attached :php:class:`Font` once the page is
-     clipped or flattened through the :php:class:`Page` that owns it (or one sharing its copy), by
-     :php:meth:`TextPage::textObject` on a :php:class:`TextPage` from that :php:class:`Page` (or
-     one sharing its copy), and by listing, removing or inserting objects on a copy sharing that
-     page;
+     clipped, transformed or flattened through the :php:class:`Page` that owns it (or one sharing its
+     copy), by :php:meth:`TextPage::textObject` on a :php:class:`TextPage` from that
+     :php:class:`Page` (or one sharing its copy), and by listing, removing or inserting objects on a
+     copy sharing that page;
    - by :php:meth:`Annotation::appendObject`, :php:meth:`Annotation::updateObject` and
      :php:meth:`Annotation::removeObject` when the appearance changed since the annotation's objects
      were read (see :ref:`annotation-objects`);
@@ -5580,8 +5671,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
      JPEG that fails validation or cannot be loaded by PDFium (or, for ``loadJpegFile()``, an empty
      file or one of 2 GiB or more);
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
-     whose file could not be read in full, insert pages from or into one, or call
-     ``trailerEnds()`` or ``isLinearized()`` on one;
+     whose file could not be read in full, insert pages from or into one, copy a page from one with
+     :php:meth:`PageXObject::fromPage`, or call ``trailerEnds()`` or ``isLinearized()`` on one;
    - :php:meth:`Document::findBookmark` meets an outline nested deeper than 100 levels.
 
 .. php:exception:: PasswordException
@@ -5594,8 +5685,8 @@ throws ``\ArithmeticError``. Everything else throws one of these:
 
    - the document uses encryption PDFium does not support;
    - :php:meth:`Document::extractPages`, :php:meth:`Document::insertPages`,
-     :php:meth:`Document::merge` or :php:meth:`Document::nUp` gets an encrypted document without
-     ``removeSecurity: true``;
+     :php:meth:`Document::merge`, :php:meth:`Document::nUp` or :php:meth:`PageXObject::fromPage`
+     gets an encrypted document without ``removeSecurity: true``;
    - :php:meth:`Page::addAnnotation` gets a type PDFium cannot create;
    - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper;
    - you edit an object inside a :php:class:`FormXObject`, or its content marks;
@@ -5612,16 +5703,17 @@ throws ``\ArithmeticError``. Everything else throws one of these:
    The operation would go over ``memory_limit``. Thrown instead of PHP's fatal out-of-memory error.
    See :ref:`memory-limit`.
 
-   Also thrown when PDFium cannot create a document, a page, a path, image or text object, a bitmap
-   wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode size
-   overflows; raising ``memory_limit`` does not help then.
+   Also thrown when PDFium cannot create a document, a page, a path, image, text or form object, a
+   bitmap wrapper or a clip path, or when ``libpng`` fails to allocate its reader or a JPEG decode
+   size overflows; raising ``memory_limit`` does not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
    :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
    :php:meth:`Document::insertPages` when it copies pages within one document,
    :php:meth:`PathObject::create`, :php:meth:`PathObject::fromRect`,
    :php:meth:`ImageObject::create`, :php:meth:`ImageObject::setBitmap`,
-   :php:meth:`TextObject::create`, :php:meth:`Page::clip`, :php:meth:`Bitmap::fromPngString`,
+   :php:meth:`TextObject::create`, :php:meth:`PageXObject::toFormObject`, :php:meth:`Page::stamp`,
+   :php:meth:`Page::clip`, :php:meth:`Bitmap::fromPngString`,
    :php:meth:`Bitmap::fromPngFile`, :php:meth:`Bitmap::fromJpegString` and
    :php:meth:`Bitmap::fromJpegFile`.
 

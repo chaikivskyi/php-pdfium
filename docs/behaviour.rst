@@ -15,7 +15,8 @@ alive:
   :php:class:`PageIterator <Pdfium\\PageIterator>`, :php:class:`Attachment <Pdfium\\Attachment>`,
   :php:class:`Annotation <Pdfium\\Annotation>`, :php:class:`FormField <Pdfium\\FormField>`,
   :php:class:`PageObject <Pdfium\\PageObject>`, :php:class:`ContentMark <Pdfium\\ContentMark>` or
-  :php:class:`Font <Pdfium\\Font>` from it.
+  :php:class:`Font <Pdfium\\Font>` from it;
+- any :php:class:`PageXObject <Pdfium\\PageXObject>` copied into it.
 
 A ``TextPage``, ``Annotation``, ``FormField`` or ``PageObject`` also keeps its page loaded. A
 ``ContentMark`` keeps its page object alive. A ``Font`` from
@@ -31,11 +32,12 @@ These do **not** keep a document alive:
 
 - a :php:class:`Bitmap <Pdfium\\Bitmap>` rendered from one of its pages;
 - a document made from it with ``extractPages()``, ``merge()`` or ``nUp()``, or a document you
-  copied its pages into with ``insertPages()``. These copy the pages, so you can free the source
-  right away.
+  copied its pages into with ``insertPages()`` or ``PageXObject::fromPage()``. These copy the pages,
+  so you can free the source right away.
 
 To free a document early, ``unset()`` it and every page, text page, iterator, attachment,
-annotation, form field, page object, content mark and font you took from it.
+annotation, form field, page object, content mark and font you took from it, and every
+``PageXObject`` you copied into it.
 
 
 .. _pdfium-defaults:
@@ -45,15 +47,15 @@ PDFium defaults
 
 The extension follows PDFium and adds few rules of its own:
 
-- ``extractPages()``, ``insertPages()``, ``merge()`` and ``nUp()`` refuse an encrypted source
-  unless you pass ``removeSecurity: true`` (below).
+- ``extractPages()``, ``insertPages()``, ``merge()``, ``nUp()`` and ``PageXObject::fromPage()``
+  refuse an encrypted source unless you pass ``removeSecurity: true`` (below).
 - ``setLanguage()``, ``addAttachment()``, ``Annotation::setAttachment()`` and
   ``Attachment::setDescription()`` refuse a few values PDFium would read back wrongly; see
   :ref:`accessibility`.
 - For a document from ``fromFile(lazy: true)``, a save never overwrites its file in place.
 - If reading a lazy document's file fails partway, ``save()``, ``toString()``, ``extractPages()``,
-  ``insertPages()``, ``merge()`` and ``nUp()`` throw :php:exc:`Pdfium\\FormatException`; see
-  :ref:`large-files`.
+  ``insertPages()``, ``merge()``, ``nUp()`` and ``PageXObject::fromPage()`` throw
+  :php:exc:`Pdfium\\FormatException`; see :ref:`large-files`.
 
 **In-memory edits.**
    Every mutating method (page edits, attachments, language, annotations, form filling and
@@ -83,9 +85,9 @@ The extension follows PDFium and adds few rules of its own:
    ``removeSecurity: true``; the result is an ordinary unencrypted document. This applies whether
    you opened the source with a user password or it only has an owner password.
 
-   ``insertPages()`` does the same when the source is another, encrypted document, because the
-   source's password no longer protects the copied pages. They take the encryption of the document
-   they land in, if it has any.
+   ``insertPages()`` and ``PageXObject::fromPage()`` do the same when the source is another,
+   encrypted document, because the source's password no longer protects the copied pages. They take
+   the encryption of the document they land in, if it has any.
 
 .. _copied-pages:
 
@@ -494,6 +496,7 @@ against about 140 MB when loaded whole. Linearising the file ("fast web view") m
    throws the same when either its source or target had a read failure; if only the source failed,
    it first removes any pages already copied into the intact target. If the target failed, its page
    order may be left undefined, as after a :ref:`failed edit <failed-edits>`.
+   ``PageXObject::fromPage()`` throws it when its source had a read failure.
 
 
 .. _fonts:
@@ -705,8 +708,9 @@ work too.
 
 **Fonts shared with other content.**
    When a page's own text and a form XObject, annotation appearance or tiling pattern use one newly
-   loaded font, PDFium keeps only the glyphs the page's own text needs. The rest of the text loses
-   its glyphs. For an annotation, load the font a second time; see :ref:`annotation-objects`.
+   loaded font, or one that came in with ``PageXObject::fromPage()``, PDFium keeps only the glyphs
+   the page's own text needs. The rest of the text loses its glyphs. For an annotation, load the
+   font a second time; see :ref:`annotation-objects`.
 
 **Stamping again.**
    If you embedded a subset with ``cid: false``, load the font with ``cid: true`` the next time you
@@ -1362,9 +1366,9 @@ of annotation. ``objectCount()`` and ``object()`` work as they do on a page. In 
 **Position and size.**
    An appearance made by ``appendObject()`` or ``setAppearance()`` uses page coordinates and covers
    the rectangle the annotation has at that moment. Objects outside it are not drawn, so set the
-   rectangle first. A later ``setRect()`` stretches the drawing, including objects you append after
-   it. To start over in the new rectangle, call ``clearAppearance()``, get the annotation again and
-   append new objects.
+   rectangle first. A later ``setRect()``, or ``Page::transform()`` with ``annotations: true``,
+   stretches the drawing, including objects you append after it. To start over in the new rectangle,
+   call ``clearAppearance()``, get the annotation again and append new objects.
 
    An appearance from another tool has its own coordinates, which often start at ``0, 0``.
    ``objects()`` reports positions in them, and an appended object must use them too. If the
@@ -1489,8 +1493,8 @@ of annotation. ``objectCount()`` and ``object()`` work as they do on a page. In 
 
 **Lifetime.**
    An annotation's object keeps its annotation, page and document open. It keeps working after
-   ``Page::clip()``, unlike the page's own objects. It throws ``PdfiumException`` once you remove its
-   annotation, or flatten or delete the page.
+   ``Page::clip()`` and ``Page::transform()``, unlike the page's own objects. It throws
+   ``PdfiumException`` once you remove its annotation, or flatten or delete the page.
 
    ``removeObject()`` destroys the object, so you cannot insert it elsewhere.
 
@@ -1779,10 +1783,10 @@ be edited. You can also create paths, images and text with
    - ``Font::glyphWidth()`` and ``Font::glyphPath()`` take a single valid UTF-8 character. PDFium
      maps it as a Unicode code point rather than a glyph index.
    - A ``Font`` from ``font()`` stays valid after its ``TextObject`` is removed and unset. While
-     attached, it throws ``PdfiumException`` once its page is deleted, clipped or flattened or its
-     position is unknown. It also throws if inserting its text object (or an enclosing form XObject)
-     failed. The font of an annotation's text works as long as :ref:`its object
-     <annotation-objects>`.
+     attached, it throws ``PdfiumException`` once its page is deleted, clipped, transformed or
+     flattened or its position is unknown. It also throws if inserting its text object (or an
+     enclosing form XObject) failed. The font of an annotation's text works as long as :ref:`its
+     object <annotation-objects>`.
 
 **Paths.**
    ``PathObject::segments()`` returns logical :php:class:`PathSegment <Pdfium\\PathSegment>`
@@ -1907,8 +1911,8 @@ be edited. You can also create paths, images and text with
 **Removing and moving.**
    ``PageObject::remove()`` and ``Page::removeObject()`` take an object off its page and leave it
    detached. ``Page::insertObject()`` puts a removed object back on any page of the same document,
-   or inserts a newly created ``PathObject`` (binding it to that document), ``ImageObject`` or
-   ``TextObject`` (both already bound to that document). See the example at
+   or inserts a newly created ``PathObject`` (binding it to that document), ``ImageObject``,
+   ``TextObject`` or ``FormXObject`` (already bound to that document). See the example at
    :php:meth:`Page::removeObject <Pdfium\\Page::removeObject>`.
 
    - After a remove or an insert, the indexes of later objects shift by one, while a list taken
@@ -1919,15 +1923,106 @@ be edited. You can also create paths, images and text with
 
 **Lifetime.**
    An object on a page keeps its page and document alive; a removed object or a newly created
-   ``ImageObject`` or ``TextObject`` keeps its document alive; a newly created ``PathObject`` keeps
-   neither alive until inserted. An object on a page follows its page through page edits, as the
-   :php:class:`Page <Pdfium\\Page>` does:
+   ``ImageObject``, ``TextObject`` or ``FormXObject`` keeps its document alive; a newly created
+   ``PathObject`` keeps neither alive until inserted. An object on a page follows its page through
+   page edits, as the :php:class:`Page <Pdfium\\Page>` does:
 
    - Once the page is deleted, or a failed edit leaves its position unknown, every method throws
      ``PdfiumException`` with the :php:class:`Page <Pdfium\\Page>`'s own message (see
      :ref:`page-editing`).
-   - Once ``clip()`` or ``flatten()`` changes a page, objects listed through that ``Page``, or a
-     ``Page`` sharing its copy, throw; see :ref:`page-copies`.
+   - Once ``clip()``, ``transform()`` or ``flatten()`` changes a page, objects listed through that
+     ``Page``, or a ``Page`` sharing its copy, throw; see :ref:`page-copies`.
+
+
+.. _stamping:
+
+Stamping and transforming pages
+-------------------------------
+
+A :php:class:`PageXObject <Pdfium\\PageXObject>` is a page copied into a document for reuse, such as
+a letterhead. ``Page::stamp()`` draws it over or under a page's content; see :doc:`introduction` for
+an example. To insert it between other objects, pass ``toFormObject()`` to ``Page::insertObject()``.
+
+**File size.**
+   The document stores the page once per ``fromPage()`` call, so call it once and reuse the result.
+   The copy stays in the saved file even if you never draw it. Opening that file and saving it again
+   removes an unused copy.
+
+**Copied content.**
+   ``fromPage()`` copies a rotated or cropped page as displayed, with its bottom left corner at the
+   origin. It leaves out annotations and form fields. To keep how they look, call ``flatten()`` on
+   the source page first.
+
+**Position.**
+   ``stamp()`` uses the page's own coordinates and ignores its rotation. Unless ``$matrix`` corrects
+   for it, the stamp appears rotated on a page whose ``rotation()`` is not ``0``, and shifted on a
+   page whose crop box does not start at the origin.
+
+   ``bounds()`` of a form object from ``toFormObject()`` is all zeros until you insert it or call
+   ``setMatrix()`` or ``transform()``.
+
+**Stamps under a page.**
+   Many pages paint their whole background first, which hides a stamp under it.
+
+**Stamps on a clipped page.**
+   PDFium cuts some stamps to the clip rectangle when it saves the page, although ``render()`` on
+   the edited ``Page`` shows them whole:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 40 30 30
+
+      * - Page clipped with
+        - Stamp over it
+        - Stamp under it
+      * - ``clip()``
+        - Cut
+        - Cut
+      * - ``transform()`` with ``$clip``
+        - Whole
+        - Cut
+
+   To put a letterhead under a shrunken page, transform the page in its own document. Then stamp the
+   letterhead and that page, in this order, on a new page. Here ``$source`` holds the page and
+   ``$paper`` the letterhead:
+
+   .. code-block:: php
+
+      $half = new Matrix(0.5, 0, 0, 0.5, 0, 0);
+      $source->page(0)->transform($half, new Rect(0, 0, 298, 421));
+      $page = $doc->addPage(595, 842);
+      $page->stamp(PageXObject::fromPage($doc, $paper, 0));
+      $page->stamp(PageXObject::fromPage($doc, $source, 0));
+
+**Writing back.**
+   Stamping edits the page, so saving can refuse or lose some of the page's own content; see
+   :ref:`page-write-back`. The stamp's content is kept. ``clip()`` and ``transform()`` alone do not
+   rewrite the page's content.
+
+**Moving annotations.**
+   With ``annotations: true``, ``transform()`` moves the rectangles of annotations and form fields,
+   except those of pop-ups. The quad points of links and highlights and the points of ink strokes,
+   lines and polygons stay where they were. Set quad points with ``Annotation::setQuadPoints()``.
+
+**Clipping and scaling.**
+   Pass the matrix and the clip to one ``transform()`` call, or clip last. If you clip first and
+   then apply a matrix, PDFium can save the content with the matrix applied twice after a later edit
+   or stamp, although ``render()`` shows it right. The same happens without a clip on a page whose
+   first content stream is empty.
+
+**Shared content.**
+   Pages can share content, and a change through one page then reaches the others:
+
+   - ``clip()`` and ``transform()`` change every page with the same ``/Contents`` array;
+   - a matrix also changes the tiling and shading patterns in the page's own resources, for every
+     page that uses them. It does not change patterns in resources the page inherits.
+
+   Transforming every page of such a document applies the matrix to the shared content once per
+   page.
+
+**Unbalanced graphics state.**
+   If the page's content restores the graphics state (``Q``) more often than it saves it (``q``),
+   ``transform()`` neither moves nor clips what follows the extra ``Q``. ``clip()`` does clip it.
 
 
 .. _content-marks:
@@ -2049,14 +2144,14 @@ While a page has edits not yet written back, ``Document::page()`` and ``pages()`
 ``Page`` on the edited copy, which shares those edits. Otherwise they load a new copy.
 
 Only one copy of a page can hold object edits: a ``PageObject`` setter, a content mark edit,
-``remove()``, ``Page::removeObject()``, ``Page::insertObject()``, ``Page::clip()`` or
-``Page::flatten()``.
-Through any other copy, these throw ``PdfiumException``:
+``remove()``, ``Page::removeObject()``, ``Page::insertObject()``, ``Page::stamp()``,
+``Page::clip()``, ``Page::transform()`` or ``Page::flatten()``. Through any other copy, these throw
+``PdfiumException``:
 
 - while another copy has edits not yet written back: edit through that ``Page``, or save first;
-- once another copy was written back, clipped or flattened: call ``Document::page()`` again.
-  After clipping or flattening through another ``Page`` sharing the copy, listing objects and
-  ``TextPage::textObject()`` throw too.
+- once another copy was written back, clipped, transformed or flattened: call
+  ``Document::page()`` again. After clipping, transforming or flattening through another ``Page``
+  sharing the copy, listing objects and ``TextPage::textObject()`` throw too.
 
 Rotation, boxes, annotations and form fields can still be changed through any copy, and reading
 an out-of-date copy shows the content as it was loaded.
@@ -2076,7 +2171,8 @@ rewritten.
 
    - ``Document::save()`` and ``toString()``: every edited page;
    - ``Page::flatten()``: that page;
-   - ``Page::clip()``: that page;
+   - ``Page::clip()`` and ``Page::transform()``: that page;
+   - ``PageXObject::fromPage()``: the page it copies;
    - ``nUp()`` and ``merge()``: every edited page of the documents they read;
    - ``insertPages()`` and ``extractPages()``: the edited pages they copy.
 
@@ -2379,9 +2475,8 @@ Rough memory needed:
    * - ``PathObject::segments()``, ``PageObject::clipPaths()``, ``Font::glyphPath()``
      - About 170 bytes per segment and 90 bytes per point (3 points for ``BezierTo``, 1
        otherwise), plus the outer array for ``clipPaths()``.
-   * - ``Page::insertObject()``, ``Annotation::appendObject()``
-     - About 40 bytes per slot when adding a newly created ``PathObject``, ``ImageObject`` or
-       ``TextObject`` grows the document's object table.
+   * - ``Page::insertObject()``, ``Page::stamp()``, ``Annotation::appendObject()``
+     - About 40 bytes per slot when adding a newly created object grows the document's object table.
    * - ``TextObject::setText()``
      - 2 bytes per UTF-16 code unit.
    * - ``TextObject::setCharcodes()``, ``setPositions()``
