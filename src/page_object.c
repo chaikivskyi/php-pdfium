@@ -652,18 +652,10 @@ static void matrix_set(INTERNAL_FUNCTION_PARAMETERS, bool compose)
 	Z_PARAM_OBJECT_OF_CLASS(zm, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
-	const char *fault = pdfium_matrix_fault(zm, m);
-
-	if (fault) {
-		zend_argument_value_error(1, "must have %s", fault);
+	if (!pdfium_matrix_arg(zm, 1, m)) {
 		RETURN_THROWS();
 	}
-	if (!pdfium_matrix_fits_float(m)) {
-		zend_argument_value_error(1, "must fit in single-precision floats");
-		RETURN_THROWS();
-	}
-	FS_MATRIX fm = {(float) m[MATRIX_A], (float) m[MATRIX_B], (float) m[MATRIX_C], (float) m[MATRIX_D],
-		(float) m[MATRIX_E], (float) m[MATRIX_F]};
+	FS_MATRIX fm = pdfium_matrix_to_fs(m);
 	pdfium_object_record *r = pdfium_page_object_enter_edit(ZEND_THIS);
 
 	if (!r) {
@@ -1159,6 +1151,41 @@ pdfium_object_record *pdfium_page_object_of_annotation(zval *zo, const pdfium_an
 	return argument_refused(zo, "must be an object of this annotation");
 }
 
+bool pdfium_page_insert_record(pdfium_page_handle *ph, pdfium_object_record *r, int index)
+{
+	// FPDFPage_InsertObjectAtIndex takes ownership before its checks, so a failed insert frees the object.
+	if (pdfium_page_edit_refused(ph)) {
+		pdfium_leave();
+		pdfium_page_edit_refused_throw(ph);
+		return false;
+	}
+	if (!r->tracked && !pdfium_table_reserve(&ph->h->objects, 1)) {
+		pdfium_leave();
+		pdfium_memory_throw("inserting the page object");
+		return false;
+	}
+	bool empty_image = pdfium_image_obj_is_empty(r->obj);
+	bool ok = FPDFPage_InsertObjectAtIndex(ph->page, r->obj, (size_t) index);
+
+	pdfium_leave();
+	if (!ok) {
+		// Unreachable: page and index were checked. Treat the object as freed: a leak beats a double free.
+		// Debug only: release builds turn ZEND_ASSERT into an assumption and would drop this branch.
+#if ZEND_DEBUG
+		ZEND_ASSERT(!"FPDFPage_InsertObjectAtIndex failed after its checks");
+#endif
+		pdfium_object_record_forget(r);
+		zend_throw_exception(pdfium_ce_exception, "Cannot insert the page object", 0);
+		return false;
+	}
+	if (empty_image) {
+		ph->may_have_empty_images = true;
+	}
+	pdfium_object_record_attach(r, ph);
+	pdfium_page_mark_dirty(ph);
+	return true;
+}
+
 ZEND_METHOD(Pdfium_Page, insertObject)
 {
 	object_list list;
@@ -1191,34 +1218,7 @@ ZEND_METHOD(Pdfium_Page, insertObject)
 		zend_argument_value_error(2, "must be between 0 and %d", count);
 		RETURN_THROWS();
 	}
-	// FPDFPage_InsertObjectAtIndex takes ownership before its checks, so a failed insert frees the object.
-	if (pdfium_page_edit_refused(list.ph)) {
-		pdfium_leave();
-		pdfium_page_edit_refused_throw(list.ph);
+	if (!pdfium_page_insert_record(list.ph, r, append ? count : (int) index)) {
 		RETURN_THROWS();
 	}
-	if (!r->tracked && !pdfium_table_reserve(&list.h->objects, 1)) {
-		pdfium_leave();
-		pdfium_memory_throw("inserting the page object");
-		RETURN_THROWS();
-	}
-	bool empty_image = pdfium_image_obj_is_empty(r->obj);
-	bool ok = FPDFPage_InsertObjectAtIndex(list.ph->page, r->obj, append ? (size_t) count : (size_t) index);
-
-	pdfium_leave();
-	if (!ok) {
-		// Unreachable: page and index were checked. Treat the object as freed: a leak beats a double free.
-		// Debug only: release builds turn ZEND_ASSERT into an assumption and would drop this branch.
-#if ZEND_DEBUG
-		ZEND_ASSERT(!"FPDFPage_InsertObjectAtIndex failed after its checks");
-#endif
-		pdfium_object_record_forget(r);
-		zend_throw_exception(pdfium_ce_exception, "Cannot insert the page object", 0);
-		RETURN_THROWS();
-	}
-	if (empty_image) {
-		list.ph->may_have_empty_images = true;
-	}
-	pdfium_object_record_attach(r, list.ph);
-	pdfium_page_mark_dirty(list.ph);
 }

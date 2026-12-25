@@ -46,11 +46,6 @@ function stamp(Document $doc, ?Rect $r = null): Annotation
     return $doc->page(0)->addAnnotation('Stamp', $r ?? new Rect(100, 100, 300, 300));
 }
 
-function rect(Rect $r): string
-{
-    return "$r->left,$r->bottom,$r->right,$r->top";
-}
-
 echo "outside the rectangle\n";
 $doc = Document::fromString(nav_pdf());
 $a = stamp($doc, new Rect(100, 100, 200, 200));
@@ -290,7 +285,7 @@ appearance states
   Off,B [/V /B]: 30, Off 20, B 30+70
   Off,B [/V (Missing)]: 20, Off 20+70, B 30
 bounds() of a fromRect() path
-  0,0,0,0 110,110,130,130
+  0 0 0 0 110 110 130 130
 Ink, never rendered
   live: 120,260 blue
   reopened: 120,260 blue
@@ -304,13 +299,13 @@ bool(true)
 bool(true)
 int(1)
 /Matrix
-  1 0 0 1 50 0: objects() changes nothing, append keeps the matrix, bounds 10,10,30,50
+  1 0 0 1 50 0: objects() changes nothing, append keeps the matrix, bounds 10 10 30 50
   live: 20,30 red 110,160 blue
   reopened: 20,30 red 110,160 blue
-  2 0 0 1 0 0: objects() changes nothing, append keeps the matrix, bounds 10,10,30,50
+  2 0 0 1 0 0: objects() changes nothing, append keeps the matrix, bounds 10 10 30 50
   live: 20,30 red 110,160 blue
   reopened: 20,30 red 110,160 blue
-  0 1 -1 0 0 0: objects() changes nothing, append keeps the matrix, bounds 10,10,30,50
+  0 1 -1 0 0 0: objects() changes nothing, append keeps the matrix, bounds 10 10 30 50
   live: 170,20 red 40,110 blue 110,160 blank
   reopened: 170,20 red 40,110 blue 110,160 blank
 getting past a refusal

@@ -170,22 +170,24 @@ static void page_box_get(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
 	pdfium_rect_init(return_value, left, bottom, right, top);
 }
 
-static const char *box_fault(const zval *zr, float *box)
+static bool box_arg(const zval *zr, uint32_t arg, float *box)
 {
 	double sides[RECT_SLOTS];
 	bool finite = true;
 
 	if (!pdfium_rect_sides(zr, sides)) {
-		return "every side set";
+		zend_argument_value_error(arg, "must have every side set");
+		return false;
 	}
 	for (int k = 0; k < RECT_SLOTS; k++) {
 		finite &= zend_finite(sides[k]) != 0;
 		box[k] = pdfium_float_side(sides[k]);
 	}
 	if (finite && box[RECT_LEFT] < box[RECT_RIGHT] && box[RECT_BOTTOM] < box[RECT_TOP]) {
-		return NULL;
+		return true;
 	}
-	return "finite sides, with left less than right and bottom less than top";
+	zend_argument_value_error(arg, "must have finite sides, with left less than right and bottom less than top");
+	return false;
 }
 
 static void page_box_set(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
@@ -200,10 +202,7 @@ static void page_box_set(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
 	if (!pdfium_page_usable(ph)) {
 		RETURN_THROWS();
 	}
-	const char *fault = box_fault(zr, box);
-
-	if (fault) {
-		zend_argument_value_error(1, "must have %s", fault);
+	if (!box_arg(zr, 1, box)) {
 		RETURN_THROWS();
 	}
 	if (!pdfium_enter()) {
@@ -533,7 +532,7 @@ FPDF_FORMHANDLE pdfium_page_form(pdfium_page_handle *ph)
 	return form;
 }
 
-bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason)
+static bool page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason)
 {
 	pdfium_page_handle *old = p->ph;
 	pdfium_page_handle *ph = ecalloc(1, sizeof(*ph));
@@ -555,6 +554,16 @@ bool pdfium_page_swap_handle(pdfium_page *p, FPDF_PAGE fresh, const char *reason
 	return true;
 }
 
+bool pdfium_page_rewrite_done(pdfium_page *p, const char *reason)
+{
+	pdfium_page_handle *ph = p->ph;
+	FPDF_PAGE fresh = pdfium_page_reload(ph);
+
+	pdfium_leave();
+	pdfium_doc_drop_holds(ph->h, false);
+	return page_swap_handle(p, fresh, reason);
+}
+
 ZEND_METHOD(Pdfium_Page, clip)
 {
 	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
@@ -568,10 +577,7 @@ ZEND_METHOD(Pdfium_Page, clip)
 	if (!pdfium_page_usable(ph)) {
 		RETURN_THROWS();
 	}
-	const char *fault = box_fault(zr, box);
-
-	if (fault) {
-		zend_argument_value_error(1, "must have %s", fault);
+	if (!box_arg(zr, 1, box)) {
 		RETURN_THROWS();
 	}
 	if (!pdfium_enter()) {
@@ -591,11 +597,63 @@ ZEND_METHOD(Pdfium_Page, clip)
 	}
 	FPDFPage_InsertClipPath(ph->page, clip);
 	FPDF_DestroyClipPath(clip);
-	FPDF_PAGE fresh = pdfium_page_reload(ph);
+	if (!pdfium_page_rewrite_done(p, "clipped")) {
+		RETURN_THROWS();
+	}
+}
 
-	pdfium_leave();
-	pdfium_doc_drop_holds(ph->h, false);
-	if (!pdfium_page_swap_handle(p, fresh, "clipped")) {
+ZEND_METHOD(Pdfium_Page, transform)
+{
+	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
+	pdfium_page_handle *ph = p->ph;
+	zval *zm = NULL, *zr = NULL;
+	bool annotations = false;
+	double m[MATRIX_SLOTS];
+	FS_MATRIX matrix;
+	FS_RECTF clip;
+
+	ZEND_PARSE_PARAMETERS_START(0, 3)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zm, pdfium_ce_matrix)
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zr, pdfium_ce_rect)
+	Z_PARAM_BOOL(annotations)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_page_usable(ph)) {
+		RETURN_THROWS();
+	}
+	if (!zm && !zr) {
+		zend_value_error("Pdfium\\Page::transform() needs a $matrix or a $clip");
+		RETURN_THROWS();
+	}
+	if (zm) {
+		if (!pdfium_matrix_arg(zm, 1, m)) {
+			RETURN_THROWS();
+		}
+		matrix = pdfium_matrix_to_fs(m);
+	}
+	if (zr) {
+		float box[RECT_SLOTS];
+
+		if (!box_arg(zr, 2, box)) {
+			RETURN_THROWS();
+		}
+		clip = (FS_RECTF) {.left = box[RECT_LEFT],
+			.top = box[RECT_TOP],
+			.right = box[RECT_RIGHT],
+			.bottom = box[RECT_BOTTOM]};
+	}
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	if (!pdfium_page_prepare_rewrite(ph)) {
+		RETURN_THROWS();
+	}
+	FPDFPage_TransFormWithClip(ph->page, zm ? &matrix : NULL, zr ? &clip : NULL);
+	if (annotations && zm) {
+		FPDFPage_TransformAnnots(ph->page, matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
+		ph->h->form_changes++;
+	}
+	if (!pdfium_page_rewrite_done(p, "transformed")) {
 		RETURN_THROWS();
 	}
 }

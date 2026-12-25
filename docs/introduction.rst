@@ -35,7 +35,9 @@ What it does
 - Write text in standard, TrueType, Type 1 and CID fonts, and embed only the glyphs you use.
 - Extract, create and replace embedded images (bitmaps, JPEG passthrough, raw and decoded
   streams, filters, metadata and ICC profiles).
-- Edit pages: delete, add, copy in from another document, move, rotate, clip and set their boxes.
+- Edit pages: delete, add, copy in from another document, move, rotate, scale, clip and set their
+  boxes.
+- Stamp a page of any PDF over or under others, as a letterhead, watermark or overlay.
 - Split, merge and create documents (including from images), lay out several pages on one sheet,
   and save (full or incremental).
 - Open large local files without loading them whole into memory.
@@ -264,6 +266,27 @@ Edit pages
 
 A ``Page`` you hold follows its page through the edits, and throws once you delete its page. See
 :ref:`page-editing`.
+
+Stamp and scale pages
+~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Matrix;
+   use Pdfium\PageXObject;
+
+   // Scale the first page's content to half its size:
+   $doc->page(0)->transform(new Matrix(0.5, 0, 0, 0.5, 0, 0), annotations: true);
+
+   // Put a letterhead under every page; leave out "under" for a watermark:
+   $paper = Document::fromFile('/tmp/letterhead.pdf');
+   $letterhead = PageXObject::fromPage($doc, $paper, 0);
+   foreach ($doc as $page) {
+       $page->stamp($letterhead, under: true);
+   }
+   $doc->save('/tmp/letter.pdf');
+
+See :ref:`stamping` for placing stamps, file size and clipped pages.
 
 Page objects
 ~~~~~~~~~~~~

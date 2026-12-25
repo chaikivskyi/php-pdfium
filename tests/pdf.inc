@@ -317,6 +317,22 @@ function quad(Pdfium\Quad $q): string
     return "$q->x1 $q->y1 $q->x2 $q->y2 $q->x3 $q->y3 $q->x4 $q->y4";
 }
 
+function rect(Pdfium\Rect $r): string
+{
+    return implode(' ', array_map(fn($v) => round($v, 3), [$r->left, $r->bottom, $r->right, $r->top]));
+}
+
+function words(Pdfium\Page $page): string
+{
+    return implode(' ', preg_split('/\s+/', trim($page->text())));
+}
+
+function first_char_at(Pdfium\Page $page): string
+{
+    $c = $page->textPage()->chars()[0];
+    return round($c->x, 2) . ',' . round($c->y, 2);
+}
+
 function form_pdf(array $fields, array $extra = [], array $page2Annots = []): string
 {
     $objs = $fields + $extra;

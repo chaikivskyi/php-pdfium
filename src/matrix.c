@@ -35,9 +35,40 @@ void pdfium_matrix_init_fs(zval *zv, const FS_MATRIX *m)
 	pdfium_matrix_init(zv, values);
 }
 
-const char *pdfium_matrix_fault(const zval *zv, double *m)
+static const char *matrix_fault(const zval *zv, double *m)
 {
 	return pdfium_coords_read(zv, m, MATRIX_SLOTS, "every value set", "finite values");
+}
+
+static bool matrix_fits_float(const double *m)
+{
+	for (int i = 0; i < MATRIX_SLOTS; i++) {
+		if (!pdfium_fits_float(m[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool pdfium_matrix_arg(const zval *zv, uint32_t arg, double *m)
+{
+	const char *fault = matrix_fault(zv, m);
+
+	if (fault) {
+		zend_argument_value_error(arg, "must have %s", fault);
+		return false;
+	}
+	if (!matrix_fits_float(m)) {
+		zend_argument_value_error(arg, "must fit in single-precision floats");
+		return false;
+	}
+	return true;
+}
+
+FS_MATRIX pdfium_matrix_to_fs(const double *m)
+{
+	return (FS_MATRIX) {(float) m[MATRIX_A], (float) m[MATRIX_B], (float) m[MATRIX_C], (float) m[MATRIX_D],
+		(float) m[MATRIX_E], (float) m[MATRIX_F]};
 }
 
 ZEND_METHOD(Pdfium_Matrix, __construct)
@@ -102,16 +133,6 @@ bool pdfium_fits_float(double v)
 	return v >= -FLT_MAX && v <= FLT_MAX;
 }
 
-bool pdfium_matrix_fits_float(const double *m)
-{
-	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (!pdfium_fits_float(m[i])) {
-			return false;
-		}
-	}
-	return true;
-}
-
 bool pdfium_result_finite(const double *values, int count)
 {
 	if (pdfium_doubles_finite(values, count)) {
@@ -123,7 +144,7 @@ bool pdfium_result_finite(const double *values, int count)
 
 static bool this_matrix(zval *self, double *m)
 {
-	const char *fault = pdfium_matrix_fault(self, m);
+	const char *fault = matrix_fault(self, m);
 
 	if (fault) {
 		zend_throw_error(NULL, "%s must have %s", ZSTR_VAL(pdfium_ce_matrix->name), fault);
@@ -159,7 +180,7 @@ ZEND_METHOD(Pdfium_Matrix, multiply)
 	Z_PARAM_OBJECT_OF_CLASS(zo, pdfium_ce_matrix)
 	ZEND_PARSE_PARAMETERS_END();
 
-	const char *fault = pdfium_matrix_fault(zo, next);
+	const char *fault = matrix_fault(zo, next);
 
 	if (fault) {
 		zend_argument_value_error(1, "must have %s", fault);

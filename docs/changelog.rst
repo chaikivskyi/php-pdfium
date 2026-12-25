@@ -41,13 +41,16 @@ Unreleased
   ``Document::fromImages()``.
 - List the text, images and shapes an annotation is drawn with, and add, change and remove them in
   stamps and ink drawings; see :ref:`annotation-objects`.
+- Reuse a page of any PDF as a letterhead, watermark or overlay, stored once in the file.
+- Scale, move or rotate a page's content, and its annotations if you want.
 - Remove a page object and insert it again, to reorder it or move it to another page.
-- Write edited pages back on save, page copies, flatten, clip and n-up; see :ref:`page-write-back`.
+- Write edited pages back on save, page copies, flatten, clip, transform and n-up; see
+  :ref:`page-write-back`.
 
 .. rubric:: Changes
 
 - ``Page::flatten()`` throws ``PdfiumException`` instead of returning ``false`` when another
-  ``Page`` wrote back, clipped or flattened the page since this one was loaded.
+  ``Page`` wrote back, clipped, transformed or flattened the page since this one was loaded.
 - A ``TextPage`` throws ``PdfiumException`` once a text object or form XObject is removed from its
   page.
 - ``MemoryException`` messages follow PHP's own wording and give the limit and the size asked for,

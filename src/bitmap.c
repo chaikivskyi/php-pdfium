@@ -749,26 +749,17 @@ ZEND_METHOD(Pdfium_Page, render)
 	render_surface_finish(return_value, &s, w, h, has_transform, to_page, to_pixel);
 }
 
-static bool matrix_to_fs(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md)
+static bool render_matrix_arg(const zval *zm, uint32_t arg, FS_MATRIX *fs, double *md)
 {
 	double m[MATRIX_SLOTS], inv[MATRIX_SLOTS];
-	const char *fault = pdfium_matrix_fault(zm, m);
 
-	if (fault) {
-		zend_argument_value_error(arg, "must have %s", fault);
+	if (!pdfium_matrix_arg(zm, arg, m)) {
 		return false;
 	}
-	float f[MATRIX_SLOTS];
-
 	for (int i = 0; i < MATRIX_SLOTS; i++) {
-		if (!pdfium_fits_float(m[i])) {
-			zend_argument_value_error(arg, "must fit in single-precision floats");
-			return false;
-		}
-		f[i] = (float) m[i];
-		md[i] = f[i];
+		md[i] = (float) m[i];
 	}
-	*fs = (FS_MATRIX) {f[MATRIX_A], f[MATRIX_B], f[MATRIX_C], f[MATRIX_D], f[MATRIX_E], f[MATRIX_F]};
+	*fs = pdfium_matrix_to_fs(m);
 	float det = fs->a * fs->d - fs->b * fs->c;
 
 	if (!isfinite(det)) {
@@ -850,7 +841,7 @@ ZEND_METHOD(Pdfium_Page, renderWithMatrix)
 	FS_MATRIX fs;
 	double md[MATRIX_SLOTS];
 
-	if (!matrix_to_fs(matrix, 1, &fs, md) || !render_matrix_size_ok(width, height) ||
+	if (!render_matrix_arg(matrix, 1, &fs, md) || !render_matrix_size_ok(width, height) ||
 		!render_resolve_bg(&opts, 7, bg)) {
 		RETURN_THROWS();
 	}
