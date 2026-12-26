@@ -12,6 +12,7 @@ function show(mixed $v): string
         $v instanceof UnitEnum => $v->name,
         $v instanceof Pdfium\FormFieldFlags => implode(',', array_keys(array_filter(get_object_vars($v)))),
         $v instanceof Pdfium\Rect => sprintf('%g,%g,%g,%g', $v->left, $v->bottom, $v->right, $v->top),
+        $v instanceof Pdfium\Color => sprintf('%d,%d,%d,%d', $v->red, $v->green, $v->blue, $v->alpha),
         is_array($v) => '[' . implode('|', array_map(fn($o) => $o->label . ($o->selected ? '*' : ''), $v)) . ']',
         default => json_encode($v),
     };
@@ -28,15 +29,17 @@ function exercise(string $name, string $pdf, ?string $fill = null): void
     echo '  formFieldAt: ', outcome(fn() => $page->formFieldAt(200, 710)?->name(), 'show'), "\n";
     foreach ($fields as $i => $f) {
         echo "  [$i]\n";
-        foreach (['name', 'alternateName', 'type', 'value', 'exportValue', 'isChecked', 'options', 'flags', 'rect', 'controlIndex', 'controlCount'] as $m) {
+        foreach (['name', 'alternateName', 'type', 'value', 'exportValue', 'isChecked', 'options', 'flags', 'fontSize', 'fontColor', 'rect', 'controlIndex', 'controlCount'] as $m) {
             echo "    $m: ", outcome(fn() => $f->$m(), 'show'), "\n";
         }
+        echo '    script: ', outcome(fn() => $f->script(Pdfium\FieldEvent::Keystroke), 'show'), "\n";
         echo '    setValue: ', outcome(fn() => $f->setValue($fill ?? 'x') ?? 'ok', 'show'), "\n";
         if ($fill !== null) {
             echo '    value after: ', outcome(fn() => $f->value(), 'show'), "\n";
         }
         echo '    setChecked: ', outcome(fn() => $f->setChecked() ?? 'ok', 'show'), "\n";
         echo '    select: ', outcome(fn() => $f->select(0) ?? 'ok', 'show'), "\n";
+        echo '    setFlags: ', outcome(fn() => $f->setFlags(noExport: true) ?? 'ok', 'show'), "\n";
     }
     echo '  flatten: ', outcome(fn() => $page->flatten(), 'show'), "\n";
     echo '  after: ', outcome(fn() => count($page->formFields()), 'show'), "\n";
@@ -95,12 +98,16 @@ parent loop
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -117,12 +124,16 @@ parent chain of 60
     isChecked: false
     options: []
     flags: 
+    fontSize: null
+    fontColor: null
     rect: 100,700,300,720
     controlIndex: Pdfium\PdfiumException: Cannot read the field's place in its group
     controlCount: Pdfium\PdfiumException: Cannot read the field's place in its group
+    script: null
     setValue: Pdfium\PdfiumException: Cannot set the text of an Unknown field
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck an Unknown field
     select: Pdfium\PdfiumException: Cannot select an option of an Unknown field
+    setFlags: Pdfium\PdfiumException: Cannot set the form field's flags
   flatten: true
   after: 0
   saved: 0
@@ -139,12 +150,16 @@ no FT
     isChecked: false
     options: []
     flags: 
+    fontSize: null
+    fontColor: null
     rect: 100,700,300,720
     controlIndex: Pdfium\PdfiumException: Cannot read the field's place in its group
     controlCount: Pdfium\PdfiumException: Cannot read the field's place in its group
+    script: null
     setValue: Pdfium\PdfiumException: Cannot set the text of an Unknown field
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck an Unknown field
     select: Pdfium\PdfiumException: Cannot select an option of an Unknown field
+    setFlags: Pdfium\PdfiumException: Cannot set the form field's flags
   flatten: true
   after: 0
   saved: 0
@@ -161,12 +176,16 @@ widget outside /Fields
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -183,12 +202,16 @@ no /Fields
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -205,12 +228,16 @@ no /AcroForm
     isChecked: false
     options: []
     flags: 
+    fontSize: 0
+    fontColor: null
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -227,12 +254,16 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   [1]
     name: "second"
     alternateName: null
@@ -242,12 +273,16 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -264,12 +299,16 @@ odd /Annots
     isChecked: false
     options: [|ok|]
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: Pdfium\PdfiumException: Cannot set the text of a ComboBox field that is not editable
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a ComboBox field
     select: "ok"
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -286,12 +325,16 @@ odd /Annots
     isChecked: false
     options: [|b||ok]
     flags: multiSelect
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: Pdfium\PdfiumException: Cannot set the text of a ListBox field
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a ListBox field
     select: "ok"
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -308,12 +351,16 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: Pdfium\PdfiumException: Cannot set the text of a ComboBox field that is not editable
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a ComboBox field
     select: ValueError: Pdfium\FormField::select(): Argument #1 ($option) must be an option index, but the field has no options
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -330,13 +377,17 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     value after: "abcdefgh"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -353,13 +404,17 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     value after: "abcdefgh"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -376,12 +431,16 @@ odd /Annots
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 0,0,0,0
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -398,13 +457,17 @@ comb
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     value after: "abcd"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -421,13 +484,17 @@ password
     isChecked: false
     options: []
     flags: password
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     value after: "abcdefgh"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
@@ -444,12 +511,16 @@ rich text
     isChecked: false
     options: []
     flags: 
+    fontSize: 12
+    fontColor: 0,0,0,255
     rect: 100,700,300,720
     controlIndex: 0
     controlCount: 1
+    script: null
     setValue: "ok"
     setChecked: Pdfium\PdfiumException: Cannot check or uncheck a Text field
     select: Pdfium\PdfiumException: Cannot select an option of a Text field
+    setFlags: "ok"
   flatten: true
   after: 0
   saved: 0
