@@ -11,6 +11,6 @@ $img = $page->render(dpi: 327);
 var_dump($img->width(), strlen($img->toJpeg()) > 0);
 ?>
 --EXPECT--
-Pdfium\Page::render(): Argument #1 ($dpi) would render 80000x56 pixels, above the 65500-pixel limit per side
+Pdfium\Page::render(): Argument #1 ($dpi) renders the page at 80000x56 pixels, above the 65500-pixel limit per side
 int(65400)
 bool(true)

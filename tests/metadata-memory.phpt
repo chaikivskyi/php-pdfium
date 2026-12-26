@@ -16,6 +16,6 @@ $doc = Pdfium\Document::fromString(build_pdf([
 try { $doc->metadata(); } catch (Pdfium\MemoryException $e) { echo $e->getMessage(), "\n"; }
 var_dump(Pdfium\Document::fromFile(__DIR__ . '/fixtures/text-3pages.pdf')->metadata()->title);
 ?>
---EXPECT--
-The Title entry needs more memory than memory_limit leaves
+--EXPECTF--
+Allowed memory size of %d bytes exhausted reading the Title entry (tried to allocate %d bytes)
 string(13) "Fixture Title"

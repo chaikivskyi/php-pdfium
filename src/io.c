@@ -31,9 +31,82 @@
 #endif
 #endif
 
+ZEND_TLS size_t denied;
+
+static bool fits(size_t bytes)
+{
+	if (PG(memory_limit) == -1) {
+		return true;
+	}
+	size_t used = zend_memory_usage(true);
+	size_t limit = (size_t) PG(memory_limit);
+
+	return used <= limit && limit - used >= ZEND_MM_CHUNK_SIZE && bytes <= limit - used - ZEND_MM_CHUNK_SIZE;
+}
+
 bool pdfium_memory_fits(size_t bytes)
 {
-	return PG(memory_limit) == -1 || zend_memory_usage(true) + bytes + ZEND_MM_CHUNK_SIZE <= (size_t) PG(memory_limit);
+	bool ok = fits(bytes);
+
+	denied = ok ? 0 : bytes;
+	return ok;
+}
+
+void pdfium_memory_throw(const char *what)
+{
+	size_t tried = denied;
+
+	denied = 0;
+	if (PG(memory_limit) == -1) {
+		pdfium_out_of_memory_throw(what);
+		return;
+	}
+	if (tried) {
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0,
+			"Allowed memory size of %zu bytes exhausted %s (tried to allocate %zu bytes)", (size_t) PG(memory_limit),
+			what, tried);
+	} else {
+		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Allowed memory size of %zu bytes exhausted %s",
+			(size_t) PG(memory_limit), what);
+	}
+}
+
+void pdfium_out_of_memory_throw(const char *what)
+{
+	zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Out of memory %s", what);
+}
+
+void pdfium_out_of_memory_throwf(const char *format, ...)
+{
+	va_list args;
+	char *what;
+
+	va_start(args, format);
+	zend_vspprintf(&what, 0, format, args);
+	va_end(args);
+	pdfium_out_of_memory_throw(what);
+	efree(what);
+}
+
+void pdfium_memory_throwf(const char *format, ...)
+{
+	va_list args;
+	char *what;
+
+	va_start(args, format);
+	zend_vspprintf(&what, 0, format, args);
+	va_end(args);
+	pdfium_memory_throw(what);
+	efree(what);
+}
+
+bool pdfium_fits_or_throw(size_t bytes, const char *what)
+{
+	if (!pdfium_memory_fits(bytes)) {
+		pdfium_memory_throw(what);
+		return false;
+	}
+	return true;
 }
 
 static bool buf_grow(pdfium_buf *b, size_t need)
@@ -49,9 +122,9 @@ static bool buf_grow(pdfium_buf *b, size_t need)
 	if (b->s.s && used + need < b->s.a) {
 		return true;
 	}
-	if (pdfium_memory_fits(used + doubled)) {
+	if (fits(used + doubled)) {
 		want = doubled;
-	} else if (pdfium_memory_fits(used + stepped)) {
+	} else if (fits(used + stepped)) {
 		want = stepped;
 	} else if (pdfium_memory_fits(used + need)) {
 		want = need;
@@ -87,11 +160,14 @@ static char *shown_path(const char *path)
 	const char *p = path;
 	const char *first = strstr(path, "://");
 
-	if (!first || first == path || strspn(path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.") != (size_t) (first - path)) {
+	if (!first || first == path ||
+		strspn(path,
+			"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456"
+			"789+-.") != (size_t) (first - path)) {
 		return estrdup(path);
 	}
 
-	for (const char *scheme_end; (scheme_end = strstr(p, "://")); ) {
+	for (const char *scheme_end; (scheme_end = strstr(p, "://"));) {
 		const char *authority = scheme_end + 3;
 		const char *at = zend_memrchr(authority, '@', strcspn(authority, "/?#"));
 
@@ -189,9 +265,9 @@ static bool sync_xattrs(const char *from, int fd)
 		char *want = len >= 0 ? emalloc(len + 1) : NULL;
 		char *have = len >= 0 ? emalloc(len + 1) : NULL;
 
-		ok = want && PDFIUM_GETXATTR(from, name, want, len) == len
-			&& ((PDFIUM_FGETXATTR(fd, name, have, len) == len && memcmp(want, have, len) == 0)
-				|| PDFIUM_FSETXATTR(fd, name, want, len) == 0);
+		ok = want && PDFIUM_GETXATTR(from, name, want, len) == len &&
+			((PDFIUM_FGETXATTR(fd, name, have, len) == len && memcmp(want, have, len) == 0) ||
+				PDFIUM_FSETXATTR(fd, name, want, len) == 0);
 		if (want) {
 			efree(want);
 			efree(have);
@@ -260,7 +336,8 @@ static void sync_dir(const char *target, const char *slash)
 static bool write_fd(int fd, const char *path, zend_string *data, bool trim)
 {
 	errno = 0;
-	bool ok = write_all(fd, ZSTR_VAL(data), ZSTR_LEN(data)) && (!trim || ftruncate(fd, ZSTR_LEN(data)) == 0) && fsync(fd) == 0;
+	bool ok = write_all(fd, ZSTR_VAL(data), ZSTR_LEN(data)) && (!trim || ftruncate(fd, ZSTR_LEN(data)) == 0) &&
+		fsync(fd) == 0;
 	int error = ok ? 0 : errno ? errno : EIO;
 
 	if (close(fd) != 0 && ok) {
@@ -298,6 +375,28 @@ static bool write_in_place(const char *target, const char *path, zend_string *da
 }
 
 ZEND_TLS char pending_tmp[MAXPATHLEN];
+ZEND_TLS pdfium_local_file *local_files;
+
+void pdfium_io_request_start(void)
+{
+	denied = 0;
+	local_files = NULL;
+}
+
+static bool read_by_lazy(const zend_stat_t *target, const char *path)
+{
+	for (pdfium_local_file *f = local_files; f; f = f->next) {
+		zend_stat_t own;
+
+		if (zend_fstat(f->fd, &own) == 0 && own.st_dev == target->st_dev && own.st_ino == target->st_ino) {
+			warn_path(path,
+				"A lazily opened document reads from this file, and it "
+				"can only be overwritten in place");
+			return true;
+		}
+	}
+	return false;
+}
 
 static bool write_replacing(const char *local_path, const char *path, zend_string *data)
 {
@@ -307,7 +406,12 @@ static bool write_replacing(const char *local_path, const char *path, zend_strin
 	if (php_check_open_basedir(local_path)) {
 		return false;
 	}
-	if (VCWD_STAT(local_path, &st) != 0 || !S_ISREG(st.st_mode) || !VCWD_REALPATH(local_path, target)) {
+	bool regular = VCWD_STAT(local_path, &st) == 0 && S_ISREG(st.st_mode);
+
+	if (!regular || !VCWD_REALPATH(local_path, target)) {
+		if (regular && read_by_lazy(&st, path)) {
+			return false;
+		}
 		bool created = VCWD_LSTAT(local_path, &st) != 0;
 
 		return write_stream(&php_plain_files_wrapper, path, data, created);
@@ -319,8 +423,8 @@ static bool write_replacing(const char *local_path, const char *path, zend_strin
 	const char *slash = strrchr(target, '/');
 	int fd = -1;
 
-	if (st.st_nlink == 1 && VCWD_ACCESS(target, W_OK) == 0
-		&& snprintf(tmp, sizeof(tmp), "%.*s/.pdfium-XXXXXX", (int) (slash - target), target) < (int) sizeof(tmp)) {
+	if (st.st_nlink == 1 && VCWD_ACCESS(target, W_OK) == 0 &&
+		snprintf(tmp, sizeof(tmp), "%.*s/.pdfium-XXXXXX", (int) (slash - target), target) < (int) sizeof(tmp)) {
 #ifdef HAVE_MKOSTEMP
 		fd = mkostemp(tmp, O_CLOEXEC);
 #else
@@ -339,20 +443,21 @@ static bool write_replacing(const char *local_path, const char *path, zend_strin
 			fd = -1;
 		}
 	}
-	if (fd < 0) {
-		return write_in_place(target, path, data);
-	}
+	if (fd >= 0) {
+		bool ok = write_fd(fd, path, data, false);
 
-	bool ok = write_fd(fd, path, data, false);
-
-	if (ok && VCWD_RENAME(tmp, target) == 0) {
+		if (ok && VCWD_RENAME(tmp, target) == 0) {
+			pending_tmp[0] = '\0';
+			sync_dir(target, slash);
+			return true;
+		}
+		VCWD_UNLINK(tmp);
 		pending_tmp[0] = '\0';
-		sync_dir(target, slash);
-		return true;
+		if (!ok) {
+			return false;
+		}
 	}
-	VCWD_UNLINK(tmp);
-	pending_tmp[0] = '\0';
-	return ok && write_in_place(target, path, data);
+	return !read_by_lazy(&st, path) && write_in_place(target, path, data);
 }
 
 typedef struct {
@@ -418,8 +523,8 @@ static void scope_end(stream_scope *sc, bool ok)
 		zend_restore_error_handling(&sc->eh);
 		return;
 	}
-	if (!ok && !EG(exception) && PG(last_error_message)
-		&& (PG(last_error_type) & (E_WARNING | E_CORE_WARNING | E_COMPILE_WARNING | E_USER_WARNING))) {
+	if (!ok && !EG(exception) && PG(last_error_message) &&
+		(PG(last_error_type) & (E_WARNING | E_CORE_WARNING | E_COMPILE_WARNING | E_USER_WARNING))) {
 		zend_throw_exception(pdfium_ce_file_exception, ZSTR_VAL(PG(last_error_message)), 0);
 	}
 	if (PG(last_error_type) & E_FATAL_ERRORS) {
@@ -456,12 +561,16 @@ void pdfium_write_and_release(zend_string *data, const char *path)
 		return;
 	}
 	if (scope_begin(&sc, path)) {
-		zend_try {
+		zend_try
+		{
 			ok = sc.local ? write_replacing(sc.local_path, path, data) : write_stream(sc.wrapper, path, data, false);
-		} zend_catch {
+		}
+		zend_catch
+		{
 			scope_abort(&sc);
 			zend_bailout();
-		} zend_end_try();
+		}
+		zend_end_try();
 	}
 	scope_end(&sc, ok);
 	zend_string_release(data);
@@ -478,7 +587,7 @@ static bool read_all(php_stream *stream, pdfium_buf *out, const char *path, bool
 		if (local && !buf_grow(out, ssb.sb.st_size + 1)) {
 			return false;
 		}
-		if (!local && pdfium_memory_fits(ssb.sb.st_size + 1)) {
+		if (!local && fits(ssb.sb.st_size + 1)) {
 			smart_str_alloc(&out->s, ssb.sb.st_size + 1, 0);
 		}
 	}
@@ -513,20 +622,20 @@ static bool read_all(php_stream *stream, pdfium_buf *out, const char *path, bool
 	}
 }
 
-static php_stream *open_regular(const char *local_path, const char *path)
+static int open_regular_fd(const char *local_path, const char *path, size_t *size)
 {
 	zend_stat_t st;
 
 	if (VCWD_STAT(local_path, &st) == 0 && !S_ISREG(st.st_mode)) {
 		warn_path(path, "Failed to open stream: Not a regular file");
-		return NULL;
+		return -1;
 	}
 
 	int fd = VCWD_OPEN(local_path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
 
 	if (fd < 0) {
 		warn_path(path, "Failed to open stream: %s", strerror(errno));
-		return NULL;
+		return -1;
 	}
 
 	bool statted = zend_fstat(fd, &st) == 0;
@@ -538,6 +647,19 @@ static php_stream *open_regular(const char *local_path, const char *path)
 
 		close(fd);
 		warn_path(path, "Failed to open stream: %s", other_type ? "Not a regular file" : strerror(error));
+		return -1;
+	}
+	if (size) {
+		*size = (size_t) st.st_size;
+	}
+	return fd;
+}
+
+static php_stream *open_regular(const char *local_path, const char *path)
+{
+	int fd = open_regular_fd(local_path, path, NULL);
+
+	if (fd < 0) {
 		return NULL;
 	}
 
@@ -556,33 +678,137 @@ zend_string *pdfium_read_file(const char *path)
 	volatile bool ok = false;
 
 	if (scope_begin(&sc, path)) {
-		zend_try {
+		zend_try
+		{
 			php_stream *stream = NULL;
 
 			if (sc.local && php_check_open_basedir(sc.local_path) == 0) {
 				stream = open_regular(sc.local_path, path);
 			} else if (!sc.local) {
-				stream = php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL, php_stream_context_from_zval(NULL, 0));
+				stream = php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL,
+					php_stream_context_from_zval(NULL, 0));
 			}
 			if (stream) {
 				ok = read_all(stream, &out, path, sc.local, sc.local || !is_userspace(sc.wrapper));
 				php_stream_close(stream);
 				ok = ok && !EG(exception);
 			}
-		} zend_catch {
+		}
+		zend_catch
+		{
 			scope_abort(&sc);
 			zend_bailout();
-		} zend_end_try();
+		}
+		zend_end_try();
 	}
 	scope_end(&sc, ok || out.oom);
 	if (out.oom || !ok) {
 		smart_str_free(&out.s);
 		if (out.oom) {
-			throw_path(pdfium_ce_memory_exception, 0, "Reading ", path, " needs more memory than memory_limit leaves");
+			char *shown = shown_path(path);
+
+			pdfium_memory_throwf("reading %s", shown);
+			efree(shown);
 		} else {
 			throw_path(pdfium_ce_file_exception, 0, "Cannot open ", path, "");
 		}
 		return NULL;
 	}
 	return smart_str_extract(&out.s);
+}
+
+static int read_block(void *param, unsigned long position, unsigned char *buf, unsigned long size)
+{
+	pdfium_local_file *f = param;
+
+	while (size) {
+		ssize_t n = pread(f->fd, buf, size > SSIZE_MAX ? SSIZE_MAX : size, (off_t) position);
+
+		if (n < 0 && errno == EINTR) {
+			continue;
+		}
+		if (n <= 0) {
+			f->read_failed = true;
+			return 0;
+		}
+		buf += n;
+		position += n;
+		size -= n;
+	}
+	return 1;
+}
+
+bool pdfium_local_open(pdfium_local_file *f, const char *path)
+{
+	stream_scope sc;
+	volatile int fd = -1;
+	size_t size = 0;
+
+	if (scope_begin(&sc, path) && sc.local) {
+		zend_try
+		{
+			if (php_check_open_basedir(sc.local_path) == 0) {
+				fd = open_regular_fd(sc.local_path, path, &size);
+			}
+		}
+		zend_catch
+		{
+			scope_abort(&sc);
+			zend_bailout();
+		}
+		zend_end_try();
+	}
+	scope_end(&sc, fd >= 0 || !sc.local);
+	if (fd >= 0) {
+		f->access.m_FileLen = size;
+		f->access.m_GetBlock = read_block;
+		f->access.m_Param = f;
+		f->fd = fd;
+		f->next = local_files;
+		local_files = f;
+	} else if (sc.local) {
+		throw_path(pdfium_ce_file_exception, 0, "Cannot open ", path, "");
+	} else if (strlen(path) > 200) {
+		zend_throw_exception_ex(pdfium_ce_unsupported_exception, 0,
+			"Lazy loading needs a local file; %.*s... is read through a "
+			"stream wrapper",
+			(int) MIN(strcspn(path, ":") + 1, 32), path);
+	} else {
+		throw_path(pdfium_ce_unsupported_exception, 0, "Lazy loading needs a local file; ", path,
+			" is read through a stream wrapper");
+	}
+	return fd >= 0;
+}
+
+void pdfium_local_close(pdfium_local_file *f)
+{
+	pdfium_local_file **p = &local_files;
+
+	if (!f->access.m_GetBlock) {
+		return;
+	}
+	while (*p && *p != f) {
+		p = &(*p)->next;
+	}
+	if (*p) {
+		*p = f->next;
+	}
+	close(f->fd);
+	f->access.m_GetBlock = NULL;
+}
+
+size_t pdfium_array_bytes(int count, bool packed)
+{
+	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
+
+	return sizeof(HashTable) + slots * (packed ? sizeof(zval) : PDFIUM_HASH_SLOT_BYTES);
+}
+
+bool pdfium_packed_array_bytes(int count, size_t *out)
+{
+	if (count < 0 || (size_t) count > (SIZE_MAX - sizeof(HashTable)) / (2 * sizeof(zval))) {
+		return false;
+	}
+	*out = pdfium_array_bytes(count, true);
+	return true;
 }

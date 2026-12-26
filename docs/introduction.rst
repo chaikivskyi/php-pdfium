@@ -5,18 +5,50 @@ What it does
 ------------
 
 - Open a PDF from a file or a string, with an optional password.
-- Read the page count, metadata, permissions, page sizes, rotation and text.
-- Render pages to PNG or JPEG at any DPI.
-- Split, merge and save documents.
+- Read the page count, metadata, permissions, file identifiers, PDF version, page labels, page
+  sizes, rotation and text.
+- Check file structure: whether the file is linearised for fast web view, whether its
+  cross-reference table is valid, and where each trailer ends.
+- Read bookmarks and link annotations, and where they lead.
+- List the scripts in the document's JavaScript name tree, without running them.
+- Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
+  and get every character with its position, font and colour.
+- Render pages or part of a page to PNG, JPEG or raw pixels at fractional DPI up to 2400, in colour
+  or grey, on any background or transparent, and map between pixel and page coordinates.
+- Decode PNG and JPEG bytes into bitmaps.
+- List, extract, add, change and delete embedded files (attachments).
+- List digital signatures and read their details.
+- Check whether a document is tagged, and read or set its language.
+- List, read, add, change and remove annotations, such as highlights, notes and links. Change and
+  remove form fields as Widget annotations; you cannot add them.
+- Read, fill in and update flags on form fields (text fields, checkboxes, radio buttons, combo
+  and list boxes), read their styles and scripts, extract raw XFA packets, and flatten a page's
+  annotations and fields into page content.
+- Draw and measure text (including Unicode with a TrueType/OpenType font file and invisible OCR
+  layers), and embed only the glyphs you use when saving.
+- Extract embedded images from pages and nested form XObjects (bounds, raw and mask-applied
+  rendered bitmaps, raw stream bytes, filters and metadata).
+- Edit pages: delete, add, copy in from another document, move, rotate and set their boxes (media,
+  crop, bleed, trim and art).
+- Stamp a page of any PDF over or under others, as a letterhead, watermark or overlay.
+- Split, merge and create documents (including from images), lay out several pages on one sheet,
+  and save (full or incremental).
+- Open large local files without loading them whole into memory.
 
-It needs PHP 8.2 to 8.5, NTS or ZTS. No FFI and no ini settings are needed.
-See :doc:`platforms` for the supported systems.
+Requirements:
+
+=====================  ==========================================================================
+PHP                    8.2 to 8.5, NTS or ZTS. No FFI.
+Platforms              See :doc:`platforms`.
+``pdfium.font_paths``  Optional, the only ini setting. Tells PDFium where to find fonts; see
+                       :ref:`fonts`.
+=====================  ==========================================================================
 
 
 Installation
 ------------
 
-The extension needs libpng, libjpeg, and a prebuilt PDFium from
+You need libpng, libjpeg, and a prebuilt PDFium from
 `pdfium-binaries <https://github.com/bblanchon/pdfium-binaries>`_ (version |pdfium_version|). The
 build downloads PDFium for you.
 
@@ -49,9 +81,11 @@ build downloads PDFium for you.
       sudo make install
 
    ``configure`` downloads the PDFium build for your platform into ``src/libpdfium/`` and checks
-   it against ``pdfium.sha256``. ``make install`` copies ``libpdfium.so`` (``libpdfium.dylib`` on
-   macOS) next to ``pdfium.so`` in PHP's extension directory, where the extension finds it, so the
-   build directory can be deleted afterwards.
+   it against ``pdfium.sha256``.
+
+   ``make install`` copies ``libpdfium.so`` (``libpdfium.dylib`` on macOS) next to ``pdfium.so``
+   in PHP's extension directory, where the extension finds it. You can delete the build directory
+   afterwards.
 
 3. Add ``extension=pdfium`` to ``php.ini`` if it is not there yet, and check that it loads:
 
@@ -60,19 +94,20 @@ build downloads PDFium for you.
       php --ri pdfium
 
 To build without internet access, download ``pdfium-<platform>.tgz`` from the pdfium-binaries
-release yourself, unpack it so that ``include/`` and ``lib/`` sit side by side, and pass its
-directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
+release yourself. Unpack it so that ``include/``, ``lib/`` and ``VERSION`` sit side by side, and
+pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configure``.
 
 .. warning::
 
-   ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure`` again
-   afterwards to download it again.
+   ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure`` again to
+   re-download it.
 
 
 Usage
 -----
 
-All classes are in the ``Pdfium`` namespace. Page numbers start at 0. Every error throws an exception.
+Every class lives in the ``Pdfium`` namespace. Page numbers start at 0. Every error throws an
+exception.
 
 Open a document
 ~~~~~~~~~~~~~~~
@@ -83,13 +118,14 @@ Open a document
 
    $doc = Document::fromFile('/path/file.pdf');
    $doc = Document::fromFile('/path/secret.pdf', password: 'secret');
+   $doc = Document::fromFile('/path/huge.pdf', lazy: true);   // read as needed, not loaded whole
 
    // From a string, for example a file from S3 or a phar archive:
    $doc = Document::fromString(file_get_contents('s3://bucket/report.pdf'));
 
-``fromFile()`` reads through PHP streams as well, so
-``Document::fromFile('s3://bucket/report.pdf')`` works too. Either way the whole file is held in PHP
-memory.
+``fromFile()`` reads through PHP streams too, so ``Document::fromFile('s3://bucket/report.pdf')``
+works. Either way PHP holds the whole file in memory. Pass ``lazy: true`` for a local file to avoid
+that.
 
 Read document information
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -102,6 +138,9 @@ Read document information
    $doc->metadata()->title;        // 'Report', or null if the document has no title
    $doc->permissions()->copy;      // false
 
+   $doc->bookmarks();              // Bookmark[]: the outline, each with title, destination, children
+   $doc->javaScripts();            // JavaScript[]: the named scripts, each with name and script
+
 Work with pages
 ~~~~~~~~~~~~~~~
 
@@ -113,10 +152,31 @@ Work with pages
        $page->height();     // 792.0
        $page->rotation();   // 0, 90, 180 or 270
        $page->text();       // "Page 1 ..."
+       $page->links();      // Link[]: the clickable areas, with where each one leads
    }
 
    // A single page:
    $page = $doc->page(4);   // the fifth page
+
+Find text on a page
+~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Rect;
+
+   $text = $doc->page(0)->textPage();   // reads the page's text once
+
+   foreach ($text->search('invoice') as $match) {
+       $match->text;       // 'Invoice', as written on the page
+       $match->rects[0];   // a Rect to highlight, in points
+   }
+
+   $text->textIn(new Rect(left: 400, bottom: 90, right: 560, top: 110));   // '1 240.00'
+   $text->chars()[0]->fontName;   // 'Helvetica'
+   $text->webLinks()[0]->url;     // 'https://example.com'
+
+See :ref:`text-positions` for the coordinates and how characters are counted.
 
 Render pages
 ~~~~~~~~~~~~
@@ -134,10 +194,15 @@ Render pages
    $png  = $bitmap->toPng();    // as a string
    $jpeg = $bitmap->toJpeg();
 
-See :ref:`rendering` for sizes and limits.
+   // Just the total, at 300 DPI, grey on a transparent background:
+   $total = new Rect(left: 400, bottom: 90, right: 560, top: 110);
+   $doc->page(0)->render(dpi: 300, region: $total, transparent: true, grayscale: true)
+       ->savePng('/tmp/total.png');
 
-Split, merge and save
-~~~~~~~~~~~~~~~~~~~~~
+See :ref:`rendering` for the options, raw pixels, coordinates and limits.
+
+Create, split, merge and save
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: php
 
@@ -147,7 +212,17 @@ Split, merge and save
    // All pages of A, then all pages of B:
    Document::merge([$docA, $docB])->save('/tmp/all.pdf');
 
-   // An encrypted source must opt in, because the result cannot be encrypted:
+   // Two pages side by side on each landscape A4 sheet:
+   $doc->nUp(842, 595, 2, 1)->save('/tmp/2-up.pdf');
+
+   // A new document with one blank A4 page:
+   $blank = Document::create();
+   $blank->addPage(595, 842);
+
+   // A new document with one page per image, sized at 150 DPI:
+   Document::fromImages(['/tmp/scan1.jpg', '/tmp/scan2.png'], dpi: 150)->save('/tmp/scans.pdf');
+
+   // Encrypted sources must opt in; the result is unencrypted:
    $doc->extractPages([0], removeSecurity: true);
 
    // As a string:
@@ -156,14 +231,184 @@ Split, merge and save
    // Save an encrypted document without its password:
    $doc->save('/tmp/open.pdf', removeSecurity: true);
 
-The new documents keep only the pages: no encryption, bookmarks, viewer preferences or metadata
-beyond what PDFium writes, and form fields can no longer be filled in. See :ref:`pdfium-defaults`.
+   // Keep the original file and append the changes:
+   $doc->save('/tmp/appended.pdf', incremental: true);
+
+   // Write a PDF 1.4 header:
+   $doc->save('/tmp/old.pdf', version: 14);
+
+New documents from ``extractPages()``, ``merge()`` and ``nUp()`` keep only the pages (plus viewer
+preferences for ``extractPages()`` and the first document of ``merge()``). They have no encryption,
+bookmarks, original metadata or ``/AcroForm``, so ``formType()`` is ``None``. See
+:ref:`pdfium-defaults`.
+
+Edit pages
+~~~~~~~~~~
+
+.. code-block:: php
+
+   $doc = Document::fromFile('/path/report.pdf');
+   $cover = $doc->page(1);
+
+   $doc->deletePage(0);                     // $cover->index() is now 0
+   $cover->setRotation(90);
+   $appendix = Document::fromFile('/path/appendix.pdf');
+   $doc->insertPages($appendix);            // its pages, after the last page
+
+   $doc->save('/tmp/edited.pdf');           // written out only here; report.pdf is not changed
+
+A ``Page`` you hold follows its page through the edits, and throws once you delete its page. See
+:ref:`page-editing`.
+
+Stamp pages
+~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\PageXObject;
+
+   // Put a letterhead under every page; leave out "under" for a watermark:
+   $paper = Document::fromFile('/tmp/letterhead.pdf');
+   $letterhead = PageXObject::fromPage($doc, $paper, 0);
+   foreach ($doc as $page) {
+       $page->stamp($letterhead, under: true);
+   }
+   $doc->save('/tmp/letter.pdf');
+
+See :ref:`stamping` for position, scale, rotation and rewrite limits.
+
+Extract images
+~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   foreach ($doc->page(0)->images() as $i => $image) {
+       $image->bitmap()?->savePng("/tmp/image-$i.png");
+   }
+
+Draw text
+~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Color;
+
+   $page = $doc->page(0);
+   $label = 'Page 1 of 10';
+   $x = $page->width() - 20 - $page->measureText($label, size: 9);
+   $page->drawText($label, x: $x, y: 20, size: 9, color: new Color(0, 0, 0));
+
+   // Non-Latin text needs a TrueType or OpenType font file:
+   $page->drawText('Привіт', x: 72, y: 700, size: 18, fontFile: '/tmp/DejaVuSans.ttf');
+
+   $doc->save('/tmp/numbered.pdf');
+
+Pass ``invisible: true`` to add a searchable OCR layer over a scan. ``drawText()`` does not throw
+for characters the font lacks, and rotated pages need adjusted coordinates; see :ref:`writing-text`.
+Saving can refuse or alter some edited pages; see :ref:`page-write-back`.
+
+Embedded files
+~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   foreach ($doc->attachments() as $a) {
+       $type = $a->metadata()->subtype ?? 'unknown type';
+       echo $a->name(), " ($type): ", strlen($a->contents() ?? ''), " bytes\n";
+   }
+
+   // Changes this document in place; save() or toString() writes it out:
+   $doc->addAttachment('data.csv', $csv, 'Raw figures');
+   $doc->save('/tmp/with-data.pdf');
+
+Adding a file can shift the others, so fetch attachments again afterwards. See :ref:`attachments`.
+
+Signatures
+~~~~~~~~~~
+
+.. code-block:: php
+
+   foreach ($doc->signatures() as $s) {
+       if ($s->contents !== null) {
+           echo $s->subFilter, ' ', $s->time, ' ', $s->reason, "\n";
+       }
+   }
+
+See :ref:`signatures` for which fields the list includes.
+
+Language and tagging
+~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   if ($doc->language() === null) {
+       $doc->setLanguage('en-US');
+       $doc->save('/tmp/with-language.pdf');
+   }
+   var_dump($doc->isTagged());
+
+``isTagged()`` reports the document's own claim. See :ref:`accessibility`.
+
+Annotations
+~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Quad;
+
+   $page = $doc->page(0);
+   foreach ($page->annotations() as $a) {
+       echo $a->type(), ': ', $a->stringValue('Contents') ?? '', "\n";   // Text: Check this
+   }
+
+   // Highlight a word; changes this document in place:
+   $r = $page->textPage()->search('total')[0]->rects[0];
+   $h = $page->addAnnotation('Highlight', $r);
+   $h->addQuadPoints(new Quad(
+       $r->left, $r->top, $r->right, $r->top, $r->left, $r->bottom, $r->right, $r->bottom,
+   ));
+   $h->setColor(255, 200, 0);
+   $h->setStringValue('Contents', 'Check the total');
+
+   $page->render();   // draws the highlight and stores its appearance, for other viewers
+   $doc->save('/tmp/highlighted.pdf');
+
+Other viewers draw an annotation from its appearance stream. ``render()`` generates one for most
+types, so render the page before you save. See :ref:`annotations`.
+
+Fill in a form
+~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   $doc = Document::fromFile('/path/form.pdf');
+   $page = $doc->page(0);
+
+   foreach ($page->formFields() as $field) {
+       echo $field->name(), ' (', $field->type()->name, '): ', $field->value(), "\n";
+   }
+
+   foreach ($page->formFields() as $field) {
+       match ($field->name()) {
+           'name' => $field->setValue('Jane Doe'),
+           'agree' => $field->setChecked(),
+           'country' => $field->select(2),
+           default => null,
+       };
+   }
+
+   // Turn the fields and every other annotation into page content, then write the document out:
+   $page->flatten();
+   $doc->save('/tmp/filled.pdf');
+
+Filling and flattening change the loaded document, never the file it came from. See :ref:`forms`
+for what PDFium does with read-only fields, scripts and long text.
 
 Free a document
 ~~~~~~~~~~~~~~~
 
-There is no ``close()``. PHP frees a document when nothing uses it any more. Pages keep their
-document alive:
+There is no ``close()``. PHP frees a document once nothing uses it. Pages keep their document
+alive:
 
 .. code-block:: php
 
@@ -178,12 +423,13 @@ Handle errors
 
    use Pdfium\Document;
    use Pdfium\PasswordException;
+   use Pdfium\PdfiumException;
 
    try {
        $doc = Document::fromFile($path);
    } catch (PasswordException) {
        $doc = Document::fromFile($path, password: askForPassword());
-   } catch (Pdfium\PdfiumException $e) {
+   } catch (PdfiumException $e) {
        error_log($e->getMessage());   // "Cannot open document: not a PDF or corrupted"
        throw $e;
    }
@@ -194,42 +440,56 @@ See :ref:`exceptions` for the full list.
 Development
 -----------
 
-Run the tests (this builds the extension first if needed):
+Tests
+~~~~~
+
+Run the tests (the script builds the extension first if needed):
 
 .. code-block:: sh
 
    scripts/test.sh                      # all tests
    scripts/test.sh tests/render.phpt    # one test
 
-Or run them inside Docker, with all tools installed:
+Or run them in Docker, with all tools installed:
 
 .. code-block:: sh
 
    scripts/dev.sh scripts/test.sh
    PDFIUM_ZTS=1 scripts/dev.sh scripts/test.sh   # ZTS PHP, with the thread tests
 
-The thread tests run when the ``parallel`` extension is installed; ``scripts/test.sh`` loads it.
-
-Without the scripts, run PHP's test runner directly. On ZTS PHP add ``-d extension=parallel`` so the
-thread tests are not skipped:
+The thread tests need the ``parallel`` extension; ``scripts/test.sh`` loads it. To run PHP's test
+runner directly, pass ``-d extension=parallel`` on ZTS PHP so the thread tests are not skipped:
 
 .. code-block:: sh
 
    php run-tests.php -n -d extension=$PWD/modules/pdfium.so tests
 
-The public API is defined in ``pdfium.stub.php``. ``pdfium_arginfo.h`` is generated from it with
-PHP's ``build/gen_stub.php``.
+Generated files and CI
+~~~~~~~~~~~~~~~~~~~~~~
 
-CI builds with ``-Wall -Wextra -Werror``, checks that ``pdfium_arginfo.h`` matches the stub, and
-runs the tests on every supported platform and PHP version, and also under Valgrind,
-AddressSanitizer and UndefinedBehaviorSanitizer. The Linux jobs run in prebuilt images from
-``ci/docker/``, which the ``CI images`` workflow publishes to ``ghcr.io``.
+- ``pdfium.stub.php`` defines the public API. PHP's ``build/gen_stub.php`` generates
+  ``pdfium_arginfo.h`` from it.
+- ``src/unicode_tables.h`` holds the case-folding and word-character tables for
+  ``TextPage::search()``. Do not edit it by hand; regenerate it with ``scripts/unicode-tables.py``,
+  which pulls Unicode data from the Python running it and records ``PDFIUM_UNICODE_VERSION``.
 
-PDFium is pinned by ``PDFIUM_VERSION`` and ``pdfium.sha256``. ``scripts/update-pdfium.sh`` moves
-both to the latest pdfium-binaries release, or to the one given as its argument. The ``PDFium
-update`` workflow runs it on the first day of each month and opens a pull request when there is a
-new release. It uses the ``PDFIUM_BOT_TOKEN`` secret, a fine-grained token with contents and pull
-request write access to this repository, so that CI runs on that pull request.
+CI builds with ``-Wall -Wextra -Werror``, checks that ``pdfium_arginfo.h`` matches the stub, runs
+the tests on every supported platform and PHP version, and runs them again under Valgrind,
+AddressSanitizer and UndefinedBehaviorSanitizer. Linux jobs use prebuilt images from ``ci/docker/``
+published to ``ghcr.io`` by the ``CI images`` workflow.
+
+Updating PDFium
+~~~~~~~~~~~~~~~
+
+``PDFIUM_VERSION`` and ``pdfium.sha256`` pin PDFium. Run ``scripts/update-pdfium.sh`` to update
+both to the latest pdfium-binaries release (or pass a specific version as an argument).
+
+The ``PDFium update`` workflow runs this script on the first day of each month and opens a pull
+request using the ``PDFIUM_BOT_TOKEN`` secret (a fine-grained token with contents and pull request
+write access, so CI runs on the PR).
+
+Documentation
+~~~~~~~~~~~~~
 
 Build these docs:
 
@@ -243,16 +503,16 @@ Build these docs:
 Contributing
 ------------
 
-Report bugs and send pull requests on `GitHub <https://github.com/chaikivskyi/php-pdfium>`_. Please include
-the output of ``php -v`` and ``php --ri pdfium``, and the PDF that causes the problem if you can share
-it.
+Report bugs and send pull requests on `GitHub <https://github.com/chaikivskyi/php-pdfium>`_.
+Include the output of ``php -v`` and ``php --ri pdfium``, and the PDF that causes the problem if
+you can share it.
 
 
-License
+Licence
 -------
 
-The extension is MIT licensed. PDFium is BSD-3-Clause / Apache-2.0; its license files come with the
-prebuilt binaries and must be included if you distribute them.
+The extension is MIT-licensed. PDFium is BSD-3-Clause / Apache-2.0. Its licence files ship with the
+prebuilt binaries; include them if you distribute those binaries.
 
 Thanks to the `PDFium <https://pdfium.googlesource.com/pdfium/>`_ authors,
 `pdfium-binaries <https://github.com/bblanchon/pdfium-binaries>`_ for the prebuilt releases, and

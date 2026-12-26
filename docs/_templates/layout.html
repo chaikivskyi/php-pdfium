@@ -1,0 +1,10 @@
+{% extends "!layout.html" %}
+{% block menu %}
+  {{ super() }}
+  <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+  <ul>
+    <li class="toctree-l1{% if pagename == 'genindex' %} current{% endif %}">
+      <a class="reference internal{% if pagename == 'genindex' %} current{% endif %}" href="{{ pathto('genindex') }}">Index</a>
+    </li>
+  </ul>
+{% endblock %}
