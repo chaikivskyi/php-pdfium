@@ -394,6 +394,24 @@ ZEND_METHOD(Pdfium_Page, flatten)
 	RETURN_THROWS();
 }
 
+typedef struct {
+	int mask;
+	int required_type;
+	const char *action;
+} field_flag_spec;
+
+static const field_flag_spec field_flags[] = {
+	{FPDF_FORMFLAG_READONLY, -1, NULL},
+	{FPDF_FORMFLAG_REQUIRED, -1, NULL},
+	{FPDF_FORMFLAG_NOEXPORT, -1, NULL},
+	{FPDF_FORMFLAG_TEXT_MULTILINE, FPDF_FORMFIELD_TEXTFIELD, "set the multiline flag of"},
+	{FPDF_FORMFLAG_TEXT_PASSWORD, FPDF_FORMFIELD_TEXTFIELD, "set the password flag of"},
+	{FPDF_FORMFLAG_CHOICE_EDIT, FPDF_FORMFIELD_COMBOBOX, "set the editable flag of"},
+	{FPDF_FORMFLAG_CHOICE_MULTI_SELECT, FPDF_FORMFIELD_LISTBOX, "set the multiSelect flag of"},
+};
+
+enum { FIELD_FLAG_COUNT = sizeof(field_flags) / sizeof(field_flags[0]) };
+
 ZEND_METHOD(Pdfium_FormField, flags)
 {
 	field_span s;
@@ -406,19 +424,12 @@ ZEND_METHOD(Pdfium_FormField, flags)
 	int bits = FPDFAnnot_GetFormFieldFlags(s.form, s.annot);
 
 	field_leave(&s);
-	bool values[] = {
-		bits & FPDF_FORMFLAG_READONLY,
-		bits & FPDF_FORMFLAG_REQUIRED,
-		bits & FPDF_FORMFLAG_NOEXPORT,
-		type == FPDF_FORMFIELD_TEXTFIELD && (bits & FPDF_FORMFLAG_TEXT_MULTILINE),
-		type == FPDF_FORMFIELD_TEXTFIELD && (bits & FPDF_FORMFLAG_TEXT_PASSWORD),
-		type == FPDF_FORMFIELD_COMBOBOX && (bits & FPDF_FORMFLAG_CHOICE_EDIT),
-		type == FPDF_FORMFIELD_LISTBOX && (bits & FPDF_FORMFLAG_CHOICE_MULTI_SELECT),
-	};
-
 	object_init_ex(return_value, pdfium_ce_form_field_flags);
-	for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
-		ZVAL_BOOL(pdfium_slot(Z_OBJ_P(return_value), (int) i), values[i]);
+	for (size_t i = 0; i < FIELD_FLAG_COUNT; i++) {
+		bool on =
+			(field_flags[i].required_type < 0 || type == field_flags[i].required_type) && (bits & field_flags[i].mask);
+
+		ZVAL_BOOL(pdfium_slot(Z_OBJ_P(return_value), (int) i), on);
 	}
 }
 
@@ -488,6 +499,63 @@ static void wrong_type(const char *action, int type, const char *tail)
 
 	zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot %s %s %s field%s", action,
 		strchr("AEIOU", name[0]) ? "an" : "a", name, tail);
+}
+
+ZEND_METHOD(Pdfium_FormField, setFlags)
+{
+	bool flags[FIELD_FLAG_COUNT] = {0};
+	bool is_null[FIELD_FLAG_COUNT] = {true, true, true, true, true, true, true};
+	field_span s;
+
+	ZEND_PARSE_PARAMETERS_START(0, FIELD_FLAG_COUNT)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL_OR_NULL(flags[0], is_null[0])
+	Z_PARAM_BOOL_OR_NULL(flags[1], is_null[1])
+	Z_PARAM_BOOL_OR_NULL(flags[2], is_null[2])
+	Z_PARAM_BOOL_OR_NULL(flags[3], is_null[3])
+	Z_PARAM_BOOL_OR_NULL(flags[4], is_null[4])
+	Z_PARAM_BOOL_OR_NULL(flags[5], is_null[5])
+	Z_PARAM_BOOL_OR_NULL(flags[6], is_null[6])
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!field_enter(ZEND_THIS, &s)) {
+		RETURN_THROWS();
+	}
+	int type = FPDFAnnot_GetFormFieldType(s.form, s.annot);
+	const char *bad_action = NULL;
+	bool any = false;
+
+	for (size_t i = 0; i < FIELD_FLAG_COUNT; i++) {
+		if (is_null[i]) {
+			continue;
+		}
+		any = true;
+		if (field_flags[i].required_type >= 0 && type != field_flags[i].required_type) {
+			bad_action = field_flags[i].action;
+			break;
+		}
+	}
+	if (bad_action || !any) {
+		field_leave(&s);
+		if (bad_action) {
+			wrong_type(bad_action, type, "");
+			RETURN_THROWS();
+		}
+		return;
+	}
+	int bits = FPDFAnnot_GetFormFieldFlags(s.form, s.annot);
+
+	for (size_t i = 0; i < FIELD_FLAG_COUNT; i++) {
+		if (!is_null[i]) {
+			bits = flags[i] ? (bits | field_flags[i].mask) : (bits & ~field_flags[i].mask);
+		}
+	}
+	bool ok = FPDFAnnot_SetFormFieldFlags(s.form, s.annot, bits);
+
+	field_leave(&s);
+	if (!ok) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot set the form field's flags", 0);
+	}
 }
 
 static void field_edit_end(const field_span *s)

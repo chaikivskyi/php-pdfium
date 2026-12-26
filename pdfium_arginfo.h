@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 8b7783b0a04a53242d5d2b999792e072ba4aafc4 */
+ * Stub hash: e5cff1415443b248077dbdbe4f5ea431b56cab35 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -652,6 +652,16 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_flags, 0, 0, Pdfium\\FormFieldFlags, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setFlags, 0, 0, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, readOnly, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, required, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, noExport, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, multiline, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, password, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, editable, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, multiSelect, _IS_BOOL, 1, "null")
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setValue, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
 ZEND_END_ARG_INFO()
@@ -1265,6 +1275,7 @@ ZEND_METHOD(Pdfium_FormField, controlIndex);
 ZEND_METHOD(Pdfium_FormField, controlCount);
 ZEND_METHOD(Pdfium_FormField, options);
 ZEND_METHOD(Pdfium_FormField, flags);
+ZEND_METHOD(Pdfium_FormField, setFlags);
 ZEND_METHOD(Pdfium_FormField, setValue);
 ZEND_METHOD(Pdfium_FormField, setChecked);
 ZEND_METHOD(Pdfium_FormField, select);
@@ -1707,6 +1718,7 @@ static const zend_function_entry class_Pdfium_FormField_methods[] = {
 	ZEND_ME(Pdfium_FormField, controlCount, arginfo_class_Pdfium_FormField_controlCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, options, arginfo_class_Pdfium_FormField_options, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, flags, arginfo_class_Pdfium_FormField_flags, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, setFlags, arginfo_class_Pdfium_FormField_setFlags, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, setValue, arginfo_class_Pdfium_FormField_setValue, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, setChecked, arginfo_class_Pdfium_FormField_setChecked, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, select, arginfo_class_Pdfium_FormField_select, ZEND_ACC_PUBLIC)

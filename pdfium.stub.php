@@ -2789,6 +2789,27 @@ final class FormField
     public function flags(): FormFieldFlags {}
 
     /**
+     * Updates the given flags of the field in place, leaving null arguments unchanged and
+     * preserving flags that are not exposed on FormFieldFlags (such as Comb or subtype bits).
+     * Changes apply to every widget that shares the field, such as a radio group. Does not enforce
+     * document permissions.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         when a type-specific flag does not apply to this field's type; or when PDFium refuses
+     *         to update the flags (such as an orphan widget)
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFlags(
+        ?bool $readOnly = null,
+        ?bool $required = null,
+        ?bool $noExport = null,
+        ?bool $multiline = null,
+        ?bool $password = null,
+        ?bool $editable = null,
+        ?bool $multiSelect = null,
+    ): void {}
+
+    /**
      * Sets the text of a text field or an editable combo box, as if a user typed it; "" clears it. PDFium
      * cuts text at the field's /MaxLen, changes read-only fields, runs no scripts and stores characters
      * above U+FFFF wrongly, so check value() when it matters.
