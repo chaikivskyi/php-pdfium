@@ -1,5 +1,5 @@
 --TEST--
-value(), options(), formFields() and setValue() throw MemoryException, not a fatal error, when the result would not fit under memory_limit, and a small field still reads afterwards
+value(), options(), formFields(), setValue() and script() throw MemoryException, not a fatal error, when the result would not fit under memory_limit, and a small field still reads afterwards
 --EXTENSIONS--
 pdfium
 --INI--
@@ -71,6 +71,19 @@ $f->setValue(str_repeat('a', 1 << 18));
 var_dump(strlen($f->value()));
 $f->setValue('after');
 var_dump($f->value(), strlen($doc->toString()) > 0);
+
+$doc = Pdfium\Document::fromString(form_pdf([
+    8 => "<< $w /FT /Tx /T (bigjs) /Rect [100 700 300 720] /AA << /K << /S /JavaScript /JS (" . str_repeat('a', 4 << 20) . ") >> >> >>",
+    9 => "<< $w /FT /Tx /T (smalljs) /Rect [100 600 300 620] /AA << /K << /S /JavaScript /JS (ok) >> >> >>",
+]));
+$page = $doc->page(0);
+$bigJs = field($page, 'bigjs');
+$smallJs = field($page, 'smalljs');
+tight(3);
+echo outcome(fn() => $bigJs->script(Pdfium\FieldEvent::Keystroke)), "\n";
+var_dump($smallJs->script(Pdfium\FieldEvent::Keystroke));
+ini_set('memory_limit', '256M');
+var_dump(strlen($bigJs->script(Pdfium\FieldEvent::Keystroke)));
 ?>
 --EXPECTF--
 Pdfium\MemoryException: Allowed memory size of %d bytes exhausted reading the form field (tried to allocate %d bytes)
@@ -92,3 +105,6 @@ string(4) "tiny"
 int(262144)
 string(5) "after"
 bool(true)
+Pdfium\MemoryException: Allowed memory size of %d bytes exhausted reading the form field (tried to allocate %d bytes)
+string(2) "ok"
+int(4194304)

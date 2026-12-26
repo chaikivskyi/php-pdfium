@@ -2677,6 +2677,17 @@ enum FormFieldType
 }
 
 /**
+ * The events of a form field's additional-actions JavaScript (/AA).
+ */
+enum FieldEvent
+{
+    case Keystroke;
+    case Format;
+    case Validate;
+    case Calculate;
+}
+
+/**
  * One widget of a form field, from Page::formFields() or Page::formFieldAt(). It keeps its page and
  * document alive. Every method throws PdfiumException once its widget is removed from the page or its
  * page is flattened; removing other annotations does not affect it. It follows its page when pages
@@ -2808,6 +2819,38 @@ final class FormField
         ?bool $editable = null,
         ?bool $multiSelect = null,
     ): void {}
+
+    /**
+     * The font size from the field's default appearance (/DA), or the document's /AcroForm /DA when
+     * the field has none, in points. 0.0 means auto-size, and PDFium also returns 0.0 when the
+     * chosen /DA sets no size or neither is present. Null when PDFium cannot read it (such as an
+     * orphan widget) or the value is not finite.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontSize(): ?float {}
+
+    /**
+     * The font colour from the field's default appearance (/DA), or the document's /AcroForm /DA
+     * when the field has none, with alpha 255. Converts greyscale and CMYK colours to RGB. Null
+     * when the chosen /DA sets no colour or neither is present.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontColor(): ?Color {}
+
+    /**
+     * The JavaScript attached to one of the field's additional actions (/AA), as UTF-8, including
+     * scripts inherited from a parent field. Never executes the script. Null when the field has no
+     * script for that event or the script is empty.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the script would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function script(FieldEvent $event): ?string {}
 
     /**
      * Sets the text of a text field or an editable combo box, as if a user typed it; "" clears it. PDFium

@@ -42,6 +42,7 @@ zend_class_entry *pdfium_ce_form_x_object;
 zend_class_entry *pdfium_ce_form_field;
 zend_class_entry *pdfium_ce_form_type;
 zend_class_entry *pdfium_ce_form_field_type;
+zend_class_entry *pdfium_ce_field_event;
 zend_class_entry *pdfium_ce_form_field_option;
 zend_class_entry *pdfium_ce_form_field_flags;
 zend_class_entry *pdfium_ce_metadata;
@@ -320,6 +321,7 @@ PHP_MINIT_FUNCTION(pdfium)
 
 	pdfium_ce_form_type = register_class_Pdfium_FormType();
 	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();
+	pdfium_ce_field_event = register_class_Pdfium_FieldEvent();
 	pdfium_ce_form_field_option = register_class_Pdfium_FormFieldOption();
 	pdfium_ce_form_field_flags = register_class_Pdfium_FormFieldFlags();
 	init_handlers(&form_field_handlers, XtOffsetOf(pdfium_form_field, std), pdfium_form_field_free_obj);

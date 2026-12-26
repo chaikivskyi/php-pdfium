@@ -13,9 +13,19 @@ typedef struct {
 	FPDF_FORMHANDLE form;
 	FPDF_ANNOTATION annot;
 	int option;
+	int event;
 } field_span;
 
 static const char *const form_type_cases[] = {"None", "AcroForm", "XfaFull", "XfaForeground"};
+
+static const char *const field_event_cases[] = {"Keystroke", "Format", "Validate", "Calculate"};
+
+static const int field_event_codes[] = {
+	FPDF_ANNOT_AACTION_KEY_STROKE,
+	FPDF_ANNOT_AACTION_FORMAT,
+	FPDF_ANNOT_AACTION_VALIDATE,
+	FPDF_ANNOT_AACTION_CALCULATE,
+};
 
 static const char *const field_type_cases[] = {
 	"Unknown",
@@ -61,6 +71,13 @@ static unsigned long option_label_get(void *source, unsigned short *buf, unsigne
 	field_span *s = source;
 
 	return FPDFAnnot_GetOptionLabel(s->form, s->annot, s->option, buf, len);
+}
+
+static unsigned long script_get(void *source, unsigned short *buf, unsigned long len)
+{
+	field_span *s = source;
+
+	return FPDFAnnot_GetFormAdditionalActionJavaScript(s->form, s->annot, s->event, buf, len);
 }
 
 ZEND_METHOD(Pdfium_FormField, __construct)
@@ -222,17 +239,17 @@ static zend_string *units_finish(unsigned short *units, size_t count)
 	return s;
 }
 
-static void string_method(INTERNAL_FUNCTION_PARAMETERS, pdfium_utf16le_getter get, bool nullable)
+static void field_string_return(zval *self, zval *return_value, pdfium_utf16le_getter get, int event, bool nullable)
 {
 	field_span s;
 	size_t count;
 	size_t used = 0;
 	alloc_status fail = ALLOC_OK;
 
-	ZEND_PARSE_PARAMETERS_NONE();
-	if (!field_enter(ZEND_THIS, &s)) {
+	if (!field_enter(self, &s)) {
 		RETURN_THROWS();
 	}
+	s.event = event;
 	unsigned short *units = units_take(get, &s, &count, &used, &fail);
 
 	field_leave(&s);
@@ -249,6 +266,12 @@ static void string_method(INTERNAL_FUNCTION_PARAMETERS, pdfium_utf16le_getter ge
 		RETURN_NULL();
 	}
 	RETURN_EMPTY_STRING();
+}
+
+static void string_method(INTERNAL_FUNCTION_PARAMETERS, pdfium_utf16le_getter get, bool nullable)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	field_string_return(ZEND_THIS, return_value, get, 0, nullable);
 }
 
 ZEND_METHOD(Pdfium_Document, formType)
@@ -715,6 +738,55 @@ ZEND_METHOD(Pdfium_FormField, value)
 ZEND_METHOD(Pdfium_FormField, exportValue)
 {
 	string_method(INTERNAL_FUNCTION_PARAM_PASSTHRU, export_value_get, true);
+}
+
+ZEND_METHOD(Pdfium_FormField, fontSize)
+{
+	field_span s;
+	float size = 0.0f;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!field_enter(ZEND_THIS, &s)) {
+		RETURN_THROWS();
+	}
+	bool ok = FPDFAnnot_GetFontSize(s.form, s.annot, &size);
+
+	field_leave(&s);
+	if (!ok || !zend_finite(size)) {
+		RETURN_NULL();
+	}
+	RETURN_DOUBLE(pdfium_points(size == 0.0f ? 0.0f : size));
+}
+
+ZEND_METHOD(Pdfium_FormField, fontColor)
+{
+	field_span s;
+	unsigned int rgba[COLOR_SLOTS] = {0, 0, 0, 255};
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!field_enter(ZEND_THIS, &s)) {
+		RETURN_THROWS();
+	}
+	bool got = FPDFAnnot_GetFontColor(s.form, s.annot, &rgba[0], &rgba[1], &rgba[2]);
+
+	field_leave(&s);
+	if (!got) {
+		RETURN_NULL();
+	}
+	pdfium_color_init_clamped(return_value, rgba);
+}
+
+ZEND_METHOD(Pdfium_FormField, script)
+{
+	zend_object *event_obj;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_OBJ_OF_CLASS(event_obj, pdfium_ce_field_event)
+	ZEND_PARSE_PARAMETERS_END();
+
+	int idx = PDFIUM_CASE_INDEX(field_event_cases, Z_STR_P(zend_enum_fetch_case_name(event_obj)));
+
+	field_string_return(ZEND_THIS, return_value, script_get, field_event_codes[idx], true);
 }
 
 ZEND_METHOD(Pdfium_FormField, type)

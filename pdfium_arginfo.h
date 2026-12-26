@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: e5cff1415443b248077dbdbe4f5ea431b56cab35 */
+ * Stub hash: bcb6922acc3ef26640fc1679085267eb639f99ae */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -662,6 +662,15 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setFlags,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, multiSelect, _IS_BOOL, 1, "null")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_fontSize, 0, 0, IS_DOUBLE, 1)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_FormField_fontColor arginfo_class_Pdfium_Annotation_color
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_script, 0, 1, IS_STRING, 1)
+	ZEND_ARG_OBJ_INFO(0, event, Pdfium\\FieldEvent, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setValue, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
 ZEND_END_ARG_INFO()
@@ -1276,6 +1285,9 @@ ZEND_METHOD(Pdfium_FormField, controlCount);
 ZEND_METHOD(Pdfium_FormField, options);
 ZEND_METHOD(Pdfium_FormField, flags);
 ZEND_METHOD(Pdfium_FormField, setFlags);
+ZEND_METHOD(Pdfium_FormField, fontSize);
+ZEND_METHOD(Pdfium_FormField, fontColor);
+ZEND_METHOD(Pdfium_FormField, script);
 ZEND_METHOD(Pdfium_FormField, setValue);
 ZEND_METHOD(Pdfium_FormField, setChecked);
 ZEND_METHOD(Pdfium_FormField, select);
@@ -1719,6 +1731,9 @@ static const zend_function_entry class_Pdfium_FormField_methods[] = {
 	ZEND_ME(Pdfium_FormField, options, arginfo_class_Pdfium_FormField_options, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, flags, arginfo_class_Pdfium_FormField_flags, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, setFlags, arginfo_class_Pdfium_FormField_setFlags, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, fontSize, arginfo_class_Pdfium_FormField_fontSize, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, fontColor, arginfo_class_Pdfium_FormField_fontColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, script, arginfo_class_Pdfium_FormField_script, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, setValue, arginfo_class_Pdfium_FormField_setValue, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, setChecked, arginfo_class_Pdfium_FormField_setChecked, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_FormField, select, arginfo_class_Pdfium_FormField_select, ZEND_ACC_PUBLIC)
@@ -3267,6 +3282,21 @@ static zend_class_entry *register_class_Pdfium_FormFieldType(void)
 	zend_enum_add_case_cstr(class_entry, "Text", NULL);
 
 	zend_enum_add_case_cstr(class_entry, "Signature", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FieldEvent(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FieldEvent", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Keystroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Format", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Validate", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Calculate", NULL);
 
 	return class_entry;
 }
