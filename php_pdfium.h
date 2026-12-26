@@ -396,7 +396,7 @@ void pdfium_point_init(zval *zv, float x, float y);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
-bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba);
+bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_alpha);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
 const char *pdfium_color_scheme_fault(const zval *zv, FPDF_COLORSCHEME *out);
 bool pdfium_color_slots_match(void);

@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: bcb6922acc3ef26640fc1679085267eb639f99ae */
+ * Stub hash: be8aeb36c3d966e30c7ead0e6f79b10ee7bb785a */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -503,6 +503,14 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setColor
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Annotation_setInteriorColor arginfo_class_Pdfium_Annotation_setColor
+
+#define arginfo_class_Pdfium_Annotation_fontColor arginfo_class_Pdfium_Annotation_color
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Annotation_setFontColor, 0, 3, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, red, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, green, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, blue, IS_LONG, 0)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Annotation_border, 0, 0, Pdfium\\Border, 1)
 ZEND_END_ARG_INFO()
@@ -1230,6 +1238,8 @@ ZEND_METHOD(Pdfium_Annotation, color);
 ZEND_METHOD(Pdfium_Annotation, interiorColor);
 ZEND_METHOD(Pdfium_Annotation, setColor);
 ZEND_METHOD(Pdfium_Annotation, setInteriorColor);
+ZEND_METHOD(Pdfium_Annotation, fontColor);
+ZEND_METHOD(Pdfium_Annotation, setFontColor);
 ZEND_METHOD(Pdfium_Annotation, border);
 ZEND_METHOD(Pdfium_Annotation, setBorder);
 ZEND_METHOD(Pdfium_Annotation, quadPoints);
@@ -1668,6 +1678,8 @@ static const zend_function_entry class_Pdfium_Annotation_methods[] = {
 	ZEND_ME(Pdfium_Annotation, interiorColor, arginfo_class_Pdfium_Annotation_interiorColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setColor, arginfo_class_Pdfium_Annotation_setColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setInteriorColor, arginfo_class_Pdfium_Annotation_setInteriorColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, fontColor, arginfo_class_Pdfium_Annotation_fontColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Annotation, setFontColor, arginfo_class_Pdfium_Annotation_setFontColor, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, border, arginfo_class_Pdfium_Annotation_border, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, setBorder, arginfo_class_Pdfium_Annotation_setBorder, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Annotation, quadPoints, arginfo_class_Pdfium_Annotation_quadPoints, ZEND_ACC_PUBLIC)

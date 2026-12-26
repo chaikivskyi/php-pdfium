@@ -498,6 +498,26 @@ ZEND_METHOD(Pdfium_Annotation, interiorColor)
 	annotation_color(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFANNOT_COLORTYPE_InteriorColor);
 }
 
+ZEND_METHOD(Pdfium_Annotation, fontColor)
+{
+	unsigned int rgba[COLOR_SLOTS] = {0, 0, 0, 255};
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_annotation *a = pdfium_annotation_enter(Z_OBJ_P(ZEND_THIS));
+
+	if (!a) {
+		RETURN_THROWS();
+	}
+	FPDF_FORMHANDLE form = pdfium_page_form(a->ph);
+	bool got = form && FPDFAnnot_GetFontColor(form, a->annot, &rgba[0], &rgba[1], &rgba[2]);
+
+	pdfium_leave();
+	if (!got) {
+		RETURN_NULL();
+	}
+	pdfium_color_init_clamped(return_value, rgba);
+}
+
 ZEND_METHOD(Pdfium_Annotation, border)
 {
 	float horizontal, vertical, width;
@@ -843,7 +863,7 @@ static void annotation_set_color(INTERNAL_FUNCTION_PARAMETERS, FPDFANNOT_COLORTY
 {
 	zend_long rgba[COLOR_SLOTS];
 
-	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, rgba)) {
+	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, rgba, true)) {
 		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION_SUBTYPE before;
@@ -871,6 +891,31 @@ ZEND_METHOD(Pdfium_Annotation, setColor)
 ZEND_METHOD(Pdfium_Annotation, setInteriorColor)
 {
 	annotation_set_color(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDFANNOT_COLORTYPE_InteriorColor);
+}
+
+ZEND_METHOD(Pdfium_Annotation, setFontColor)
+{
+	zend_long rgb[3];
+
+	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, rgb, false)) {
+		RETURN_THROWS();
+	}
+	FPDF_ANNOTATION_SUBTYPE before;
+	pdfium_annotation *a = edit_enter(ZEND_THIS, &before);
+
+	if (!a) {
+		RETURN_THROWS();
+	}
+	FPDF_FORMHANDLE form = pdfium_page_form(a->ph);
+	bool done = form &&
+		FPDFAnnot_SetFontColor(form, a->annot, (unsigned int) rgb[0], (unsigned int) rgb[1], (unsigned int) rgb[2]);
+
+	if (done) {
+		pdfium_annotation_appearance_changed(a);
+	}
+	if (!edit_done(a, before, done, "Cannot set the font colour of a %s annotation")) {
+		RETURN_THROWS();
+	}
 }
 
 ZEND_METHOD(Pdfium_Annotation, setBorder)

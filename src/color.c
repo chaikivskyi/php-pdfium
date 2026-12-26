@@ -73,19 +73,29 @@ ZEND_METHOD(Pdfium_ColorScheme, __construct)
 	}
 }
 
-bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba)
+bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_alpha)
 {
-	rgba[3] = 255;
+	if (with_alpha) {
+		rgba[3] = 255;
 
-	ZEND_PARSE_PARAMETERS_START(3, 4)
-	Z_PARAM_LONG(rgba[0])
-	Z_PARAM_LONG(rgba[1])
-	Z_PARAM_LONG(rgba[2])
-	Z_PARAM_OPTIONAL
-	Z_PARAM_LONG(rgba[3])
-	ZEND_PARSE_PARAMETERS_END_EX(return false);
+		ZEND_PARSE_PARAMETERS_START(3, 4)
+		Z_PARAM_LONG(rgba[0])
+		Z_PARAM_LONG(rgba[1])
+		Z_PARAM_LONG(rgba[2])
+		Z_PARAM_OPTIONAL
+		Z_PARAM_LONG(rgba[3])
+		ZEND_PARSE_PARAMETERS_END_EX(return false);
+	} else {
+		ZEND_PARSE_PARAMETERS_START(3, 3)
+		Z_PARAM_LONG(rgba[0])
+		Z_PARAM_LONG(rgba[1])
+		Z_PARAM_LONG(rgba[2])
+		ZEND_PARSE_PARAMETERS_END_EX(return false);
+	}
 
-	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {
+	uint32_t count = with_alpha ? COLOR_SLOTS : 3;
+
+	for (uint32_t i = 0; i < count; i++) {
 		if (rgba[i] < 0 || rgba[i] > 255) {
 			zend_argument_value_error(i + 1, "must be between 0 and 255");
 			return false;
@@ -99,7 +109,7 @@ ZEND_METHOD(Pdfium_Color, __construct)
 	static const char *const names[] = {"red", "green", "blue", "alpha"};
 	zend_long c[COLOR_SLOTS];
 
-	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, c)) {
+	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, c, true)) {
 		RETURN_THROWS();
 	}
 	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {

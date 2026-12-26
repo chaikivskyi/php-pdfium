@@ -2094,6 +2094,30 @@ final class Annotation
     public function setInteriorColor(int $red, int $green, int $blue, int $alpha = 255): void {}
 
     /**
+     * The font colour from the default appearance (/DA) of a FreeText or Widget annotation, with
+     * alpha 255; falls back to /AcroForm /DA when the annotation has none, and defaults to black
+     * on a FreeText with neither. Converts greyscale and CMYK colours to RGB. Sets up form
+     * support for the document. Null when unset.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontColor(): ?Color {}
+
+    /**
+     * Sets the font colour of a FreeText annotation in its default appearance (/DA) and removes any
+     * existing appearance stream (/AP), so render() regenerates it; render the page before saving
+     * if viewers need one. Sets up form support for the document. PDFium refuses other subtypes,
+     * including Widget.
+     *
+     * @throws \ValueError when a component is outside 0..255
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         font colour (such as on a non-FreeText annotation)
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFontColor(int $red, int $green, int $blue): void {}
+
+    /**
      * The border (/Border); null when the annotation has none or it has fewer than three numbers.
      *
      * @throws PdfiumException when the annotation was removed from its page
