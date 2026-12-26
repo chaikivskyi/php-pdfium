@@ -1,6 +1,17 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+- Change form field flags in place with ``FormField::setFlags()``, keeping unexposed PDF flags.
+- Read form field font size, font colour and ``/AA`` JavaScript with ``FormField::fontSize()``,
+  ``fontColor()`` and ``script()`` (``FieldEvent``).
+- Read FreeText and Widget font colours with ``Annotation::fontColor()``, and change FreeText text
+  colour with ``Annotation::setFontColor()``.
+- Read raw XFA packets with ``Document::xfaPackets()`` (``XfaPacket``), even without XFA rendering
+  support.
+
 v0.7.0 (2026-12-26)
 -------------------
 

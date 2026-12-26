@@ -46,7 +46,7 @@ others as follows:
      - Create it with ``new`` to pass to :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`,
        :php:meth:`Page::render`, :php:meth:`Page::renderWithMatrix`,
        :php:meth:`PageObject::setFillColor` or :php:meth:`PageObject::setStrokeColor`, or read it
-       from text, bookmarks, annotations and page objects.
+       from text, bookmarks, annotations, form fields and page objects.
    * - :php:class:`ColorScheme`
      - Create it with ``new`` from four :php:class:`Color` values and pass it to
        :php:meth:`Page::render`.
@@ -98,8 +98,8 @@ Cloning and serialising:
        :php:class:`Link`, :php:class:`Quad`, :php:class:`Destination`, :php:class:`Action`,
        :php:class:`JavaScript`, :php:class:`PathSegment`,
        :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`, :php:class:`Border`,
-       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption` and
-       :php:class:`FormFieldFlags`
+       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption`,
+       :php:class:`FormFieldFlags` and :php:class:`XfaPacket`
      - Possible. These classes are read-only.
 
 
@@ -577,9 +577,18 @@ Documents
    .. php:method:: formType() -> FormType
 
       Returns which kind of form the document has, read from its catalog; see
-      :php:class:`FormType`. Unlike the other form methods, it leaves the document unchanged.
+      :php:class:`FormType`. Like :php:meth:`xfaPackets`, it leaves the document unchanged.
 
       :rtype: FormType
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: xfaPackets() -> array
+
+      Returns the raw packets in the document's ``/XFA`` entry in PDF order, or an empty array for
+      non-XFA documents. See :ref:`forms`.
+
+      :rtype: XfaPacket[]
+      :throws MemoryException: The packets would not fit under ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Pages
@@ -3925,6 +3934,28 @@ Annotations
          appearance stream, or PDFium refuses the colour.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: fontColor() -> ?Color
+
+      Returns the font colour of a FreeText or Widget annotation with alpha 255, or ``null`` when
+      there is none. See :ref:`annotations`.
+
+      :rtype: ?Color
+      :throws PdfiumException: The annotation was removed from its page.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: setFontColor(int $red, int $green, int $blue) -> void
+
+      Sets the font colour of a FreeText annotation in its default appearance (``/DA``) and removes
+      any existing appearance stream (``/AP``). See :ref:`annotations`.
+
+      :param int $red: From 0 to 255.
+      :param int $green: From 0 to 255.
+      :param int $blue: From 0 to 255.
+      :throws \\ValueError: A component is outside 0 to 255.
+      :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the font
+         colour (such as on a non-FreeText annotation).
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: border() -> ?Border
 
       Returns the border (``/Border``), or ``null`` when the annotation has none, or one with fewer
@@ -4627,6 +4658,43 @@ Forms
       :throws PdfiumException: The field is gone.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: setFlags(?bool $readOnly = null, ?bool $required = null, ?bool $noExport = null, ?bool $multiline = null, ?bool $password = null, ?bool $editable = null, ?bool $multiSelect = null) -> void
+
+      Updates the given flags in place, leaving ``null`` arguments unchanged. See
+      :php:class:`FormFieldFlags` and :ref:`forms`.
+
+      :throws PdfiumException: The field is gone, a type-specific flag does not apply to this
+         field's type, or PDFium refuses to update the flags (such as an orphan widget).
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: fontSize() -> ?float
+
+      Returns the field's font size in points (``0.0`` for auto-size), or ``null`` when unreadable
+      or not finite. See :ref:`forms`.
+
+      :rtype: ?float
+      :throws PdfiumException: The field is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: fontColor() -> ?Color
+
+      Returns the field's font colour with alpha 255, or ``null`` when unset. See :ref:`forms`.
+
+      :rtype: ?Color
+      :throws PdfiumException: The field is gone.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: script(FieldEvent $event) -> ?string
+
+      Returns the UTF-8 JavaScript for an additional-action event (``/AA``), or ``null`` when
+      missing or empty. See :ref:`forms`.
+
+      :param FieldEvent $event: Which action event to read.
+      :rtype: ?string
+      :throws PdfiumException: The field is gone.
+      :throws MemoryException: The script would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: setValue(string $value) -> void
 
       Sets the text of a text field or of a combo box with the ``editable`` flag in place, as if a
@@ -4719,10 +4787,26 @@ Forms
       ``bool``: list boxes only; the user can select several options.
 
 
+.. php:class:: XfaPacket
+
+   One raw packet from a document's ``/XFA`` entry, returned by :php:meth:`Document::xfaPackets`:
+   a final, read-only value.
+
+   .. php:attr:: name
+
+      ``string``: the packet name as raw PDF string bytes (empty for a single-stream ``/XFA``
+      entry).
+
+   .. php:attr:: content
+
+      ``string``: the decoded packet stream bytes.
+
+
 .. php:class:: FormType
 
    An enum that :php:meth:`Document::formType` returns. It tells XFA forms apart; the extension
-   does not read or fill their XFA data. See :ref:`forms`.
+   does not render or fill their XFA data, though :php:meth:`Document::xfaPackets` reads the raw
+   packets. See :ref:`forms`.
 
    .. list-table::
       :header-rows: 1
@@ -4745,6 +4829,31 @@ Forms
    An enum that :php:meth:`FormField::type` returns, with the cases ``Unknown``, ``PushButton``,
    ``Checkbox``, ``RadioButton``, ``ComboBox``, ``ListBox``, ``Text`` and ``Signature``. A type
    PDFium reports that is not in this list comes back as ``Unknown``.
+
+
+.. php:class:: FieldEvent
+
+   An enum for :php:meth:`FormField::script`, naming which form-field script event to read.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 20 15 65
+
+      * - Case
+        - PDF ``/AA``
+        - When a viewer runs it
+      * - ``Keystroke``
+        - ``/K``
+        - When the user types a character or changes a selection.
+      * - ``Format``
+        - ``/F``
+        - Before formatting the field's value for display.
+      * - ``Validate``
+        - ``/V``
+        - When the field's value changes, to check it.
+      * - ``Calculate``
+        - ``/C``
+        - When another field's value changes, to recalculate this field.
 
 
 Attachments
@@ -5503,7 +5612,8 @@ Geometry and colour
    :php:attr:`Char::fillColor <Char::$fillColor>`,
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color`,
-   :php:meth:`Annotation::interiorColor`, :php:meth:`PageObject::fillColor` and
+   :php:meth:`Annotation::interiorColor`, :php:meth:`Annotation::fontColor`,
+   :php:meth:`FormField::fontColor`, :php:meth:`PageObject::fillColor` and
    :php:meth:`PageObject::strokeColor` return it; create one with ``new`` to pass to
    :php:meth:`Bitmap::fillRect`, :php:class:`ColorScheme`, :php:meth:`Page::render` or
    :php:meth:`Page::renderWithMatrix`.

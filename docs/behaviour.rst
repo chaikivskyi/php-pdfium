@@ -201,11 +201,12 @@ The extension follows PDFium and adds few rules of its own:
    permanent identifier. Compare documents by their content, not their bytes.
 
 **Generated appearance streams.**
-   PDFium sets up form support for a document the first time either happens:
+   PDFium sets up form support for a document the first time any of these happens:
 
    - a page renders via ``render()`` with ``forms: true``, or with ``annotations: true`` and
      ``forms: null`` (the default);
-   - you call any form method other than ``Document::formType()``.
+   - you call any form method other than ``Document::formType()`` or ``Document::xfaPackets()``;
+   - you call ``Annotation::fontColor()`` or ``Annotation::setFontColor()``.
 
    Whenever a page renders with ``annotations: true`` (in ``render()`` or ``renderWithMatrix()``)
    or with ``forms: true`` (in ``render()``), PDFium builds the page's annotation list and
@@ -838,7 +839,8 @@ out:
 
 - scripts chained after an entry with ``/Next``;
 - scripts on page actions, links, annotations and form fields (those actions still have the type
-  ``"Unsupported"``);
+  ``"Unsupported"``; use ``FormField::script()`` to read a field's keystroke, format, validate
+  and calculate scripts);
 - the document's open action (``/OpenAction``) and document actions (``/AA``, such as before
   closing or printing), which no method reads (``Page::openAction()`` reads only a page's).
 
@@ -1160,6 +1162,9 @@ Annotations
       * - ``setColor()``, ``setInteriorColor()``
         - Throw ``PdfiumException``, saying to call ``clearAppearance()`` first. The extension
           never drops an appearance on its own.
+      * - ``setFontColor()``
+        - Removes any existing ``/AP`` stream on a FreeText annotation so ``render()`` generates a
+          new one; render the page before saving if viewers need one.
       * - ``addInkStroke()``, ``removeInkStrokes()``
         - Change the strokes, but ``render()`` keeps drawing the old ones.
       * - ``setRect()``
@@ -1182,6 +1187,18 @@ Annotations
    rollover and down ones too). The next render regenerates one only for the types listed above and
    for form fields; any other type (such as ``"Stamp"``, ``"Line"`` or ``"Polygon"``) is left
    without one and draws nothing.
+
+**Font colour.**
+   ``fontColor()`` and ``setFontColor()`` set up form support for the document (see
+   :ref:`pdfium-defaults`). ``fontColor()`` reads the annotation's ``/DA`` (or a Widget's
+   ``/Parent`` ``/DA``), falling back to ``/AcroForm``'s ``/DA`` when there is none (or, on
+   FreeText, when ``/DA`` is empty). If the chosen ``/DA`` omits a colour, it returns ``null``;
+   when neither the annotation nor ``/AcroForm`` has a ``/DA``, a FreeText annotation defaults to
+   black (``0, 0, 0, 255``) while a Widget returns ``null``. Greyscale and CMYK colours convert
+   to RGB with alpha ``255``.
+
+   ``setFontColor()`` works only on FreeText annotations; PDFium refuses other subtypes,
+   including Widget.
 
 **Appearance stream encoding.**
    The extension reads and writes an appearance stream as a PDF text string. ``setAppearance()``
@@ -1614,13 +1631,40 @@ Forms
    read-only checkbox or radio button so ``setChecked()`` throws ``PdfiumException`` ending in
    ``"; it is read-only"``.
 
+**Field flags.**
+   ``setFlags()`` reads the field's raw ``/Ff`` value, sets or clears only the bits you pass, and
+   writes it back without regenerating an existing appearance stream. Unexposed PDF flags (such as
+   ``Comb``, ``NoToggleToOff``, ``RadiosInUnison`` and field subtype bits) stay intact. Changes
+   affect every widget sharing the field, such as a radio group.
+
+**Font style.**
+   ``fontSize()`` and ``fontColor()`` read the field's ``/DA`` entry, or the document's
+   ``/AcroForm`` ``/DA`` when the field has no ``/DA``. If a field's own ``/DA`` omits a colour,
+   ``fontColor()`` returns ``null`` rather than reading ``/AcroForm``'s colour. When the chosen
+   ``/DA`` sets no font size or neither is present, ``fontSize()`` gives ``0.0`` (auto-size); it
+   gives ``null`` only when PDFium cannot read it (such as an orphan widget) or the number is not
+   finite.
+
+   ``fontColor()`` follows the same colour rules as
+   :php:meth:`Annotation::fontColor <Pdfium\\Annotation::fontColor>` (see :ref:`annotations`).
+   ``FormField`` has no ``setFontColor()`` because PDFium sets font colour only on FreeText
+   annotations.
+
 **Scripts.**
    PDFium does not update calculated, formatted and validated fields when another field changes,
    and a field's own format script does not reshape what ``setValue()`` stores.
+   ``FormField::script()`` reads ``/AA`` JavaScript (including scripts inherited from ``/Parent``)
+   and never runs it; missing and empty scripts both give ``null``.
 
 **XFA forms.**
    You read and fill the AcroForm fields of an XFA document like any others; the XFA data stays as
    it is. ``Document::formType()`` tells such documents apart.
+
+   ``Document::xfaPackets()`` reads the raw ``/XFA`` packets in PDF order, even without XFA
+   rendering support. It keeps duplicate names in an ``/XFA`` array, gives an empty ``$name`` for
+   a single-stream ``/XFA`` entry, and skips entries whose name or content PDFium cannot read.
+   ``$name`` keeps the raw bytes from the PDF string (not decoded to UTF-8); ``$content`` holds the
+   decoded stream bytes.
 
 **Combo boxes and list boxes.**
    ``select()`` replaces the selection, except in a list box with ``multiSelect``, where the other
@@ -2454,6 +2498,8 @@ Rough memory needed:
      - About 100 bytes per annotation on the page.
    * - ``FormField::options()``
      - About 150 bytes per option and 5 bytes per character of the labels.
+   * - ``Document::xfaPackets()``
+     - About 220 bytes per packet, plus 2× the byte length of each packet's name and content.
    * - ``Page::objects()``, ``FormXObject::objects()``, ``Annotation::objects()``
      - About 200 bytes per object.
    * - ``TextObject::text()``
@@ -2484,7 +2530,8 @@ Rough memory needed:
      - 4 bytes per element.
    * - String getters: ``pageLabel()``, ``Attachment::name()``, ``metadata()``,
        ``Attachment::stringValue()``, ``Annotation::stringValue()``, ``appearance()``,
-       ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``
+       ``language()``, ``FormField::name()``, ``alternateName()``, ``value()``, ``exportValue()``,
+       ``script()``
      - About 5 bytes per character.
    * - String setters: ``addAttachment()``, ``Annotation::setAttachment()``,
        ``Attachment::setDescription()``, ``Attachment::setStringValue()``,

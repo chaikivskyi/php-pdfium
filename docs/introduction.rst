@@ -25,8 +25,9 @@ What it does
 - List, read, add, change and remove annotations, such as highlights, notes and links. Change and
   remove form fields as Widget annotations; you cannot add them.
 - Build stamps from text, images and shapes.
-- Read and fill in form fields (text fields, checkboxes, radio buttons, combo and list boxes), and
-  flatten a page's annotations and fields into page content.
+- Read, fill in and update flags on form fields (text fields, checkboxes, radio buttons, combo
+  and list boxes), read their styles and scripts, extract raw XFA packets, and flatten a page's
+  annotations and fields into page content.
 - List a page's content objects (text, paths, images, shadings and nested form XObjects), with
   their bounds, matrices, colours, line style, tiling patterns, clip paths and content marks;
   read text objects and inspect fonts (names, bytes, flags, metrics and glyph outlines); create
