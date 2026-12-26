@@ -186,6 +186,16 @@ function js_pdf(string $names, array $extra): string
     return nav_pdf("/Names << /JavaScript << /Names [$names] >> >>", $extra);
 }
 
+function xfa_pdf(string $xfa, array $streams): string
+{
+    return build_pdf([
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /XFA $xfa >> >>",
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>',
+        ...$streams,
+    ]);
+}
+
 function letters_pdf(int $n = 4): string
 {
     $kids = [];

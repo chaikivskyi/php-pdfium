@@ -230,6 +230,7 @@ extern zend_class_entry *pdfium_ce_form_field_type;
 extern zend_class_entry *pdfium_ce_field_event;
 extern zend_class_entry *pdfium_ce_form_field_option;
 extern zend_class_entry *pdfium_ce_form_field_flags;
+extern zend_class_entry *pdfium_ce_xfa_packet;
 extern zend_class_entry *pdfium_ce_metadata;
 extern zend_class_entry *pdfium_ce_permissions;
 extern zend_class_entry *pdfium_ce_size;

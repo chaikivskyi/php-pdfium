@@ -353,12 +353,24 @@ final class Document implements \Countable, \IteratorAggregate
     public function signatures(): array {}
 
     /**
-     * Which kind of form the document has, from its catalog. Unlike the other form methods, it leaves
-     * the document unchanged. XFA forms are told apart but not supported.
+     * Which kind of form the document has, from its catalog. Like xfaPackets(), it leaves the
+     * document unchanged. XFA forms are told apart; they are not rendered or filled, though
+     * xfaPackets() reads their raw packets.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function formType(): FormType {}
+
+    /**
+     * The raw packets in the document's /XFA entry, in PDF order. Works even without XFA rendering
+     * support. For a single-stream /XFA entry, the single packet has an empty name. Preserves
+     * duplicate packet names in an /XFA array. Returns an empty array for non-XFA documents.
+     *
+     * @return list<XfaPacket>
+     * @throws MemoryException when the packets would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function xfaPackets(): array {}
 
     /**
      * The page at $index, with its unwritten edits if it has any.
@@ -750,6 +762,18 @@ final readonly class FormFieldFlags
      * List boxes only.
      */
     public bool $multiSelect;
+
+    private function __construct() {}
+}
+
+/**
+ * One raw packet from a document's /XFA entry. $name keeps the raw bytes from the PDF string
+ * (empty for a single-stream /XFA entry) and $content holds the decoded stream bytes.
+ */
+final readonly class XfaPacket
+{
+    public string $name;
+    public string $content;
 
     private function __construct() {}
 }

@@ -4,7 +4,7 @@ Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField, Content
 pdfium
 --FILE--
 <?php
-foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageObject', 'TextObject', 'PathObject', 'ImageObject', 'ShadingObject', 'UnknownObject', 'FormXObject', 'PageXObject', 'Font', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'ContentMark', 'PathSegment', 'Border', 'Rect', 'Point'] as $c) {
+foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageObject', 'TextObject', 'PathObject', 'ImageObject', 'ShadingObject', 'UnknownObject', 'FormXObject', 'PageXObject', 'Font', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'XfaPacket', 'Permissions', 'Size', 'Color', 'ColorScheme', 'Matrix', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'ContentMark', 'PathSegment', 'Border', 'Rect', 'Point'] as $c) {
     $fq = "Pdfium\\$c";
     $r = new ReflectionClass($fq);
     echo $c, ' final=', var_export($r->isFinal(), true), ' cloneable=', var_export($r->isCloneable(), true),
@@ -108,6 +108,10 @@ FormFieldOption final=true cloneable=true instantiable=false abstract=false
   created
   created
 FormFieldFlags final=true cloneable=true instantiable=false abstract=false
+  Error
+  created
+  created
+XfaPacket final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created

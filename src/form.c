@@ -95,12 +95,18 @@ ZEND_METHOD(Pdfium_FormFieldFlags, __construct)
 	ZEND_PARSE_PARAMETERS_NONE();
 }
 
+ZEND_METHOD(Pdfium_XfaPacket, __construct)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+}
+
 bool pdfium_form_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_form_field_option, "label selected") &&
 		pdfium_slots_named(pdfium_ce_form_field_flags,
 			"readOnly required noExport multiline password "
-			"editable multiSelect");
+			"editable multiSelect") &&
+		pdfium_slots_named(pdfium_ce_xfa_packet, "name content");
 }
 
 static zend_object *field_new(pdfium_page *p, FPDF_ANNOTATION annot)
@@ -284,6 +290,138 @@ ZEND_METHOD(Pdfium_Document, formType)
 
 	pdfium_leave();
 	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_type, PDFIUM_CASE_NAME(form_type_cases, type)));
+}
+
+typedef struct {
+	char *name;
+	size_t name_len;
+	char *content;
+	size_t content_len;
+} xfa_raw;
+
+static void xfa_free_all(xfa_raw *items, int count)
+{
+	if (!items) {
+		return;
+	}
+	for (int i = 0; i < count; i++) {
+		free(items[i].name);
+		free(items[i].content);
+	}
+	free(items);
+}
+
+static bool xfa_fail_limit(alloc_status *fail)
+{
+	(void) pdfium_memory_fits(SIZE_MAX);
+	*fail = OVER_LIMIT;
+	return false;
+}
+
+static bool xfa_read_packet(FPDF_DOCUMENT doc, int index, size_t *used, xfa_raw *out, alloc_status *fail)
+{
+	unsigned long name_len = FPDF_GetXFAPacketName(doc, index, NULL, 0);
+
+	if (name_len == 0) {
+		return false;
+	}
+	unsigned long content_len = 0;
+
+	if (!FPDF_GetXFAPacketContent(doc, index, NULL, 0, &content_len)) {
+		return false;
+	}
+	if ((size_t) content_len > SIZE_MAX - (size_t) name_len ||
+		(size_t) name_len + (size_t) content_len > (SIZE_MAX - *used) / 2) {
+		return xfa_fail_limit(fail);
+	}
+	size_t reserve = ((size_t) name_len + (size_t) content_len) * 2;
+
+	if (!pdfium_memory_fits(*used + reserve)) {
+		*fail = OVER_LIMIT;
+		return false;
+	}
+	*used += reserve;
+	char *name_buf = malloc(name_len);
+	char *content_buf = content_len ? malloc(content_len) : NULL;
+
+	if (!name_buf || (content_len && !content_buf)) {
+		free(name_buf);
+		free(content_buf);
+		*fail = OUT_OF_MEMORY;
+		return false;
+	}
+	unsigned long got_name = FPDF_GetXFAPacketName(doc, index, name_buf, name_len);
+	unsigned long actual_len = 0;
+	bool ok = got_name > 0 && got_name <= name_len &&
+		(!content_len ||
+			(FPDF_GetXFAPacketContent(doc, index, content_buf, content_len, &actual_len) && actual_len <= content_len));
+
+	if (!ok) {
+		*used -= reserve;
+		free(name_buf);
+		free(content_buf);
+		return false;
+	}
+	if (name_buf[got_name - 1] == '\0') {
+		got_name--;
+	}
+	*out = (xfa_raw) {name_buf, got_name, content_buf, content_len ? actual_len : 0};
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Document, xfaPackets)
+{
+	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
+	xfa_raw *items = NULL;
+	int n = 0;
+	alloc_status fail = ALLOC_OK;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	int count = FPDF_GetXFAPacketCount(doc);
+
+	if (count <= 0) {
+		pdfium_leave();
+		RETURN_EMPTY_ARRAY();
+	}
+	size_t per_entry =
+		sizeof(xfa_raw) + sizeof(Bucket) + sizeof(zend_object) + 2 * sizeof(zval) + 2 * sizeof(zend_string);
+	size_t used = 0;
+
+	if ((size_t) count > SIZE_MAX / per_entry) {
+		xfa_fail_limit(&fail);
+	} else if (!pdfium_memory_fits(used = (size_t) count * per_entry)) {
+		fail = OVER_LIMIT;
+	} else if (!(items = calloc((size_t) count, sizeof(xfa_raw)))) {
+		fail = OUT_OF_MEMORY;
+	}
+	for (int i = 0; !fail && i < count; i++) {
+		if (xfa_read_packet(doc, i, &used, &items[n], &fail)) {
+			n++;
+		}
+	}
+	pdfium_leave();
+	if (fail) {
+		xfa_free_all(items, n);
+		alloc_throw(fail, "reading the document's XFA packets");
+		RETURN_THROWS();
+	}
+	array_init_size(return_value, (uint32_t) n);
+	for (int i = 0; i < n; i++) {
+		zval zv;
+
+		object_init_ex(&zv, pdfium_ce_xfa_packet);
+		ZVAL_STR(pdfium_slot(Z_OBJ(zv), 0),
+			items[i].name_len ? zend_string_init(items[i].name, items[i].name_len, 0) : ZSTR_EMPTY_ALLOC());
+		ZVAL_STR(pdfium_slot(Z_OBJ(zv), 1),
+			items[i].content_len ? zend_string_init(items[i].content, items[i].content_len, 0) : ZSTR_EMPTY_ALLOC());
+		free(items[i].name);
+		free(items[i].content);
+		add_next_index_zval(return_value, &zv);
+	}
+	free(items);
 }
 
 ZEND_METHOD(Pdfium_Page, formFields)
