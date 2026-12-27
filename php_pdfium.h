@@ -177,6 +177,7 @@ extern zend_class_entry *pdfium_ce_quad;
 extern zend_class_entry *pdfium_ce_point;
 extern zend_class_entry *pdfium_ce_border;
 extern zend_class_entry *pdfium_ce_destination;
+extern zend_class_entry *pdfium_ce_named_destination;
 extern zend_class_entry *pdfium_ce_action;
 extern zend_class_entry *pdfium_ce_exception;
 extern zend_class_entry *pdfium_ce_file_exception;
