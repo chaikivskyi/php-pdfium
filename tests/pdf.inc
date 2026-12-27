@@ -578,6 +578,12 @@ function reopen(Pdfium\Document $doc, bool $subset = false): Pdfium\Document
     return Pdfium\Document::fromString($doc->toString(subsetFonts: $subset));
 }
 
+function blank_page(float $w = 100, float $h = 100): array
+{
+    $doc = Pdfium\Document::create();
+    return [$doc, $doc->addPage($w, $h)];
+}
+
 function expect_oom(
     string $label,
     callable $fn,

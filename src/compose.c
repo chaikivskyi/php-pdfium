@@ -96,7 +96,7 @@ ZEND_METHOD(Pdfium_PageXObject, fromPage)
 	pdfium_doc_handle_addref(h);
 }
 
-static void clockwise_matrix(double degrees, double scale, double x, double y, FS_MATRIX *out)
+void pdfium_clockwise_matrix(double degrees, double scale, double x, double y, FS_MATRIX *out)
 {
 	static const double quarter_turns[4][2] = {{1, 0}, {0, -1}, {-1, 0}, {0, 1}};
 	double c, s;
@@ -118,7 +118,7 @@ static void clockwise_matrix(double degrees, double scale, double x, double y, F
 		(float) y};
 }
 
-static bool compose_float_arg(double value, uint32_t arg, bool positive)
+bool pdfium_float_arg(double value, uint32_t arg, bool positive)
 {
 	if (!zend_finite(value) || !pdfium_fits_float(value) || (positive && (value <= 0.0 || (float) value <= 0.0f))) {
 		zend_argument_value_error(arg,
@@ -126,6 +126,25 @@ static bool compose_float_arg(double value, uint32_t arg, bool positive)
 					 : "must be finite and fit in a 32-bit float");
 		return false;
 	}
+	return true;
+}
+
+bool pdfium_page_insert(pdfium_page_handle *ph, FPDF_PAGEOBJECT obj, bool under, const char *what)
+{
+	int count = FPDFPage_CountObjects(ph->page);
+
+	if (count < 0) {
+		FPDFPageObj_Destroy(obj);
+		pdfium_leave();
+		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read the objects of page %d", ph->index);
+		return false;
+	}
+	if (!FPDFPage_InsertObjectAtIndex(ph->page, obj, under ? 0 : (size_t) count)) {
+		pdfium_leave();
+		zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot insert %s", what);
+		return false;
+	}
+	pdfium_page_mark_dirty(ph);
 	return true;
 }
 
@@ -145,8 +164,8 @@ ZEND_METHOD(Pdfium_Page, stamp)
 	Z_PARAM_DOUBLE(rotation)
 	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
-	if (!compose_float_arg(x, 2, false) || !compose_float_arg(y, 3, false) || !compose_float_arg(scale, 4, true) ||
-		!compose_float_arg(rotation, 5, false)) {
+	if (!pdfium_float_arg(x, 2, false) || !pdfium_float_arg(y, 3, false) || !pdfium_float_arg(scale, 4, true) ||
+		!pdfium_float_arg(rotation, 5, false)) {
 		RETURN_THROWS();
 	}
 	if (!pdfium_page_usable(ph)) {
@@ -158,19 +177,7 @@ ZEND_METHOD(Pdfium_Page, stamp)
 		zend_argument_value_error(1, "must belong to this page's document");
 		RETURN_THROWS();
 	}
-	if (!pdfium_enter() || !pdfium_page_check_unreplaced(ph)) {
-		RETURN_THROWS();
-	}
-	if (pdfium_page_edit_refused(ph)) {
-		pdfium_leave();
-		pdfium_page_edit_refused_throw(ph);
-		RETURN_THROWS();
-	}
-	int count = FPDFPage_CountObjects(ph->page);
-
-	if (count < 0) {
-		pdfium_leave();
-		zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot read the objects of page %d", ph->index);
+	if (!pdfium_page_edit_enter(ph)) {
 		RETURN_THROWS();
 	}
 	FPDF_PAGEOBJECT form = FPDF_NewFormObjectFromXObject(xobj->xobject);
@@ -182,15 +189,141 @@ ZEND_METHOD(Pdfium_Page, stamp)
 	}
 	FS_MATRIX m;
 
-	clockwise_matrix(rotation, scale, x, y, &m);
+	pdfium_clockwise_matrix(rotation, scale, x, y, &m);
 	FPDFPageObj_TransformF(form, &m);
-	if (!FPDFPage_InsertObjectAtIndex(ph->page, form, under ? 0 : (size_t) count)) {
-		pdfium_leave();
-		zend_throw_exception(pdfium_ce_exception, "Cannot insert the stamped page", 0);
+	if (!pdfium_page_insert(ph, form, under, "the stamped page")) {
 		RETURN_THROWS();
 	}
-	pdfium_page_mark_dirty(ph);
 	pdfium_leave();
+}
+
+static bool compose_color_arg(const zval *zcolor, uint32_t arg, unsigned char *rgba)
+{
+	const char *fault = zcolor ? pdfium_color_fault(zcolor, rgba) : NULL;
+
+	if (fault) {
+		zend_argument_value_error(arg, "must have %s", fault);
+		return false;
+	}
+	return true;
+}
+
+static bool compose_rect_arg(const zval *zr, uint32_t arg, float *left, float *bottom, float *w, float *h)
+{
+	double sides[RECT_SLOTS];
+	const char *fault = pdfium_rect_fault(zr, sides);
+
+	if (fault) {
+		zend_argument_value_error(arg, "must have %s", fault);
+		return false;
+	}
+	double rw = sides[RECT_RIGHT] - sides[RECT_LEFT], rh = sides[RECT_TOP] - sides[RECT_BOTTOM];
+
+	if (!pdfium_fits_float(sides[RECT_LEFT]) || !pdfium_fits_float(sides[RECT_BOTTOM]) ||
+		!pdfium_fits_float(sides[RECT_RIGHT]) || !pdfium_fits_float(sides[RECT_TOP]) || !pdfium_fits_float(rw) ||
+		!pdfium_fits_float(rh)) {
+		zend_argument_value_error(arg, "must have sides, a width and a height that fit in a 32-bit float");
+		return false;
+	}
+	*left = (float) sides[RECT_LEFT];
+	*bottom = (float) sides[RECT_BOTTOM];
+	*w = (float) rw;
+	*h = (float) rh;
+	return true;
+}
+
+static void compose_draw_path(pdfium_page_handle *ph, FPDF_PAGEOBJECT path, const unsigned char *fill,
+	const unsigned char *stroke, double width, bool under, const char *what)
+{
+	if (!FPDFPath_SetDrawMode(path, fill ? FPDF_FILLMODE_WINDING : FPDF_FILLMODE_NONE, stroke != NULL) ||
+		(fill && !FPDFPageObj_SetFillColor(path, fill[0], fill[1], fill[2], fill[3])) ||
+		(stroke &&
+			(!FPDFPageObj_SetStrokeColor(path, stroke[0], stroke[1], stroke[2], stroke[3]) ||
+				!FPDFPageObj_SetStrokeWidth(path, (float) width)))) {
+		FPDFPageObj_Destroy(path);
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception, "Cannot set up the path object", 0);
+		return;
+	}
+	if (pdfium_page_insert(ph, path, under, what)) {
+		pdfium_leave();
+	}
+}
+
+ZEND_METHOD(Pdfium_Page, drawRect)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+	zval *zr, *zfill = NULL, *zstroke = NULL;
+	double width = 1.0;
+	float left, bottom, w, h;
+	bool under = false;
+	unsigned char fill[COLOR_SLOTS], stroke[COLOR_SLOTS];
+
+	ZEND_PARSE_PARAMETERS_START(1, 5)
+	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zfill, pdfium_ce_color)
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zstroke, pdfium_ce_color)
+	Z_PARAM_DOUBLE(width)
+	Z_PARAM_BOOL(under)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!zfill && !zstroke) {
+		zend_argument_value_error(2, "must not be null when argument #3 ($stroke) is null");
+		RETURN_THROWS();
+	}
+	if (!pdfium_float_arg(width, 4, true) || !compose_rect_arg(zr, 1, &left, &bottom, &w, &h) ||
+		!compose_color_arg(zfill, 2, fill) || !compose_color_arg(zstroke, 3, stroke) || !pdfium_page_edit_enter(ph)) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewRect(left, bottom, w, h);
+
+	if (!path) {
+		pdfium_leave();
+		pdfium_out_of_memory_throw("creating the path object");
+		RETURN_THROWS();
+	}
+	compose_draw_path(ph, path, zfill ? fill : NULL, zstroke ? stroke : NULL, width, under, "the rectangle");
+}
+
+ZEND_METHOD(Pdfium_Page, drawLine)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+	double x1, y1, x2, y2, width = 1.0;
+	zval *zcolor = NULL;
+	bool under = false;
+	unsigned char rgba[COLOR_SLOTS] = {0, 0, 0, 255};
+
+	ZEND_PARSE_PARAMETERS_START(4, 7)
+	Z_PARAM_DOUBLE(x1)
+	Z_PARAM_DOUBLE(y1)
+	Z_PARAM_DOUBLE(x2)
+	Z_PARAM_DOUBLE(y2)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(zcolor, pdfium_ce_color)
+	Z_PARAM_DOUBLE(width)
+	Z_PARAM_BOOL(under)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_float_arg(x1, 1, false) || !pdfium_float_arg(y1, 2, false) || !pdfium_float_arg(x2, 3, false) ||
+		!pdfium_float_arg(y2, 4, false) || !pdfium_float_arg(width, 6, true) || !compose_color_arg(zcolor, 5, rgba) ||
+		!pdfium_page_edit_enter(ph)) {
+		RETURN_THROWS();
+	}
+	FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath((float) x1, (float) y1);
+
+	if (!path) {
+		pdfium_leave();
+		pdfium_out_of_memory_throw("creating the path object");
+		RETURN_THROWS();
+	}
+	if (!FPDFPath_LineTo(path, (float) x2, (float) y2)) {
+		FPDFPageObj_Destroy(path);
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception, "Cannot set up the path object", 0);
+		RETURN_THROWS();
+	}
+	compose_draw_path(ph, path, NULL, rgba, width, under, "the line");
 }
 
 static zend_string *font_cache_key(const zend_string *font_name, const zend_string *font_file)
@@ -245,18 +378,8 @@ static bool compose_load_font(pdfium_page_handle *ph, zend_string *font_name, ze
 			goto done;
 		}
 	}
-	if (!pdfium_enter()) {
+	if (need_edit ? !pdfium_page_edit_enter(ph) : !pdfium_enter()) {
 		goto done;
-	}
-	if (need_edit) {
-		if (!pdfium_page_check_unreplaced(ph)) {
-			goto done;
-		}
-		if (pdfium_page_edit_refused(ph)) {
-			pdfium_leave();
-			pdfium_page_edit_refused_throw(ph);
-			goto done;
-		}
 	}
 	/* Recheck in case a re-entrant stream wrapper cached the font during pdfium_read_file(). */
 	fpdf_font = zend_hash_find_ptr(&ph->h->fonts, key);
@@ -326,17 +449,12 @@ ZEND_METHOD(Pdfium_Page, drawText)
 		zend_argument_value_error(1, "must not be empty");
 		RETURN_THROWS();
 	}
-	if (!compose_float_arg(x, 2, false) || !compose_float_arg(y, 3, false) || !compose_float_arg(size, 4, true) ||
-		!compose_float_arg(rotation, 8, false)) {
+	if (!pdfium_float_arg(x, 2, false) || !pdfium_float_arg(y, 3, false) || !pdfium_float_arg(size, 4, true) ||
+		!pdfium_float_arg(rotation, 8, false)) {
 		RETURN_THROWS();
 	}
-	if (zcolor) {
-		const char *fault = pdfium_color_fault(zcolor, rgba);
-
-		if (fault) {
-			zend_argument_value_error(5, "must have %s", fault);
-			RETURN_THROWS();
-		}
+	if (!compose_color_arg(zcolor, 5, rgba)) {
+		RETURN_THROWS();
 	}
 	if (font_file) {
 		if (!ZSTR_LEN(font_file)) {
@@ -385,7 +503,7 @@ ZEND_METHOD(Pdfium_Page, drawText)
 	}
 	FS_MATRIX m;
 
-	clockwise_matrix(rotation, 1.0, x, y, &m);
+	pdfium_clockwise_matrix(rotation, 1.0, x, y, &m);
 	FPDFPageObj_TransformF(obj, &m);
 	if (!FPDFPage_InsertObject(ph->page, obj)) {
 		pdfium_leave();
@@ -435,7 +553,7 @@ ZEND_METHOD(Pdfium_Page, measureText)
 	Z_PARAM_PATH_STR_OR_NULL(font_file)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!compose_float_arg(size, 2, true)) {
+	if (!pdfium_float_arg(size, 2, true)) {
 		RETURN_THROWS();
 	}
 	if (font_file) {
