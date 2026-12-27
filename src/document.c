@@ -149,20 +149,38 @@ static void load_into(zend_object *obj, zend_string *password, zval *return_valu
 	RETURN_OBJ(obj);
 }
 
+static void load_lazily(const char *path, zend_string *password, zval *return_value)
+{
+	pdfium_doc_handle *h = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(h);
+
+	if (!pdfium_local_open(&h->file, path)) {
+		OBJ_RELEASE(obj);
+		RETURN_THROWS();
+	}
+	load_into(obj, password, return_value);
+}
+
 ZEND_METHOD(Pdfium_Document, fromFile)
 {
 	char *path;
 	size_t path_len;
 	zend_string *password = NULL;
+	bool lazy = false;
 
-	ZEND_PARSE_PARAMETERS_START(1, 2)
+	ZEND_PARSE_PARAMETERS_START(1, 3)
 	Z_PARAM_PATH(path, path_len)
 	Z_PARAM_OPTIONAL
 	Z_PARAM_PATH_STR_OR_NULL(password)
+	Z_PARAM_BOOL(lazy)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_path_given(path_len)) {
 		RETURN_THROWS();
+	}
+	if (lazy) {
+		load_lazily(path, password, return_value);
+		return;
 	}
 
 	zend_string *bytes = pdfium_read_file(path);
@@ -690,21 +708,27 @@ typedef struct {
 
 static int string_writer_write(FPDF_FILEWRITE *self, const void *data, unsigned long size)
 {
-	string_writer *w = (string_writer *) self;
-
-	return pdfium_buf_append(&w->out, data, size);
+	return pdfium_buf_append(&((string_writer *) self)->out, data, size);
 }
 
-static zend_string *serialise(pdfium_doc_handle *h, bool remove_security)
+typedef struct {
+	bool remove_security, incremental, version_is_null, subset_fonts;
+	zend_long version;
+} save_options;
+
+static zend_string *serialise(pdfium_doc_handle *h, const save_options *o)
 {
 	string_writer w = {.fw = {.version = 1, .WriteBlock = string_writer_write}};
-	FPDF_DWORD flags = FPDF_NO_INCREMENTAL | (remove_security ? FPDF_REMOVE_SECURITY : 0);
+	FPDF_DWORD flags = (o->incremental ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL) |
+		(o->remove_security ? FPDF_REMOVE_SECURITY : 0) | (o->subset_fonts ? FPDF_SUBSET_NEW_FONTS : 0);
 
 	if (!pdfium_enter()) {
 		return NULL;
 	}
 	bool written = pdfium_doc_write_back(h, NULL, 0);
-	bool saved = written && FPDF_SaveAsCopy(h->doc, &w.fw, flags);
+	bool saved = written &&
+		(o->version_is_null ? FPDF_SaveAsCopy(h->doc, &w.fw, flags)
+							: FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) o->version));
 
 	pdfium_leave();
 	if (!written) {
@@ -733,30 +757,39 @@ ZEND_METHOD(Pdfium_Document, save)
 {
 	char *path;
 	size_t path_len;
-	bool remove_security = false;
+	save_options o = {.version_is_null = true};
 
-	ZEND_PARSE_PARAMETERS_START(1, 2)
+	ZEND_PARSE_PARAMETERS_START(1, 5)
 	Z_PARAM_PATH(path, path_len)
 	Z_PARAM_OPTIONAL
-	Z_PARAM_BOOL(remove_security)
+	Z_PARAM_BOOL(o.remove_security)
+	Z_PARAM_BOOL(o.incremental)
+	Z_PARAM_LONG_OR_NULL(o.version, o.version_is_null)
+	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len)) {
+	if (!pdfium_path_given(path_len) || !pdfium_int_arg(o.version, 4)) {
 		RETURN_THROWS();
 	}
-	pdfium_write_and_release(serialise(pdfium_this_document(ZEND_THIS), remove_security), path);
+	pdfium_write_and_release(serialise(pdfium_this_document(ZEND_THIS), &o), path);
 }
 
 ZEND_METHOD(Pdfium_Document, toString)
 {
-	bool remove_security = false;
+	save_options o = {.version_is_null = true};
 
-	ZEND_PARSE_PARAMETERS_START(0, 1)
+	ZEND_PARSE_PARAMETERS_START(0, 4)
 	Z_PARAM_OPTIONAL
-	Z_PARAM_BOOL(remove_security)
+	Z_PARAM_BOOL(o.remove_security)
+	Z_PARAM_BOOL(o.incremental)
+	Z_PARAM_LONG_OR_NULL(o.version, o.version_is_null)
+	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	zend_string *bytes = serialise(pdfium_this_document(ZEND_THIS), remove_security);
+	if (!pdfium_int_arg(o.version, 3)) {
+		RETURN_THROWS();
+	}
+	zend_string *bytes = serialise(pdfium_this_document(ZEND_THIS), &o);
 
 	if (!bytes) {
 		RETURN_THROWS();

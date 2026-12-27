@@ -47,19 +47,25 @@ final class Document implements \Countable, \IteratorAggregate
     private function __construct() {}
 
     /**
-     * Reads the whole file through PHP streams, so stream wrappers and open_basedir apply. The
-     * document keeps the bytes in PHP memory and does not touch the file again.
+     * By default reads the whole file through PHP streams, so stream wrappers and open_basedir
+     * apply. The document keeps the bytes in PHP memory and does not touch the file again.
      *
+     * With $lazy true, the document keeps the file open and PDFium reads the parts it needs, when
+     * it needs them. The file must not change while the document exists. Only local files can be
+     * opened this way.
+     *
+     * @param bool $lazy read the file on demand instead of loading it whole
      * @throws \ValueError when $path is empty
      * @throws FileException when the path cannot be read, is a local path of MAXPATHLEN or longer, or is outside open_basedir;
-     *         the PHP warning saying why is its previous exception
+     *         the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the file would not fit under memory_limit
      * @throws FormatException when the file is not a PDF or is corrupted
      * @throws PasswordException when the password is missing or wrong
-     * @throws UnsupportedException when the document uses a security handler PDFium does not support
+     * @throws UnsupportedException when the document uses a security handler PDFium does not support,
+     *         or when $lazy is true and the path goes through a stream wrapper
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public static function fromFile(string $path, ?string $password = null): Document {}
+    public static function fromFile(string $path, ?string $password = null, bool $lazy = false): Document {}
 
     /**
      * The document keeps $bytes alive for its whole life.
@@ -248,22 +254,49 @@ final class Document implements \Countable, \IteratorAggregate
      * wrappers apply. A new file at a plain local path left partly written by a failed write is
      * removed; an existing one is replaced by renaming a complete copy over it where possible.
      *
-     * @throws \ValueError when $path is empty
-     * @throws FileException when $path cannot be written; the PHP warning saying why is its previous exception
+     * @param bool $incremental true keeps the original file from its %PDF header on and appends
+     *        the changes, with copies of the objects PDFium has read. PDFium writes a full copy
+     *        instead when $removeSecurity is true, or when the document came from create(),
+     *        fromImages(), extractPages(), merge() or nUp() and has no original bytes.
+     * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
+     *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
+     *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
+     * @throws \ValueError when $path is empty or $version does not fit a 32-bit integer
+     * @throws FileException when $path cannot be written, or could only be overwritten in place while a
+     *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the serialised document would not fit under memory_limit
-     * @throws PdfiumException when PDFium cannot serialise the document
+     * @throws FormatException when the document was opened lazily and its file could not be read in full
+     * @throws UnsupportedException when an edited page cannot be written back
+     * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function save(string $path, bool $removeSecurity = false): void {}
+    public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): void {}
 
     /**
-     * A full, non-incremental copy. Encryption is kept unless $removeSecurity is true.
+     * The document as a PDF file: a full copy unless $incremental is true. Encryption is kept
+     * unless $removeSecurity is true.
      *
+     * @param bool $incremental true keeps the original file from its %PDF header on and appends
+     *        the changes, with copies of the objects PDFium has read. PDFium writes a full copy
+     *        instead when $removeSecurity is true, or when the document came from create(),
+     *        fromImages(), extractPages(), merge() or nUp() and has no original bytes.
+     * @param int|null $version the PDF version for the header, from 10 for 1.0 to 17 for 1.7;
+     *        PDFium ignores other values. null lets PDFium choose. An incremental save keeps the
+     *        original header unless it falls back to a full copy.
+     * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
+     *        was opened. Do not use it on a document with pages from extractPages(), merge(),
+     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
+     * @throws \ValueError when $version does not fit a 32-bit integer
      * @throws MemoryException when the serialised document would not fit under memory_limit
-     * @throws PdfiumException when PDFium cannot serialise the document
+     * @throws FormatException when the document was opened lazily and its file could not be read in full
+     * @throws UnsupportedException when an edited page cannot be written back
+     * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function toString(bool $removeSecurity = false): string {}
+    public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): string {}
 }
 
 /** The document information dictionary, as UTF-8. Dates stay in raw PDF form ("D:..."). */
