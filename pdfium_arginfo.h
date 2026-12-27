@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 13b52e4741b5f1121fe5890435a9d59d4668cc5d */
+ * Stub hash: 7a678976bfe8e8e9f61014f584776d35adfda85a */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -66,6 +66,8 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_bookmarks arginfo_class_Pdfium_Document_trailerEnds
 
+#define arginfo_class_Pdfium_Document_javaScripts arginfo_class_Pdfium_Document_trailerEnds
+
 #define arginfo_class_Pdfium_Document_attachmentCount arginfo_class_Pdfium_Document_pageCount
 
 #define arginfo_class_Pdfium_Document_attachments arginfo_class_Pdfium_Document_trailerEnds
@@ -83,8 +85,6 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_deleteAttachment, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
 ZEND_END_ARG_INFO()
-
-#define arginfo_class_Pdfium_Document_javaScripts arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_Document_signatureCount arginfo_class_Pdfium_Document_pageCount
 
@@ -140,6 +140,11 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_merge, 0, 1, Pdfium\\Document, 0)
 	ZEND_ARG_TYPE_INFO(0, documents, IS_ARRAY, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, removeSecurity, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_fromImages, 0, 1, Pdfium\\Document, 0)
+	ZEND_ARG_TYPE_INFO(0, images, IS_ARRAY, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_DOUBLE, 0, "72.0")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Document_save, 0, 1, IS_VOID, 0)
@@ -265,6 +270,19 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_text, 0, 0, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_render, 0, 0, Pdfium\\Bitmap, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_DOUBLE, 0, "150.0")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, region, Pdfium\\Rect, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, transparent, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, annotations, _IS_BOOL, 0, "true")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, grayscale, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, rotation, IS_LONG, 0, "0")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, background, Pdfium\\Color, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, target, Pdfium\\RenderTarget, 0, "Pdfium\\RenderTarget::Screen")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forms, _IS_BOOL, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, format, Pdfium\\BitmapFormat, 1, "null")
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_textPage, 0, 0, Pdfium\\TextPage, 0)
 ZEND_END_ARG_INFO()
 
@@ -319,46 +337,7 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_measureText, 0
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fontFile, IS_STRING, 1, "null")
 ZEND_END_ARG_INFO()
 
-ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_render, 0, 0, Pdfium\\Bitmap, 0)
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_DOUBLE, 0, "150.0")
-	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, region, Pdfium\\Rect, 1, "null")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, transparent, _IS_BOOL, 0, "false")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, annotations, _IS_BOOL, 0, "true")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, grayscale, _IS_BOOL, 0, "false")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, rotation, IS_LONG, 0, "0")
-	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, background, Pdfium\\Color, 1, "null")
-	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, target, Pdfium\\RenderTarget, 0, "Pdfium\\RenderTarget::Screen")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forms, _IS_BOOL, 1, "null")
-	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, format, Pdfium\\BitmapFormat, 1, "null")
-ZEND_END_ARG_INFO()
-
-#define arginfo_class_Pdfium_TextPage___construct arginfo_class_Pdfium_Document___construct
-
-#define arginfo_class_Pdfium_TextPage_text arginfo_class_Pdfium_Page_text
-
-#define arginfo_class_Pdfium_TextPage_charCount arginfo_class_Pdfium_Document_pageCount
-
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_chars, 0, 0, IS_ARRAY, 0)
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, start, IS_LONG, 0, "0")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, length, IS_LONG, 1, "null")
-ZEND_END_ARG_INFO()
-
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textIn, 0, 1, IS_STRING, 0)
-	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
-ZEND_END_ARG_INFO()
-
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textInEach, 0, 1, IS_ARRAY, 0)
-	ZEND_ARG_TYPE_INFO(0, rects, IS_ARRAY, 0)
-ZEND_END_ARG_INFO()
-
-ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_search, 0, 1, IS_ARRAY, 0)
-	ZEND_ARG_TYPE_INFO(0, needle, IS_STRING, 0)
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, matchCase, _IS_BOOL, 0, "false")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, wholeWord, _IS_BOOL, 0, "false")
-	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, overlapping, _IS_BOOL, 0, "false")
-ZEND_END_ARG_INFO()
-
-#define arginfo_class_Pdfium_TextPage_webLinks arginfo_class_Pdfium_Document_trailerEnds
+#define arginfo_class_Pdfium_Page_images arginfo_class_Pdfium_Document_trailerEnds
 
 #define arginfo_class_Pdfium_Annotation___construct arginfo_class_Pdfium_Document___construct
 
@@ -560,6 +539,34 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_select, 0
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, selected, _IS_BOOL, 0, "true")
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_TextPage___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_TextPage_text arginfo_class_Pdfium_Page_text
+
+#define arginfo_class_Pdfium_TextPage_charCount arginfo_class_Pdfium_Document_pageCount
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_chars, 0, 0, IS_ARRAY, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, start, IS_LONG, 0, "0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, length, IS_LONG, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textIn, 0, 1, IS_STRING, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textInEach, 0, 1, IS_ARRAY, 0)
+	ZEND_ARG_TYPE_INFO(0, rects, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_search, 0, 1, IS_ARRAY, 0)
+	ZEND_ARG_TYPE_INFO(0, needle, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, matchCase, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, wholeWord, _IS_BOOL, 0, "false")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, overlapping, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_TextPage_webLinks arginfo_class_Pdfium_Document_trailerEnds
+
 #define arginfo_class_Pdfium_PageIterator___construct arginfo_class_Pdfium_Document___construct
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageIterator_current, 0, 0, Pdfium\\Page, 0)
@@ -617,6 +624,8 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Bitmap_saveJpeg, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, quality, IS_LONG, 0, "85")
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_ImageMetadata___construct arginfo_class_Pdfium_Document___construct
+
 #define arginfo_class_Pdfium_PageXObject___construct arginfo_class_Pdfium_Document___construct
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageXObject_fromPage, 0, 3, Pdfium\\PageXObject, 0)
@@ -625,6 +634,26 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageXObject_fromPage
 	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, removeSecurity, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageImage___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_PageImage_bounds arginfo_class_Pdfium_Page_boundingBox
+
+#define arginfo_class_Pdfium_PageImage_pixelWidth arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_PageImage_pixelHeight arginfo_class_Pdfium_Document_pageCount
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageImage_metadata, 0, 0, Pdfium\\ImageMetadata, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageImage_filters arginfo_class_Pdfium_Document_trailerEnds
+
+#define arginfo_class_Pdfium_PageImage_rawData arginfo_class_Pdfium_Document_language
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageImage_bitmap, 0, 0, Pdfium\\Bitmap, 1)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_PageImage_renderedBitmap arginfo_class_Pdfium_PageImage_bitmap
 
 ZEND_METHOD(Pdfium_Document, __construct);
 ZEND_METHOD(Pdfium_Document, fromFile);
@@ -646,12 +675,12 @@ ZEND_METHOD(Pdfium_Document, setLanguage);
 ZEND_METHOD(Pdfium_Document, permanentId);
 ZEND_METHOD(Pdfium_Document, changingId);
 ZEND_METHOD(Pdfium_Document, bookmarks);
+ZEND_METHOD(Pdfium_Document, javaScripts);
 ZEND_METHOD(Pdfium_Document, attachmentCount);
 ZEND_METHOD(Pdfium_Document, attachments);
 ZEND_METHOD(Pdfium_Document, attachment);
 ZEND_METHOD(Pdfium_Document, addAttachment);
 ZEND_METHOD(Pdfium_Document, deleteAttachment);
-ZEND_METHOD(Pdfium_Document, javaScripts);
 ZEND_METHOD(Pdfium_Document, signatureCount);
 ZEND_METHOD(Pdfium_Document, signatures);
 ZEND_METHOD(Pdfium_Document, formType);
@@ -665,6 +694,7 @@ ZEND_METHOD(Pdfium_Document, pages);
 ZEND_METHOD(Pdfium_Document, extractPages);
 ZEND_METHOD(Pdfium_Document, nUp);
 ZEND_METHOD(Pdfium_Document, merge);
+ZEND_METHOD(Pdfium_Document, fromImages);
 ZEND_METHOD(Pdfium_Document, save);
 ZEND_METHOD(Pdfium_Document, toString);
 ZEND_METHOD(Pdfium_Metadata, __construct);
@@ -706,6 +736,7 @@ ZEND_METHOD(Pdfium_Page, artBox);
 ZEND_METHOD(Pdfium_Page, setArtBox);
 ZEND_METHOD(Pdfium_Page, boundingBox);
 ZEND_METHOD(Pdfium_Page, text);
+ZEND_METHOD(Pdfium_Page, render);
 ZEND_METHOD(Pdfium_Page, textPage);
 ZEND_METHOD(Pdfium_Page, links);
 ZEND_METHOD(Pdfium_Page, annotationCount);
@@ -718,15 +749,7 @@ ZEND_METHOD(Pdfium_Page, flatten);
 ZEND_METHOD(Pdfium_Page, stamp);
 ZEND_METHOD(Pdfium_Page, drawText);
 ZEND_METHOD(Pdfium_Page, measureText);
-ZEND_METHOD(Pdfium_Page, render);
-ZEND_METHOD(Pdfium_TextPage, __construct);
-ZEND_METHOD(Pdfium_TextPage, text);
-ZEND_METHOD(Pdfium_TextPage, charCount);
-ZEND_METHOD(Pdfium_TextPage, chars);
-ZEND_METHOD(Pdfium_TextPage, textIn);
-ZEND_METHOD(Pdfium_TextPage, textInEach);
-ZEND_METHOD(Pdfium_TextPage, search);
-ZEND_METHOD(Pdfium_TextPage, webLinks);
+ZEND_METHOD(Pdfium_Page, images);
 ZEND_METHOD(Pdfium_Annotation, __construct);
 ZEND_METHOD(Pdfium_Annotation, index);
 ZEND_METHOD(Pdfium_Annotation, type);
@@ -792,6 +815,14 @@ ZEND_METHOD(Pdfium_FormField, script);
 ZEND_METHOD(Pdfium_FormField, setValue);
 ZEND_METHOD(Pdfium_FormField, setChecked);
 ZEND_METHOD(Pdfium_FormField, select);
+ZEND_METHOD(Pdfium_TextPage, __construct);
+ZEND_METHOD(Pdfium_TextPage, text);
+ZEND_METHOD(Pdfium_TextPage, charCount);
+ZEND_METHOD(Pdfium_TextPage, chars);
+ZEND_METHOD(Pdfium_TextPage, textIn);
+ZEND_METHOD(Pdfium_TextPage, textInEach);
+ZEND_METHOD(Pdfium_TextPage, search);
+ZEND_METHOD(Pdfium_TextPage, webLinks);
 ZEND_METHOD(Pdfium_PageIterator, __construct);
 ZEND_METHOD(Pdfium_PageIterator, current);
 ZEND_METHOD(Pdfium_PageIterator, key);
@@ -812,8 +843,18 @@ ZEND_METHOD(Pdfium_Bitmap, toPng);
 ZEND_METHOD(Pdfium_Bitmap, toJpeg);
 ZEND_METHOD(Pdfium_Bitmap, savePng);
 ZEND_METHOD(Pdfium_Bitmap, saveJpeg);
+ZEND_METHOD(Pdfium_ImageMetadata, __construct);
 ZEND_METHOD(Pdfium_PageXObject, __construct);
 ZEND_METHOD(Pdfium_PageXObject, fromPage);
+ZEND_METHOD(Pdfium_PageImage, __construct);
+ZEND_METHOD(Pdfium_PageImage, bounds);
+ZEND_METHOD(Pdfium_PageImage, pixelWidth);
+ZEND_METHOD(Pdfium_PageImage, pixelHeight);
+ZEND_METHOD(Pdfium_PageImage, metadata);
+ZEND_METHOD(Pdfium_PageImage, filters);
+ZEND_METHOD(Pdfium_PageImage, rawData);
+ZEND_METHOD(Pdfium_PageImage, bitmap);
+ZEND_METHOD(Pdfium_PageImage, renderedBitmap);
 
 static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, __construct, arginfo_class_Pdfium_Document___construct, ZEND_ACC_PRIVATE)
@@ -841,12 +882,12 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, permanentId, arginfo_class_Pdfium_Document_permanentId, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, changingId, arginfo_class_Pdfium_Document_changingId, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, bookmarks, arginfo_class_Pdfium_Document_bookmarks, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, javaScripts, arginfo_class_Pdfium_Document_javaScripts, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, attachmentCount, arginfo_class_Pdfium_Document_attachmentCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, attachments, arginfo_class_Pdfium_Document_attachments, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, attachment, arginfo_class_Pdfium_Document_attachment, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, addAttachment, arginfo_class_Pdfium_Document_addAttachment, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, deleteAttachment, arginfo_class_Pdfium_Document_deleteAttachment, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_Document, javaScripts, arginfo_class_Pdfium_Document_javaScripts, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, signatureCount, arginfo_class_Pdfium_Document_signatureCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, signatures, arginfo_class_Pdfium_Document_signatures, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, formType, arginfo_class_Pdfium_Document_formType, ZEND_ACC_PUBLIC)
@@ -865,6 +906,7 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, extractPages, arginfo_class_Pdfium_Document_extractPages, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, nUp, arginfo_class_Pdfium_Document_nUp, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, merge, arginfo_class_Pdfium_Document_merge, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(Pdfium_Document, fromImages, arginfo_class_Pdfium_Document_fromImages, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(Pdfium_Document, save, arginfo_class_Pdfium_Document_save, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, toString, arginfo_class_Pdfium_Document_toString, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
@@ -994,6 +1036,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, setArtBox, arginfo_class_Pdfium_Page_setArtBox, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, boundingBox, arginfo_class_Pdfium_Page_boundingBox, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, text, arginfo_class_Pdfium_Page_text, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, render, arginfo_class_Pdfium_Page_render, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, textPage, arginfo_class_Pdfium_Page_textPage, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, links, arginfo_class_Pdfium_Page_links, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, annotationCount, arginfo_class_Pdfium_Page_annotationCount, ZEND_ACC_PUBLIC)
@@ -1006,19 +1049,7 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, stamp, arginfo_class_Pdfium_Page_stamp, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, drawText, arginfo_class_Pdfium_Page_drawText, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, measureText, arginfo_class_Pdfium_Page_measureText, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_Page, render, arginfo_class_Pdfium_Page_render, ZEND_ACC_PUBLIC)
-	ZEND_FE_END
-};
-
-static const zend_function_entry class_Pdfium_TextPage_methods[] = {
-	ZEND_ME(Pdfium_TextPage, __construct, arginfo_class_Pdfium_TextPage___construct, ZEND_ACC_PRIVATE)
-	ZEND_ME(Pdfium_TextPage, text, arginfo_class_Pdfium_TextPage_text, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, charCount, arginfo_class_Pdfium_TextPage_charCount, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, chars, arginfo_class_Pdfium_TextPage_chars, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, textIn, arginfo_class_Pdfium_TextPage_textIn, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, textInEach, arginfo_class_Pdfium_TextPage_textInEach, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, search, arginfo_class_Pdfium_TextPage_search, ZEND_ACC_PUBLIC)
-	ZEND_ME(Pdfium_TextPage, webLinks, arginfo_class_Pdfium_TextPage_webLinks, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, images, arginfo_class_Pdfium_Page_images, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -1099,6 +1130,18 @@ static const zend_function_entry class_Pdfium_FormField_methods[] = {
 	ZEND_FE_END
 };
 
+static const zend_function_entry class_Pdfium_TextPage_methods[] = {
+	ZEND_ME(Pdfium_TextPage, __construct, arginfo_class_Pdfium_TextPage___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_TextPage, text, arginfo_class_Pdfium_TextPage_text, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, charCount, arginfo_class_Pdfium_TextPage_charCount, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, chars, arginfo_class_Pdfium_TextPage_chars, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, textIn, arginfo_class_Pdfium_TextPage_textIn, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, textInEach, arginfo_class_Pdfium_TextPage_textInEach, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, search, arginfo_class_Pdfium_TextPage_search, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, webLinks, arginfo_class_Pdfium_TextPage_webLinks, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
 static const zend_function_entry class_Pdfium_PageIterator_methods[] = {
 	ZEND_ME(Pdfium_PageIterator, __construct, arginfo_class_Pdfium_PageIterator___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_PageIterator, current, arginfo_class_Pdfium_PageIterator_current, ZEND_ACC_PUBLIC)
@@ -1127,9 +1170,27 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_FE_END
 };
 
+static const zend_function_entry class_Pdfium_ImageMetadata_methods[] = {
+	ZEND_ME(Pdfium_ImageMetadata, __construct, arginfo_class_Pdfium_ImageMetadata___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
 static const zend_function_entry class_Pdfium_PageXObject_methods[] = {
 	ZEND_ME(Pdfium_PageXObject, __construct, arginfo_class_Pdfium_PageXObject___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(Pdfium_PageXObject, fromPage, arginfo_class_Pdfium_PageXObject_fromPage, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_PageImage_methods[] = {
+	ZEND_ME(Pdfium_PageImage, __construct, arginfo_class_Pdfium_PageImage___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_PageImage, bounds, arginfo_class_Pdfium_PageImage_bounds, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, pixelWidth, arginfo_class_Pdfium_PageImage_pixelWidth, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, pixelHeight, arginfo_class_Pdfium_PageImage_pixelHeight, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, metadata, arginfo_class_Pdfium_PageImage_metadata, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, filters, arginfo_class_Pdfium_PageImage_filters, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, rawData, arginfo_class_Pdfium_PageImage_rawData, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, bitmap, arginfo_class_Pdfium_PageImage_bitmap, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_PageImage, renderedBitmap, arginfo_class_Pdfium_PageImage_renderedBitmap, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -2248,21 +2309,6 @@ static zend_class_entry *register_class_Pdfium_Page(void)
 	return class_entry;
 }
 
-static zend_class_entry *register_class_Pdfium_TextPage(void)
-{
-	zend_class_entry ce, *class_entry;
-
-	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "TextPage", class_Pdfium_TextPage_methods);
-#if (PHP_VERSION_ID >= 80400)
-	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
-#else
-	class_entry = zend_register_internal_class_ex(&ce, NULL);
-	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
-#endif
-
-	return class_entry;
-}
-
 static zend_class_entry *register_class_Pdfium_Annotation(void)
 {
 	zend_class_entry ce, *class_entry;
@@ -2415,6 +2461,21 @@ static zend_class_entry *register_class_Pdfium_FormField(void)
 	return class_entry;
 }
 
+static zend_class_entry *register_class_Pdfium_TextPage(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "TextPage", class_Pdfium_TextPage_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
+#endif
+
+	return class_entry;
+}
+
 static zend_class_entry *register_class_Pdfium_PageIterator(zend_class_entry *class_entry_Iterator)
 {
 	zend_class_entry ce, *class_entry;
@@ -2472,11 +2533,109 @@ static zend_class_entry *register_class_Pdfium_Bitmap(void)
 	return class_entry;
 }
 
+static zend_class_entry *register_class_Pdfium_ColorSpace(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\ColorSpace", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Unknown", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "DeviceGray", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "DeviceRgb", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "DeviceCmyk", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "CalGray", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "CalRgb", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Lab", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "IccBased", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Separation", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "DeviceN", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Indexed", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Pattern", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_ImageMetadata(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "ImageMetadata", class_Pdfium_ImageMetadata_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_width_default_value;
+	ZVAL_UNDEF(&property_width_default_value);
+	zend_string *property_width_name = zend_string_init("width", sizeof("width") - 1, 1);
+	zend_declare_typed_property(class_entry, property_width_name, &property_width_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
+	zend_string_release(property_width_name);
+
+	zval property_height_default_value;
+	ZVAL_UNDEF(&property_height_default_value);
+	zend_string *property_height_name = zend_string_init("height", sizeof("height") - 1, 1);
+	zend_declare_typed_property(class_entry, property_height_name, &property_height_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
+	zend_string_release(property_height_name);
+
+	zval property_horizontalDpi_default_value;
+	ZVAL_UNDEF(&property_horizontalDpi_default_value);
+	zend_string *property_horizontalDpi_name = zend_string_init("horizontalDpi", sizeof("horizontalDpi") - 1, 1);
+	zend_declare_typed_property(class_entry, property_horizontalDpi_name, &property_horizontalDpi_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_horizontalDpi_name);
+
+	zval property_verticalDpi_default_value;
+	ZVAL_UNDEF(&property_verticalDpi_default_value);
+	zend_string *property_verticalDpi_name = zend_string_init("verticalDpi", sizeof("verticalDpi") - 1, 1);
+	zend_declare_typed_property(class_entry, property_verticalDpi_name, &property_verticalDpi_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_verticalDpi_name);
+
+	zval property_bitsPerPixel_default_value;
+	ZVAL_UNDEF(&property_bitsPerPixel_default_value);
+	zend_string *property_bitsPerPixel_name = zend_string_init("bitsPerPixel", sizeof("bitsPerPixel") - 1, 1);
+	zend_declare_typed_property(class_entry, property_bitsPerPixel_name, &property_bitsPerPixel_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG|MAY_BE_NULL));
+	zend_string_release(property_bitsPerPixel_name);
+
+	zval property_colorSpace_default_value;
+	ZVAL_UNDEF(&property_colorSpace_default_value);
+	zend_string *property_colorSpace_name = zend_string_init("colorSpace", sizeof("colorSpace") - 1, 1);
+	zend_string *property_colorSpace_class_Pdfium_ColorSpace = zend_string_init("Pdfium\\ColorSpace", sizeof("Pdfium\\ColorSpace")-1, 1);
+	zend_declare_typed_property(class_entry, property_colorSpace_name, &property_colorSpace_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_colorSpace_class_Pdfium_ColorSpace, 0, 0));
+	zend_string_release(property_colorSpace_name);
+
+	return class_entry;
+}
+
 static zend_class_entry *register_class_Pdfium_PageXObject(void)
 {
 	zend_class_entry ce, *class_entry;
 
 	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PageXObject", class_Pdfium_PageXObject_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
+#endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_PageImage(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "PageImage", class_Pdfium_PageImage_methods);
 #if (PHP_VERSION_ID >= 80400)
 	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else

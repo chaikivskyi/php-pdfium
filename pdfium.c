@@ -18,9 +18,12 @@ zend_class_entry *pdfium_ce_bitmap_format;
 zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
+zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_annotation;
 zend_class_entry *pdfium_ce_page_x_object;
-zend_class_entry *pdfium_ce_signature;
+zend_class_entry *pdfium_ce_page_image;
+zend_class_entry *pdfium_ce_color_space;
+zend_class_entry *pdfium_ce_image_metadata;
 zend_class_entry *pdfium_ce_form_field;
 zend_class_entry *pdfium_ce_form_type;
 zend_class_entry *pdfium_ce_form_field_type;
@@ -44,6 +47,7 @@ zend_class_entry *pdfium_ce_border;
 zend_class_entry *pdfium_ce_destination;
 zend_class_entry *pdfium_ce_action;
 zend_class_entry *pdfium_ce_javascript;
+zend_class_entry *pdfium_ce_content_mark;
 zend_class_entry *pdfium_ce_exception;
 zend_class_entry *pdfium_ce_file_exception;
 zend_class_entry *pdfium_ce_format_exception;
@@ -60,6 +64,7 @@ static zend_object_handlers bitmap_handlers;
 static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
 static zend_object_handlers page_xobject_handlers;
+static zend_object_handlers page_image_handlers;
 static zend_object_handlers form_field_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
@@ -110,6 +115,11 @@ static zend_object *annotation_create(zend_class_entry *ce)
 static zend_object *page_xobject_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_page_xobject), &page_xobject_handlers);
+}
+
+static zend_object *page_image_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_page_image), &page_image_handlers);
 }
 
 static zend_object *form_field_create(zend_class_entry *ce)
@@ -177,7 +187,8 @@ PHP_MINIT_FUNCTION(pdfium)
 #ifdef ZTS
 	if (type != MODULE_PERSISTENT) {
 		php_error_docref(NULL, E_WARNING,
-			"pdfium cannot be loaded with dl() on ZTS PHP; load it with extension=pdfium");
+			"pdfium cannot be loaded with dl() on ZTS PHP; load it "
+			"with extension=pdfium");
 		return FAILURE;
 	}
 #endif
@@ -212,11 +223,12 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_border = register_class_Pdfium_Border();
 	pdfium_ce_destination = register_class_Pdfium_Destination();
 	pdfium_ce_action = register_class_Pdfium_Action();
-	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 	pdfium_ce_javascript = register_class_Pdfium_JavaScript();
+	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 	pdfium_ce_signature = register_class_Pdfium_Signature();
 
-	/* Before Document: its getIterator() return type narrows IteratorAggregate's to PageIterator. */
+	/* Before Document: its getIterator() return type narrows IteratorAggregate's
+	 * to PageIterator. */
 	init_handlers(&page_iterator_handlers, XtOffsetOf(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
 	pdfium_ce_page_iterator = register_class_Pdfium_PageIterator(zend_ce_iterator);
 	pdfium_ce_page_iterator->create_object = page_iterator_create;
@@ -234,6 +246,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page->create_object = text_page_create;
 
 	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
+	pdfium_ce_color_space = register_class_Pdfium_ColorSpace();
+	pdfium_ce_image_metadata = register_class_Pdfium_ImageMetadata();
 	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
 	pdfium_ce_bitmap->create_object = bitmap_create;
@@ -249,6 +263,19 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&page_xobject_handlers, XtOffsetOf(pdfium_page_xobject, std), pdfium_page_xobject_free_obj);
 	pdfium_ce_page_x_object = register_class_Pdfium_PageXObject();
 	pdfium_ce_page_x_object->create_object = page_xobject_create;
+	init_handlers(&page_image_handlers, XtOffsetOf(pdfium_page_image, std), pdfium_page_image_free_obj);
+	pdfium_ce_page_image = register_class_Pdfium_PageImage();
+	pdfium_ce_page_image->create_object = page_image_create;
+
+	pdfium_ce_form_type = register_class_Pdfium_FormType();
+	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();
+	pdfium_ce_field_event = register_class_Pdfium_FieldEvent();
+	pdfium_ce_form_field_option = register_class_Pdfium_FormFieldOption();
+	pdfium_ce_form_field_flags = register_class_Pdfium_FormFieldFlags();
+	pdfium_ce_xfa_packet = register_class_Pdfium_XfaPacket();
+	init_handlers(&form_field_handlers, XtOffsetOf(pdfium_form_field, std), pdfium_form_field_free_obj);
+	pdfium_ce_form_field = register_class_Pdfium_FormField();
+	pdfium_ce_form_field->create_object = form_field_create;
 
 	if (!pdfium_text_slots_match()) {
 		zend_error(E_CORE_WARNING,
@@ -274,22 +301,18 @@ PHP_MINIT_FUNCTION(pdfium)
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
+	if (!pdfium_image_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/image.c do "
+			"not match pdfium.stub.php");
+		return FAILURE;
+	}
 	if (!pdfium_signature_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/signature.c "
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
-	pdfium_ce_form_type = register_class_Pdfium_FormType();
-	pdfium_ce_form_field_type = register_class_Pdfium_FormFieldType();
-	pdfium_ce_field_event = register_class_Pdfium_FieldEvent();
-	pdfium_ce_form_field_option = register_class_Pdfium_FormFieldOption();
-	pdfium_ce_form_field_flags = register_class_Pdfium_FormFieldFlags();
-	pdfium_ce_xfa_packet = register_class_Pdfium_XfaPacket();
-	init_handlers(&form_field_handlers, XtOffsetOf(pdfium_form_field, std), pdfium_form_field_free_obj);
-	pdfium_ce_form_field = register_class_Pdfium_FormField();
-	pdfium_ce_form_field->create_object = form_field_create;
-
 	if (!pdfium_annotation_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/annotation.c "

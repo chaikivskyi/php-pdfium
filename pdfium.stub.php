@@ -39,6 +39,9 @@ class MemoryException extends PdfiumException {}
 class BusyException extends PdfiumException {}
 
 /**
+ * A PDF document. It can be edited: pages deleted, added, copied in, moved, rotated and given new
+ * boxes. The edits are written out only by save() and toString().
+ *
  * @strict-properties
  * @not-serializable
  */
@@ -102,11 +105,6 @@ final class Document implements \Countable, \IteratorAggregate
     public function count(): int {}
 
     /**
-     * The document information entries; empty or missing ones are null.
-     *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    /**
      * The label of the page at $index as UTF-8, for example "iv" or "A-3", built from the
      * document's /PageLabels and ending at its first null character; an empty string for an empty
      * label, as for a range with neither a prefix nor a numbering style; the page number counting
@@ -129,28 +127,23 @@ final class Document implements \Countable, \IteratorAggregate
     public function pageSize(int $index): Size {}
 
 
+    /**
+     * The document information entries; empty or missing ones are null.
+     *
+     * @throws MemoryException when an entry would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
     public function metadata(): Metadata {}
 
     /**
-     * The document's permission flags; they are reported, never enforced.
+     * The permission flags a user without the owner password gets, even when the owner password
+     * opened the document; effectivePermissions() gives the flags for the password used. They are
+     * reported, never enforced.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function permissions(): Permissions {}
 
-    /**
-     * @throws \ValueError when $index is outside 0..pageCount()-1
-     * @throws FormatException when PDFium cannot load the page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    /**
-     * The top level of the outline, in order, each with its children; empty when there is none. A
-     * broken outline that loops or nests deeper than 100 levels is cut short.
-     *
-     * @return Bookmark[]
-     * @throws MemoryException when the outline would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
     /**
      * The permission flags for the password used: everything allowed when the document is not
      * encrypted or the owner password opened it, otherwise the same as permissions(). They are
@@ -253,7 +246,29 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function changingId(): ?string {}
 
+    /**
+     * The top level of the outline, in order, each with its children; empty when there is none. A
+     * broken outline that loops or nests deeper than 100 levels is cut short.
+     *
+     * @return Bookmark[]
+     * @throws MemoryException when the outline would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
     public function bookmarks(): array {}
+
+
+    /**
+     * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
+     * when there are none. The document's open action and document actions, and scripts on pages,
+     * links, annotations and form fields, are not included, so an empty result does not mean the
+     * file has no JavaScript. Nothing is run. A crafted script list can keep this call busy for
+     * minutes.
+     *
+     * @return JavaScript[]
+     * @throws MemoryException when the scripts would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function javaScripts(): array {}
 
     /**
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -306,19 +321,6 @@ final class Document implements \Countable, \IteratorAggregate
     public function deleteAttachment(int $index): void {}
 
     /**
-     * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
-     * when there are none. The document's open action and document actions, and scripts on pages,
-     * links, annotations and form fields, are not included, so an empty result does not mean the
-     * file has no JavaScript. Nothing is run. A crafted script list can keep this call busy for
-     * minutes.
-     *
-     * @return JavaScript[]
-     * @throws MemoryException when the scripts would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function javaScripts(): array {}
-
-    /**
      * How many signature fields are at the top of the form's field list, signed or not.
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -355,11 +357,15 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function xfaPackets(): array {}
 
+    /**
+     * The page at $index, with its unwritten edits if it has any.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws FormatException when PDFium cannot load the page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
     public function page(int $index): Page {}
 
-    /**
-     * Loads each page on demand and holds only the current one; rewind() restarts at 0.
-     */
     /**
      * Removes the page at $index from this document. The change is written by save() and toString().
      * Pages held from before keep working and report their new index(); a Page or TextPage of the
@@ -436,6 +442,9 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function movePages(array $indexes, int $to): void {}
 
+    /**
+     * Loads each page on demand and holds only the current one; rewind() restarts at 0.
+     */
     public function pages(): PageIterator {}
 
     /**
@@ -456,8 +465,12 @@ final class Document implements \Countable, \IteratorAggregate
      *        PDFium cannot encrypt the result
      * @throws \ValueError when $indexes is empty or an index is outside 0..pageCount()-1
      * @throws \TypeError when an element is not an int
-     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false
-     * @throws PdfiumException when PDFium cannot import the pages
+     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false, or
+     *         an edited page it copies cannot be written back
+     * @throws FormatException when this document was opened lazily and its file could not be read in full
+     * @throws MemoryException when the indexes would not fit under memory_limit, or PDFium cannot create
+     *         the new document
+     * @throws PdfiumException when PDFium cannot import the pages or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function extractPages(array $indexes, bool $removeSecurity = false): Document {}
@@ -496,11 +509,40 @@ final class Document implements \Countable, \IteratorAggregate
      *        encrypt the result
      * @throws \ValueError when $documents is empty
      * @throws \TypeError when an element is not a Document
-     * @throws UnsupportedException when a document is encrypted and $removeSecurity is false
-     * @throws PdfiumException when PDFium cannot import the pages
+     * @throws UnsupportedException when a document is encrypted and $removeSecurity is false, or an
+     *         edited page cannot be written back
+     * @throws FormatException when a document was opened lazily and its file could not be read in full
+     * @throws MemoryException when PDFium cannot create the new document
+     * @throws PdfiumException when PDFium cannot import the pages or write an edited page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public static function merge(array $documents, bool $removeSecurity = false): Document {}
+
+    /**
+     * A new document with one page per entry in $images, in order (array keys are ignored). Each
+     * entry is a Bitmap or a path to a JPEG or PNG file read through PHP streams, so stream
+     * wrappers and open_basedir apply. Each page is sized in points to the image's pixel size ×
+     * 72 / $dpi. JPEG files (FF D8 signature) are embedded as /DCTDecode without re-encoding or
+     * Bitmap's 100,000,000-pixel ceiling; PNG files are decoded to a bitmap, preserving alpha. It
+     * has no metadata beyond what PDFium writes, as create() does.
+     *
+     * @param array $images Bitmap instances or JPEG/PNG file paths
+     * @throws \ValueError when $images is empty, contains an empty path or a path with a null byte,
+     *         or $dpi is not finite, not greater than 0, or yields a page size outside the valid
+     *         32-bit float range
+     * @throws \TypeError when an element of $images is not a Bitmap or string
+     * @throws FileException when a path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when a file is empty, not a recognised JPEG or PNG, is corrupted, is
+     *         a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
+     *         Bitmap dimension limits
+     * @throws MemoryException when the input list, a file, or decoding a PNG does not fit under
+     *         memory_limit, or PDFium/libpng runs out of memory creating the document, page, image,
+     *         bitmap wrapper or PNG reader
+     * @throws PdfiumException when PDFium cannot set the image bitmap or matrix, insert the image
+     *         object, or generate page content
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromImages(array $images, float $dpi = 72.0): Document {}
 
     /**
      * Writes the bytes toString() returns through PHP streams, so open_basedir and stream
@@ -552,7 +594,9 @@ final class Document implements \Countable, \IteratorAggregate
     public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): string {}
 }
 
-/** The document information dictionary, as UTF-8. Dates stay in raw PDF form ("D:..."). */
+/**
+ * The document information dictionary, as UTF-8. Dates stay in raw PDF form ("D:...").
+ */
 final readonly class Metadata
 {
     public ?string $title;
@@ -567,7 +611,6 @@ final readonly class Metadata
     private function __construct() {}
 }
 
-/** The document's permission flags. They are reported, never enforced. */
 /**
  * An embedded file's details as UTF-8 strings; null when missing or empty.
  */
@@ -640,6 +683,10 @@ final readonly class Signature
     private function __construct() {}
 }
 
+/**
+ * Permission flags, as Document::permissions() and effectivePermissions() return them. They are
+ * reported, never enforced.
+ */
 final readonly class Permissions
 {
     public bool $print;
@@ -654,9 +701,6 @@ final readonly class Permissions
     private function __construct() {}
 }
 
-/**
- * A rectangle in PDF points, with y growing upwards.
- */
 /**
  * A page size in points, as Document::pageSize() returns it.
  */
@@ -719,6 +763,9 @@ final readonly class XfaPacket
     private function __construct() {}
 }
 
+/**
+ * A rectangle in PDF points, with y growing upwards.
+ */
 final readonly class Rect
 {
     public float $left;
@@ -940,9 +987,6 @@ final readonly class Quad
 }
 
 /**
- * Where a bookmark, link or action leads in this document.
- */
-/**
  * A point, with x and y in points and y growing upwards.
  */
 final readonly class Point
@@ -968,6 +1012,9 @@ final readonly class Border
     private function __construct() {}
 }
 
+/**
+ * Where a bookmark, link or action leads in this document.
+ */
 final readonly class Destination
 {
     /**
@@ -1047,6 +1094,11 @@ final readonly class JavaScript
 
 
 /**
+ * One page of a Document. It follows its page when pages are deleted, added, copied in or moved,
+ * and index() reports where the page is now. Once its page is deleted, or a failed edit leaves its
+ * position unknown, every method throws PdfiumException saying so; after a failed edit, load the
+ * document again.
+ *
  * @strict-properties
  * @not-serializable
  */
@@ -1054,26 +1106,36 @@ final class Page
 {
     private function __construct() {}
 
-    /** The page's 0-based position in its document. */
+    /**
+     * The page's 0-based position in its document.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     */
     public function index(): int {}
 
     /**
-     * Crop box width in points, after rotation, as the shortest decimal PDFium's float holds (595.28).
+     * Width in points of the area where the media box and crop box overlap, after rotation, as the
+     * shortest decimal PDFium's float holds (595.28).
      *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function width(): float {}
 
     /**
-     * Crop box height in points, after rotation, as the shortest decimal PDFium's float holds (841.89).
+     * Height in points of the area where the media box and crop box overlap, after rotation, as the
+     * shortest decimal PDFium's float holds (841.89).
      *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function height(): float {}
 
     /**
-     * Page rotation in degrees: 0, 90, 180 or 270.
+     * Page rotation in degrees: 0, 90, 180 or 270, including a rotation the page takes from its page
+     * tree.
      *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotation(): int {}
@@ -1214,21 +1276,70 @@ final class Page
      *
      * @throws FormatException when PDFium cannot load the page's text
      * @throws MemoryException when the text would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function text(): string {}
 
     /**
-     * Renders the page with annotations and form fields drawn, on white.
-     * Each side is max(1, round(points * $dpi / 72)) pixels. The first render of a form page can add
-     * appearance streams for its fields to the document, which save() and toString() then include.
+     * Renders the page, on $background if given, transparent if $transparent is true, or white.
+     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
      *
-     * @throws \ValueError when $dpi is outside 1..2400, a side would exceed 65,500 pixels, or the image
-     *         would exceed 100,000,000 pixels
-     * @throws MemoryException when the bitmap and its encoding would not fit under memory_limit; the
-     *         bitmap counts against memory_limit for as long as the Bitmap lives
+     * @param float $dpi resolution, finite, greater than 0 and at most 2400
+     * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
+     *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
+     *        with background outside the page. The 65,500-pixels-a-side and 100,000,000-pixel limits
+     *        apply to the region image, not the whole page; the whole page itself must still be at
+     *        most 4,194,304 pixels a side
+     * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
+     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
+     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
+     * @param bool $annotations draw non-widget annotations. When true (or when $forms is true),
+     *        annotations of most types without an appearance stream can get one stored in the
+     *        document (and under /NeedAppearances true, Widget streams can be updated too); pass
+     *        false without $forms true to leave them undrawn and unchanged
+     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
+     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
+     *        when transparent or $background has alpha below 255, unless $format overrides it
+     * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
+     *        page's own rotation
+     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
+     *        straight alpha unless $format picks an opaque layout (which keeps RGB and ignores alpha)
+     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
+     * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
+     *        and can generate or replace appearance streams stored in the document (including missing
+     *        non-widget streams even when $annotations is false)
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
+     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
+     *        $transparent, only Bgra is allowed
+     *
+     * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
+     *         90, 180 or 270, $background has a component unset or outside 0..255, the image would
+     *         exceed 65,500 pixels a side or 100,000,000 pixels, the whole page would exceed
+     *         4,194,304 pixels a side with $region, $region has no width or height, does not overlap
+     *         the page, or has a side unset or one its constructor refuses, or $format is opaque
+     *         with $transparent
+     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
+     *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
+     *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, or progressive rendering fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
+    public function render(
+        float $dpi = 150.0,
+        ?Rect $region = null,
+        bool $transparent = false,
+        bool $annotations = true,
+        bool $grayscale = false,
+        int $rotation = 0,
+        ?Color $background = null,
+        RenderTarget $target = RenderTarget::Screen,
+        ?bool $forms = null,
+        ?BitmapFormat $format = null,
+    ): Bitmap {}
+
+
     /**
      * Reads the page's text once and keeps it, for chars(), search() and the other text methods.
      *
@@ -1237,6 +1348,8 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function textPage(): TextPage {}
+
+
 
     /**
      * The page's link annotations, in the page's annotation order: back to front.
@@ -1247,6 +1360,9 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function links(): array {}
+
+
+
 
     /**
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
@@ -1411,162 +1527,17 @@ final class Page
     ): float {}
 
     /**
-     * Renders the page, on $background if given, transparent if $transparent is true, or white.
-     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
+     * Every image object on the page, including images inside form XObjects (up to 100 levels
+     * deep), in drawing order.
      *
-     * @param float $dpi resolution, finite, greater than 0 and at most 2400
-     * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
-     *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
-     *        with background outside the page. The 65,500-pixels-a-side and 100,000,000-pixel limits
-     *        apply to the region image, not the whole page; the whole page itself must still be at
-     *        most 4,194,304 pixels a side
-     * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
-     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
-     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
-     * @param bool $annotations draw non-widget annotations. When true (or when $forms is true),
-     *        annotations of most types without an appearance stream can get one stored in the
-     *        document (and under /NeedAppearances true, Widget streams can be updated too); pass
-     *        false without $forms true to leave them undrawn and unchanged
-     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
-     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
-     *        when transparent or $background has alpha below 255, unless $format overrides it
-     * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
-     *        page's own rotation
-     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
-     *        straight alpha unless $format picks an opaque layout (which keeps RGB and ignores alpha)
-     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
-     * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
-     *        and can generate or replace appearance streams stored in the document (including missing
-     *        non-widget streams even when $annotations is false)
-     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
-     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
-     *        $transparent, only Bgra is allowed
-     *
-     * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
-     *         90, 180 or 270, $background has a component unset or outside 0..255, the image would
-     *         exceed 65,500 pixels a side or 100,000,000 pixels, the whole page would exceed
-     *         4,194,304 pixels a side with $region, $region has no width or height, does not overlap
-     *         the page, or has a side unset or one its constructor refuses, or $format is opaque
-     *         with $transparent
-     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
-     *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
-     *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray
-     * @throws PdfiumException when the page was deleted from its document, its position is unknown
-     *         after a failed edit, or progressive rendering fails
+     * @return list<PageImage>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was
+     *         flattened through another Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
-    public function render(
-        float $dpi = 150.0,
-        ?Rect $region = null,
-        bool $transparent = false,
-        bool $annotations = true,
-        bool $grayscale = false,
-        int $rotation = 0,
-        ?Color $background = null,
-        RenderTarget $target = RenderTarget::Screen,
-        ?bool $forms = null,
-        ?BitmapFormat $format = null,
-    ): Bitmap {}
-}
+    public function images(): array {}
 
-/**
- * The page's text as PDFium read it once. It keeps its page and document alive, and its methods
- * throw as the Page's do once the page is deleted or its position unknown.
- *
- * @strict-properties
- * @not-serializable
- */
-final class TextPage
-{
-    private function __construct() {}
-
-    /**
-     * The same as Page::text().
-     *
-     * @throws MemoryException when the text would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function text(): string {}
-
-    /**
-     * The number of characters: the size of chars().
-     *
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function charCount(): int {}
-
-    /**
-     * The characters of text(), in the same order: all of them, or $length of them from the character
-     * index $start, fewer when the text ends first; a null $length means every character from $start.
-     * The character index is the one search() and webLinks() use; the returned list
-     * starts at 0 for the character at $start. PDFium counts a character outside the Basic Multilingual
-     * Plane as two; the second one's text is empty.
-     *
-     * @return Char[]
-     * @throws \ValueError when $start is outside 0..charCount() or $length is negative
-     * @throws MemoryException when the characters would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function chars(int $start = 0, ?int $length = null): array {}
-
-
-
-    /**
-     * The text of the characters whose centre is inside the rectangle or on its edge, as UTF-8.
-     *
-     * @throws \ValueError when a side of $rect is unset or one its constructor refuses, as in one made without it
-     * @throws MemoryException when the text would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function textIn(Rect $rect): string {}
-
-    /**
-     * textIn() for every rectangle, reading the page's characters once: far faster than one textIn()
-     * call per rectangle.
-     *
-     * @param Rect[] $rects
-     * @return string[] under the keys of $rects
-     * @throws \TypeError when $rects holds anything but a Rect
-     * @throws \ValueError when a side of a rectangle is unset or one its constructor refuses, as in one made
-     *         without it
-     * @throws MemoryException when the texts would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function textInEach(array $rects): array {}
-
-    /**
-     * Every match of $needle in text(), in order.
-     *
-     * @param bool $matchCase without it, case is ignored for every alphabet in the Basic Multilingual
-     *        Plane, one character for one: "ß" does not match "SS"
-     * @param bool $wholeWord only matches that, where they start or end with a letter or digit, have no
-     *        other one right before or after them; the characters of scripts written without spaces
-     *        between words, such as Chinese, Japanese and Thai, do not count as letters
-     * @param bool $overlapping look for the next match from the second character of the last one,
-     *        not from after its end
-     * @return TextMatch[]
-     * @throws \ValueError when $needle is empty, not valid UTF-8 or contains a NUL byte
-     * @throws MemoryException when the matches would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false): array {}
-
-    /**
-     * The http, https and www URLs and the email addresses written in the text, which PDFium finds
-     * by their shape; link annotations are not included: Page::links() gives those.
-     *
-     * @return WebLink[]
-     * @throws MemoryException when the links would not fit under memory_limit
-     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
-     */
-    public function webLinks(): array {}
 }
 
 /**
@@ -2395,6 +2366,106 @@ final class FormField
 }
 
 /**
+ * The page's text as PDFium read it once. It keeps its page and document alive, and its methods
+ * throw as the Page's do once the page is deleted or its position unknown.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class TextPage
+{
+    private function __construct() {}
+
+    /**
+     * The same as Page::text().
+     *
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function text(): string {}
+
+    /**
+     * The number of characters: the size of chars().
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function charCount(): int {}
+
+    /**
+     * The characters of text(), in the same order: all of them, or $length of them from the character
+     * index $start, fewer when the text ends first; a null $length means every character from $start.
+     * The character index is the one search() and webLinks() use; the returned list
+     * starts at 0 for the character at $start. PDFium counts a character outside the Basic Multilingual
+     * Plane as two; the second one's text is empty.
+     *
+     * @return Char[]
+     * @throws \ValueError when $start is outside 0..charCount() or $length is negative
+     * @throws MemoryException when the characters would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function chars(int $start = 0, ?int $length = null): array {}
+
+
+
+    /**
+     * The text of the characters whose centre is inside the rectangle or on its edge, as UTF-8.
+     *
+     * @throws \ValueError when a side of $rect is unset or one its constructor refuses, as in one made without it
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function textIn(Rect $rect): string {}
+
+    /**
+     * textIn() for every rectangle, reading the page's characters once: far faster than one textIn()
+     * call per rectangle.
+     *
+     * @param Rect[] $rects
+     * @return string[] under the keys of $rects
+     * @throws \TypeError when $rects holds anything but a Rect
+     * @throws \ValueError when a side of a rectangle is unset or one its constructor refuses, as in one made
+     *         without it
+     * @throws MemoryException when the texts would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function textInEach(array $rects): array {}
+
+    /**
+     * Every match of $needle in text(), in order.
+     *
+     * @param bool $matchCase without it, case is ignored for every alphabet in the Basic Multilingual
+     *        Plane, one character for one: "ß" does not match "SS"
+     * @param bool $wholeWord only matches that, where they start or end with a letter or digit, have no
+     *        other one right before or after them; the characters of scripts written without spaces
+     *        between words, such as Chinese, Japanese and Thai, do not count as letters
+     * @param bool $overlapping look for the next match from the second character of the last one,
+     *        not from after its end
+     * @return TextMatch[]
+     * @throws \ValueError when $needle is empty, not valid UTF-8 or contains a NUL byte
+     * @throws MemoryException when the matches would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false): array {}
+
+    /**
+     * The http, https and www URLs and the email addresses written in the text, which PDFium finds
+     * by their shape; link annotations are not included: Page::links() gives those.
+     *
+     * @return WebLink[]
+     * @throws MemoryException when the links would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function webLinks(): array {}
+}
+
+/**
  * @strict-properties
  * @not-serializable
  */
@@ -2403,7 +2474,9 @@ final class PageIterator implements \Iterator
     private function __construct() {}
 
     /**
-     * The page at the current position, loaded on the first call.
+     * The page at the current position, loaded on the first call and again when an edit has deleted
+     * it, moved it away from key() or left its position unknown. A Page returned earlier keeps
+     * following its own page.
      *
      * @throws PdfiumException when the iterator is past the last page
      * @throws FormatException when PDFium cannot load the page
@@ -2576,6 +2649,50 @@ final class Bitmap
 
 
 
+/**
+ * The colour space family of an image object, matching PDFium's FPDF_COLORSPACE_* constants.
+ */
+enum ColorSpace
+{
+    case Unknown;
+    case DeviceGray;
+    case DeviceRgb;
+    case DeviceCmyk;
+    case CalGray;
+    case CalRgb;
+    case Lab;
+    case IccBased;
+    case Separation;
+    case DeviceN;
+    case Indexed;
+    case Pattern;
+}
+
+/**
+ * Metadata reported by PDFium for a PageImage.
+ */
+final readonly class ImageMetadata
+{
+    public int $width;
+    public int $height;
+    public float $horizontalDpi;
+    public float $verticalDpi;
+    public ?int $bitsPerPixel;
+    public ColorSpace $colorSpace;
+
+    private function __construct() {}
+}
+
+
+
+
+
+
+
+
+
+
+
 
 /**
  * A copy of a page, kept in a document for reuse: a letterhead, a watermark or an overlay. The
@@ -2607,3 +2724,94 @@ final class PageXObject
 
 }
 
+/**
+ * A read-only handle to an embedded image on a page, from Page::images(). Keeps its page and
+ * document alive. Stays usable after drawText() and stamp(), and throws PdfiumException once its
+ * page is deleted or flattened.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class PageImage
+{
+    private function __construct() {}
+
+    /**
+     * The image's bounding box in unrotated page points (with parent form XObject transforms applied).
+     *
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bounds(): Rect {}
+
+    /**
+     * The image's width in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelWidth(): int {}
+
+    /**
+     * The image's height in pixels.
+     *
+     * @throws FormatException when PDFium cannot read the image's pixel size
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pixelHeight(): int {}
+
+    /**
+     * The image's pixel dimensions, DPI, bits per pixel and colour space.
+     *
+     * @throws FormatException when PDFium cannot read the image's metadata
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function metadata(): ImageMetadata {}
+
+    /**
+     * The PDF filter names applied to the image stream, in order; empty when unfiltered.
+     *
+     * @return list<string>
+     * @throws FormatException when PDFium cannot read a filter name
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function filters(): array {}
+
+    /**
+     * The raw encoded image stream bytes as stored in the PDF, without applying filters; null when
+     * missing or empty.
+     *
+     * @throws FormatException when PDFium cannot read the raw image data
+     * @throws MemoryException when the data would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rawData(): ?string {}
+
+    /**
+     * A Bitmap rasterisation of the image at its native pixel size, or null when unavailable.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bitmap(): ?Bitmap {}
+
+    /**
+     * A Bgra Bitmap with the image's mask (/SMask, /Mask, /ImageMask fill colour) and its own
+     * transform matrix applied (in form space inside a form XObject), sized in transformed points,
+     * or null when unavailable or its matrix is degenerate.
+     *
+     * @throws FormatException when PDFium returns an unreadable bitmap
+     * @throws MemoryException when the bitmap would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function renderedBitmap(): ?Bitmap {}
+}
