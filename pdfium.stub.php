@@ -115,6 +115,56 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function bookmarks(): array {}
 
+    /**
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function attachmentCount(): int {}
+
+    /**
+     * Every embedded file, keyed by the index attachment() and deleteAttachment() take. An entry
+     * PDFium cannot read is left out, so keys can skip numbers.
+     *
+     * @return array<int, Attachment>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function attachments(): array {}
+
+    /**
+     * @throws \ValueError when $index is outside 0..attachmentCount()-1
+     * @throws FormatException when PDFium cannot read the entry
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function attachment(int $index): Attachment {}
+
+    /**
+     * Embeds a file in this document, in place: save() or toString() writes it out. PDFium sets the
+     * size, creation date and checksum; the MIME type, relationship and modification date stay empty.
+     * The new file can take any index, and every Attachment fetched from the document's list before
+     * this call is now stale; an annotation's file is not.
+     *
+     * @throws \ValueError when $name is empty; $name or $description is not valid UTF-8, contains a
+     *         null byte or the escape character, or starts with what a PDF reader would take for a
+     *         byte order mark; or $contents is 2 GiB or more, more than PDFium can store
+     * @throws PdfiumException when PDFium refuses: the name may already be used, or the attachment list is damaged;
+     *         or when PDFium cannot store the contents or description (the message says if the entry stays)
+     * @throws MemoryException when the name or description would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addAttachment(string $name, string $contents, ?string $description = null): Attachment {}
+
+    /**
+     * Removes an embedded file from this document, in place. A saved PDF leaves it out, unless it was
+     * added since loading (it then stays, unused) or something else still points to it. Attachments
+     * fetched earlier from the document's list are now stale, but not an annotation's file. To delete
+     * several, delete from the highest index down.
+     *
+     * @throws \ValueError when $index is outside 0..attachmentCount()-1
+     * @throws PdfiumException when PDFium cannot delete the entry
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function deleteAttachment(int $index): void {}
+
     public function page(int $index): Page {}
 
     /**
@@ -202,6 +252,35 @@ final readonly class Metadata
 }
 
 /** The document's permission flags. They are reported, never enforced. */
+/**
+ * An embedded file's details as UTF-8 strings; null when missing or empty.
+ */
+final readonly class AttachmentMetadata
+{
+    public ?string $description;
+    /**
+     * The MIME type, such as "application/pdf".
+     */
+    public ?string $subtype;
+    /**
+     * How the file relates to the document: "Source", "Data", "Alternative", "Supplement",
+     * "Unspecified" or another name.
+     */
+    public ?string $afRelationship;
+    /**
+     * As stored in the PDF, such as "D:20261031120000Z", like the Metadata dates.
+     */
+    public ?string $creationDate;
+    public ?string $modDate;
+    /**
+     * The MD5 the PDF stores for the file, as 32 lowercase hex digits; null when missing, not stored
+     * as a hex string, or not 32 hex digits. It is not checked against contents().
+     */
+    public ?string $checksum;
+
+    private function __construct() {}
+}
+
 final readonly class Permissions
 {
     public bool $print;
@@ -675,6 +754,157 @@ final class TextPage
      */
     public function webLinks(): array {}
 }
+
+/**
+ * A file embedded in the document. It keeps the document alive. Once a file is added to or deleted
+ * from the document, it is stale: every method throws; fetch it again.
+ *
+ * One from Annotation::attachment() or setAttachment() is that annotation's own file, separate from
+ * the document's list; it keeps the annotation alive and its index() throws. It reads the
+ * annotation's current file on every call, also after setAttachment() or
+ * Annotation::setStringValue("FS", ...), and throws once its annotation is removed, its page is
+ * deleted, or it has no file. Adding or deleting a document file does not affect it.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class Attachment
+{
+    private function __construct() {}
+
+    /**
+     * The attachment's position in its document, starting at 0. For one addAttachment() returned,
+     * each call searches the list, so keep the result.
+     *
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or PDFium
+     *         cannot find it in a damaged list, or the file belongs to an annotation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function index(): int {}
+
+    /**
+     * The file name the entry gives, as UTF-8; empty when it gives none. It can differ from the key
+     * the list is sorted by, which PDFium does not show.
+     *
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function name(): string {}
+
+    /**
+     * The file's bytes, decoded; when PDFium cannot decode the file, the bytes as stored. Null when
+     * there is no embedded file PDFium can read, for example when the entry only points to a file
+     * outside the PDF.
+     *
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or
+     *         reading the file fails partway; for an annotation's file, also when its annotation
+     *         was removed or its page deleted, or PDFium cannot find the file
+     * @throws MemoryException when the file would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function contents(): ?string {}
+
+    /**
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
+     * @throws MemoryException when an entry would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function metadata(): AttachmentMetadata {}
+
+    /**
+     * Replaces the file's bytes, keeping its name, description, AFRelationship and place in the
+     * list; other Attachment objects for the file read the new bytes. PDFium writes new /Params
+     * with only Size, CreationDate (local time) and CheckSum, and drops the MIME subtype;
+     * setStringValue() can put ModDate back. An attachment that stores only a Unicode file name
+     * (/UF without /F) then reads as having no embedded file.
+     *
+     * @throws \ValueError when $contents is 2 GiB or more, more than PDFium can store
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or
+     *         PDFium refuses, as for an entry that is only a file name string; for an annotation's
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setContents(string $contents): void {}
+
+    /**
+     * Replaces the file's description; an empty one reads back as null from metadata().
+     *
+     * @throws \ValueError when $description is not valid UTF-8, contains a null byte or the escape
+     *         character, or starts with what a PDF reader would take for a byte order mark
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or
+     *         PDFium refuses, as for an entry that is only a file name string; for an annotation's
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
+     * @throws MemoryException when the description would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setDescription(string $description): void {}
+
+    /**
+     * Whether the embedded file's /Params dictionary has the key, such as "Size", "CreationDate",
+     * "ModDate" or "CheckSum". It sees only /Params, not the file entry's own keys such as Desc; an
+     * entry with no embedded file has no keys.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasKey(string $key): bool {}
+
+    /**
+     * The type of the key's value in /Params: "Boolean", "Number", "String", "Name", "Array",
+     * "Dictionary", "Stream", "Null", "Reference", or "Unknown" when the key is missing.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function valueType(string $key): string {}
+
+    /**
+     * The key's string or name value in /Params, as UTF-8; null when the key is missing, the value
+     * is empty, or it is of another type, such as the numeric "Size". A "CheckSum" stored as a hex
+     * string comes back as upper-case hex digits in angle brackets, or "<>" when there are no
+     * digits.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched; for an
+     *         annotation's file, when its annotation was removed or its page deleted, or PDFium
+     *         cannot find the file
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function stringValue(string $key): ?string {}
+
+    /**
+     * Sets the key in /Params to a string, replacing its value; a key that held a number, such as
+     * "Size", then holds a string. For "CheckSum", PDFium reads $value up to the first >, keeps its
+     * hex digits, pads an odd count with 0 and stores them as a hex string. Text that holds U+001B,
+     * or starts with þÿ, ÿþ or ï»¿ and has only characters PDF stores as single bytes, is stored as
+     * given but does not read back as written.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte, or $value is not valid UTF-8
+     *         or contains a null byte
+     * @throws PdfiumException when the document's attachments changed since it was fetched, or the
+     *         entry has no embedded file or the file has no /Params dictionary; for an annotation's
+     *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
+     *         the file
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setStringValue(string $key, string $value): void {}
+}
+
 
 /**
  * @strict-properties

@@ -13,6 +13,8 @@ zend_class_entry *pdfium_ce_page;
 zend_class_entry *pdfium_ce_page_iterator;
 zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
+zend_class_entry *pdfium_ce_attachment;
+zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_metadata;
 zend_class_entry *pdfium_ce_permissions;
 zend_class_entry *pdfium_ce_rect;
@@ -38,6 +40,7 @@ static zend_object_handlers page_handlers;
 static zend_object_handlers page_iterator_handlers;
 static zend_object_handlers text_page_handlers;
 static zend_object_handlers bitmap_handlers;
+static zend_object_handlers attachment_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
 {
@@ -72,6 +75,11 @@ static zend_object *text_page_create(zend_class_entry *ce)
 static zend_object *bitmap_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_bitmap), &bitmap_handlers);
+}
+
+static zend_object *attachment_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_attachment), &attachment_handlers);
 }
 
 static void init_handlers(zend_object_handlers *h, int offset, zend_object_free_obj_t free_obj)
@@ -118,6 +126,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_quad = register_class_Pdfium_Quad();
 	pdfium_ce_destination = register_class_Pdfium_Destination();
 	pdfium_ce_action = register_class_Pdfium_Action();
+	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
 
 	/* Before Document: its getIterator() return type narrows IteratorAggregate's to PageIterator. */
 	init_handlers(&page_iterator_handlers, XtOffsetOf(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
@@ -140,6 +149,10 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
 	pdfium_ce_bitmap->create_object = bitmap_create;
 
+	init_handlers(&attachment_handlers, XtOffsetOf(pdfium_attachment, std), pdfium_attachment_free_obj);
+	pdfium_ce_attachment = register_class_Pdfium_Attachment();
+	pdfium_ce_attachment->create_object = attachment_create;
+
 	if (!pdfium_text_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/text.c do "
@@ -149,6 +162,12 @@ PHP_MINIT_FUNCTION(pdfium)
 	if (!pdfium_navigation_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/navigation.c "
+			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_attachment_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/attachment.c "
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}
