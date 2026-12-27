@@ -19,6 +19,7 @@ zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_annotation;
+zend_class_entry *pdfium_ce_page_x_object;
 zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_form_field;
 zend_class_entry *pdfium_ce_form_type;
@@ -58,6 +59,7 @@ static zend_object_handlers text_page_handlers;
 static zend_object_handlers bitmap_handlers;
 static zend_object_handlers attachment_handlers;
 static zend_object_handlers annotation_handlers;
+static zend_object_handlers page_xobject_handlers;
 static zend_object_handlers form_field_handlers;
 
 static zend_object *object_create(zend_class_entry *ce, size_t size, const zend_object_handlers *handlers)
@@ -103,6 +105,11 @@ static zend_object *attachment_create(zend_class_entry *ce)
 static zend_object *annotation_create(zend_class_entry *ce)
 {
 	return object_create(ce, sizeof(pdfium_annotation), &annotation_handlers);
+}
+
+static zend_object *page_xobject_create(zend_class_entry *ce)
+{
+	return object_create(ce, sizeof(pdfium_page_xobject), &page_xobject_handlers);
 }
 
 static zend_object *form_field_create(zend_class_entry *ce)
@@ -238,6 +245,10 @@ PHP_MINIT_FUNCTION(pdfium)
 	init_handlers(&annotation_handlers, XtOffsetOf(pdfium_annotation, std), pdfium_annotation_free_obj);
 	pdfium_ce_annotation = register_class_Pdfium_Annotation();
 	pdfium_ce_annotation->create_object = annotation_create;
+
+	init_handlers(&page_xobject_handlers, XtOffsetOf(pdfium_page_xobject, std), pdfium_page_xobject_free_obj);
+	pdfium_ce_page_x_object = register_class_Pdfium_PageXObject();
+	pdfium_ce_page_x_object->create_object = page_xobject_create;
 
 	if (!pdfium_text_slots_match()) {
 		zend_error(E_CORE_WARNING,

@@ -1333,6 +1333,84 @@ final class Page
 
 
     /**
+     * Draws $xObject on the page, over its content or, with $under, below it. Positions its origin
+     * at ($x, $y) in unrotated page points, scales uniformly by $scale, and rotates clockwise by
+     * $rotation degrees. Stamping many pages with one PageXObject stores its page once.
+     *
+     * @throws \ValueError when $xObject belongs to another document, $x, $y or $rotation is not
+     *         finite or does not fit in a 32-bit float, or $scale is not finite, not greater than 0,
+     *         or rounds to 0 as a 32-bit float
+     * @throws FormatException when the page's object list cannot be read
+     * @throws MemoryException when PDFium cannot allocate the form object
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, it was flattened through another Page sharing its copy, another
+     *         Page refuses the edit, or PDFium cannot insert the stamped page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function stamp(
+        PageXObject $xObject,
+        float $x = 0.0,
+        float $y = 0.0,
+        float $scale = 1.0,
+        float $rotation = 0.0,
+        bool $under = false,
+    ): void {}
+
+    /**
+     * Draws $text at ($x, $y) in unrotated page points (y upwards). Uses a standard font named by
+     * $font when $fontFile is null, or embeds the TrueType/OpenType font at $fontFile (read through
+     * PHP streams) as a CID font for Unicode text. Loaded fonts are cached on the document.
+     * Characters missing from the chosen font are not rejected: standard fonts encode them as
+     * byte 0xFF (which reads back as U+00FF), and embedded fonts omit them.
+     *
+     * @throws \ValueError when $text, $font or $fontFile is empty, $text is not valid UTF-8, a
+     *         string contains a null byte, a coordinate or $rotation is not finite or does not fit
+     *         in a 32-bit float, $size is not finite, not greater than 0, or rounds to 0 as a
+     *         32-bit float, or $color has unset or out-of-range components
+     * @throws FileException when $fontFile cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when $fontFile is empty, 4 GiB or more, or cannot be loaded
+     * @throws MemoryException when $text or $fontFile would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, another Page
+     *         refuses the edit, the standard font is unknown, or PDFium cannot draw the text
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function drawText(
+        string $text,
+        float $x,
+        float $y,
+        float $size = 12.0,
+        ?Color $color = null,
+        string $font = 'Helvetica',
+        ?string $fontFile = null,
+        float $rotation = 0.0,
+        bool $invisible = false,
+    ): void {}
+
+    /**
+     * Returns the width of $text in points at $size using $font (or the TrueType/OpenType font at
+     * $fontFile, read through PHP streams). Shares the document's font cache with drawText() and
+     * does not edit the page. Returns 0.0 for an empty string; characters missing from the font
+     * contribute 0.0 (or their fallback width in standard fonts).
+     *
+     * @throws \ValueError when $font or $fontFile is empty, $text is not valid UTF-8, a string
+     *         contains a null byte, or $size is not finite, not greater than 0, or rounds to 0 as a
+     *         32-bit float
+     * @throws FileException when $fontFile cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when $fontFile is empty, 4 GiB or more, or cannot be loaded
+     * @throws MemoryException when $fontFile would not fit under memory_limit
+     * @throws \ArithmeticError when the summed width is not finite
+     * @throws PdfiumException when the page was deleted, its position is unknown, or the standard
+     *         font is unknown
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function measureText(
+        string $text,
+        float $size = 12.0,
+        string $font = 'Helvetica',
+        ?string $fontFile = null,
+    ): float {}
+
+    /**
      * Renders the page, on $background if given, transparent if $transparent is true, or white.
      * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
      *
@@ -2497,4 +2575,35 @@ final class Bitmap
 
 
 
+
+
+/**
+ * A copy of a page, kept in a document for reuse: a letterhead, a watermark or an overlay. The
+ * document stores the page once, however many form objects are made from it. It keeps its document
+ * alive, but not the one the page came from.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class PageXObject
+{
+    private function __construct() {}
+
+    /**
+     * Copies a page of $source, which may be $document itself, into $document. Edits to the page are
+     * written back first. Its annotations and form fields are not copied. A rotated or cropped page
+     * is copied as displayed, with its bottom left corner at the origin.
+     *
+     * @param bool $removeSecurity must be true when $source is another, encrypted document, because
+     *        the copy leaves its encryption
+     * @throws \ValueError when $index is outside 0..$source->pageCount()-1
+     * @throws UnsupportedException when $source is another, encrypted document and $removeSecurity is
+     *         false, or the page was edited and cannot be written back
+     * @throws FormatException when $source was opened lazily and its file could not be read in full
+     * @throws PdfiumException when PDFium cannot copy the page or write its edits
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function fromPage(Document $document, Document $source, int $index, bool $removeSecurity = false): PageXObject {}
+
+}
 
