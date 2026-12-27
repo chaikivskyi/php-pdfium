@@ -335,6 +335,26 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function signatures(): array {}
 
+    /**
+     * Which kind of form the document has, from its catalog. Like xfaPackets(), it leaves the
+     * document unchanged. XFA forms are told apart; they are not rendered or filled, though
+     * xfaPackets() reads their raw packets.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function formType(): FormType {}
+
+    /**
+     * The raw packets in the document's /XFA entry, in PDF order. Works even without XFA rendering
+     * support. For a single-stream /XFA entry, the single packet has an empty name. Preserves
+     * duplicate packet names in an /XFA array. Returns an empty array for non-XFA documents.
+     *
+     * @return list<XfaPacket>
+     * @throws MemoryException when the packets would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function xfaPackets(): array {}
+
     public function page(int $index): Page {}
 
     /**
@@ -644,6 +664,57 @@ final readonly class Size
 {
     public float $width;
     public float $height;
+
+    private function __construct() {}
+}
+
+/**
+ * One option of a combo box or list box. PDFium does not give the option's export value.
+ */
+final readonly class FormFieldOption
+{
+    public string $label;
+    public bool $selected;
+
+    private function __construct() {}
+}
+
+/**
+ * The flags of a form field that apply to its type; the others are false.
+ */
+final readonly class FormFieldFlags
+{
+    public bool $readOnly;
+    public bool $required;
+    public bool $noExport;
+    /**
+     * Text fields only.
+     */
+    public bool $multiline;
+    /**
+     * Text fields only.
+     */
+    public bool $password;
+    /**
+     * Combo boxes only: the user can type a value that is not an option.
+     */
+    public bool $editable;
+    /**
+     * List boxes only.
+     */
+    public bool $multiSelect;
+
+    private function __construct() {}
+}
+
+/**
+ * One raw packet from a document's /XFA entry. $name keeps the raw bytes from the PDF string
+ * (empty for a single-stream /XFA entry) and $content holds the decoded stream bytes.
+ */
+final readonly class XfaPacket
+{
+    public string $name;
+    public string $content;
 
     private function __construct() {}
 }
@@ -1151,6 +1222,34 @@ final class Page
      */
     public function links(): array {}
 
+    /**
+     * One FormField for every widget on the page, back to front, so a radio group gives one per button.
+     * Like render(), this can add appearance streams that save() and toString() then include.
+     *
+     * @return FormField[]
+     * @throws MemoryException when the fields would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function formFields(): array {}
+
+
+    /**
+     * Turns every annotation of the page, form fields and links included, into page content, in place
+     * and for good; false when there is nothing to flatten. $forPrint keeps only annotations flagged
+     * for printing. FormFields, Annotations and PageImages made earlier then throw. Other Page
+     * instances for this page lack the new content, so fetch them again.
+     *
+     * @throws UnsupportedException when the page was edited and cannot be written back
+     * @throws PdfiumException when PDFium cannot flatten the page or write its edits, another Page
+     *         refuses the edit, or the page was deleted or its position is unknown
+     * @throws FormatException when PDFium cannot load the flattened page again; the Page then throws
+     *         FormatException from every method except index(); fetch it again with Document::page()
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function flatten(bool $forPrint = false): bool {}
+
+
     public function render(int $dpi = 150): Bitmap {}
 }
 
@@ -1404,6 +1503,247 @@ final class Attachment
     public function setStringValue(string $key, string $value): void {}
 }
 
+
+/**
+ * The kind of form a document has.
+ */
+enum FormType
+{
+    case None;
+    case AcroForm;
+    case XfaFull;
+    case XfaForeground;
+}
+
+/**
+ * The type of a form field. A type PDFium reports that is not listed here is Unknown.
+ */
+enum FormFieldType
+{
+    case Unknown;
+    case PushButton;
+    case Checkbox;
+    case RadioButton;
+    case ComboBox;
+    case ListBox;
+    case Text;
+    case Signature;
+}
+
+/**
+ * The events of a form field's additional-actions JavaScript (/AA).
+ */
+enum FieldEvent
+{
+    case Keystroke;
+    case Format;
+    case Validate;
+    case Calculate;
+}
+
+/**
+ * One widget of a form field, from Page::formFields(). It keeps its page and
+ * document alive. Every method throws PdfiumException once its widget is removed from the page or its
+ * page is flattened; removing other annotations does not affect it. It follows its page when pages
+ * are moved, added or deleted, and throws as the Page's methods do once the page is deleted or its
+ * position unknown.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class FormField
+{
+    private function __construct() {}
+
+    /**
+     * The field's fully qualified name, as UTF-8, such as "parent.notes"; empty when it has none.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function name(): string {}
+
+    /**
+     * The field's tooltip (/TU), as UTF-8; null when it has none.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function alternateName(): ?string {}
+
+    /**
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function type(): FormFieldType {}
+
+    /**
+     * The value exactly as PDFium reports it, as UTF-8; empty when there is none. For a combo box it is
+     * the selected option's export value, for a list box only the first selected option's, and for a
+     * checkbox or radio group the checked button's export value or "Off".
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function value(): string {}
+
+    /**
+     * What the field's value is when this button is checked, as UTF-8. Null for any other field type,
+     * and when the button gives none.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function exportValue(): ?string {}
+
+    /**
+     * Whether this checkbox or radio button is checked; false for any other field type.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isChecked(): bool {}
+
+    /**
+     * The widget's rectangle on its page, in points.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rect(): Rect {}
+
+    /**
+     * This widget's place among the field's widgets, starting at 0.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         or when PDFium cannot read the field's group
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function controlIndex(): int {}
+
+    /**
+     * The number of widgets the field has.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         or when PDFium cannot read the field's group
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function controlCount(): int {}
+
+    /**
+     * The options of a combo box or list box, in order, with which are selected; an empty array for
+     * any other type.
+     *
+     * @return FormFieldOption[]
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the options would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function options(): array {}
+
+    /**
+     * The field's flags, limited to those that apply to its type.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function flags(): FormFieldFlags {}
+
+    /**
+     * Updates the given flags of the field in place, leaving null arguments unchanged and
+     * preserving flags that are not exposed on FormFieldFlags (such as Comb or subtype bits).
+     * Changes apply to every widget that shares the field, such as a radio group. Does not enforce
+     * document permissions.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         when a type-specific flag does not apply to this field's type; or when PDFium refuses
+     *         to update the flags (such as an orphan widget)
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFlags(
+        ?bool $readOnly = null,
+        ?bool $required = null,
+        ?bool $noExport = null,
+        ?bool $multiline = null,
+        ?bool $password = null,
+        ?bool $editable = null,
+        ?bool $multiSelect = null,
+    ): void {}
+
+    /**
+     * The font size from the field's default appearance (/DA), or the document's /AcroForm /DA when
+     * the field has none, in points. 0.0 means auto-size, and PDFium also returns 0.0 when the
+     * chosen /DA sets no size or neither is present. Null when PDFium cannot read it (such as an
+     * orphan widget) or the value is not finite.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontSize(): ?float {}
+
+    /**
+     * The font colour from the field's default appearance (/DA), or the document's /AcroForm /DA
+     * when the field has none, with alpha 255. Converts greyscale and CMYK colours to RGB. Null
+     * when the chosen /DA sets no colour or neither is present.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontColor(): ?Color {}
+
+    /**
+     * The JavaScript attached to one of the field's additional actions (/AA), as UTF-8, including
+     * scripts inherited from a parent field. Never executes the script. Null when the field has no
+     * script for that event or the script is empty.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
+     * @throws MemoryException when the script would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function script(FieldEvent $event): ?string {}
+
+    /**
+     * Sets the text of a text field or an editable combo box, as if a user typed it; "" clears it. PDFium
+     * cuts text at the field's /MaxLen, changes read-only fields, runs no scripts and stores characters
+     * above U+FFFF wrongly, so check value() when it matters.
+     *
+     * @throws \ValueError when $value is not valid UTF-8 or contains a null byte
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         when it is not a text field or editable combo box; or when PDFium refuses to edit it
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setValue(string $value): void {}
+
+    /**
+     * Checks or unchecks a checkbox or radio button, as if a user clicked it; nothing happens when it is
+     * already in that state. PDFium does not change a read-only button or uncheck a radio button, so
+     * those throw.
+     *
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         when the field is not a checkbox or radio button; or when PDFium did not leave the
+     *         button in the requested state
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setChecked(bool $checked = true): void {}
+
+    /**
+     * Selects or deselects one option of a combo box or list box, as if a user picked it. It replaces the
+     * selection, except in a multiSelect list box; PDFium does not deselect a combo box's option, so that
+     * throws. PDFium changes read-only fields too.
+     *
+     * @throws \ValueError when $option is not an option index of the field
+     * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
+     *         when the field is not a combo box or list box; or when PDFium refuses to change the
+     *         selection
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function select(int $option, bool $selected = true): void {}
+}
 
 /**
  * @strict-properties

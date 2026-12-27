@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 02b4fdce20205ef055ea9ce2a1fd700784a41457 */
+ * Stub hash: e97fcc5735546fc5338a1c7e4a5e951d6dec5083 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -90,6 +90,11 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Document_signatures arginfo_class_Pdfium_Document_trailerEnds
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_formType, 0, 0, Pdfium\\FormType, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_Document_xfaPackets arginfo_class_Pdfium_Document_trailerEnds
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Document_page, 0, 1, Pdfium\\Page, 0)
 	ZEND_ARG_TYPE_INFO(0, index, IS_LONG, 0)
 ZEND_END_ARG_INFO()
@@ -161,6 +166,12 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_Pdfium_Permissions___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_Size___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_FormFieldOption___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_FormFieldFlags___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_XfaPacket___construct arginfo_class_Pdfium_Document___construct
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Rect___construct, 0, 0, 4)
 	ZEND_ARG_TYPE_INFO(0, left, IS_DOUBLE, 0)
@@ -252,6 +263,12 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_links arginfo_class_Pdfium_Document_trailerEnds
 
+#define arginfo_class_Pdfium_Page_formFields arginfo_class_Pdfium_Document_trailerEnds
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_flatten, 0, 0, _IS_BOOL, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, forPrint, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_Page_render, 0, 0, Pdfium\\Bitmap, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_LONG, 0, "150")
 ZEND_END_ARG_INFO()
@@ -320,6 +337,65 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Attachment_setStrin
 	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_FormField___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_FormField_name arginfo_class_Pdfium_Page_text
+
+#define arginfo_class_Pdfium_FormField_alternateName arginfo_class_Pdfium_Document_language
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_type, 0, 0, Pdfium\\FormFieldType, 0)
+ZEND_END_ARG_INFO()
+
+#define arginfo_class_Pdfium_FormField_value arginfo_class_Pdfium_Page_text
+
+#define arginfo_class_Pdfium_FormField_exportValue arginfo_class_Pdfium_Document_language
+
+#define arginfo_class_Pdfium_FormField_isChecked arginfo_class_Pdfium_Document_hasValidCrossReferenceTable
+
+#define arginfo_class_Pdfium_FormField_rect arginfo_class_Pdfium_Page_boundingBox
+
+#define arginfo_class_Pdfium_FormField_controlIndex arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_FormField_controlCount arginfo_class_Pdfium_Document_pageCount
+
+#define arginfo_class_Pdfium_FormField_options arginfo_class_Pdfium_Document_trailerEnds
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_flags, 0, 0, Pdfium\\FormFieldFlags, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setFlags, 0, 0, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, readOnly, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, required, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, noExport, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, multiline, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, password, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, editable, _IS_BOOL, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, multiSelect, _IS_BOOL, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_fontSize, 0, 0, IS_DOUBLE, 1)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_FormField_fontColor, 0, 0, Pdfium\\Color, 1)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_script, 0, 1, IS_STRING, 1)
+	ZEND_ARG_OBJ_INFO(0, event, Pdfium\\FieldEvent, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setValue, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, value, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_setChecked, 0, 0, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, checked, _IS_BOOL, 0, "true")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_FormField_select, 0, 1, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, option, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, selected, _IS_BOOL, 0, "true")
+ZEND_END_ARG_INFO()
+
 #define arginfo_class_Pdfium_PageIterator___construct arginfo_class_Pdfium_Document___construct
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_Pdfium_PageIterator_current, 0, 0, Pdfium\\Page, 0)
@@ -383,6 +459,8 @@ ZEND_METHOD(Pdfium_Document, deleteAttachment);
 ZEND_METHOD(Pdfium_Document, javaScripts);
 ZEND_METHOD(Pdfium_Document, signatureCount);
 ZEND_METHOD(Pdfium_Document, signatures);
+ZEND_METHOD(Pdfium_Document, formType);
+ZEND_METHOD(Pdfium_Document, xfaPackets);
 ZEND_METHOD(Pdfium_Document, page);
 ZEND_METHOD(Pdfium_Document, deletePage);
 ZEND_METHOD(Pdfium_Document, addPage);
@@ -399,6 +477,9 @@ ZEND_METHOD(Pdfium_AttachmentMetadata, __construct);
 ZEND_METHOD(Pdfium_Signature, __construct);
 ZEND_METHOD(Pdfium_Permissions, __construct);
 ZEND_METHOD(Pdfium_Size, __construct);
+ZEND_METHOD(Pdfium_FormFieldOption, __construct);
+ZEND_METHOD(Pdfium_FormFieldFlags, __construct);
+ZEND_METHOD(Pdfium_XfaPacket, __construct);
 ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
 ZEND_METHOD(Pdfium_Char, __construct);
@@ -430,6 +511,8 @@ ZEND_METHOD(Pdfium_Page, boundingBox);
 ZEND_METHOD(Pdfium_Page, text);
 ZEND_METHOD(Pdfium_Page, textPage);
 ZEND_METHOD(Pdfium_Page, links);
+ZEND_METHOD(Pdfium_Page, formFields);
+ZEND_METHOD(Pdfium_Page, flatten);
 ZEND_METHOD(Pdfium_Page, render);
 ZEND_METHOD(Pdfium_TextPage, __construct);
 ZEND_METHOD(Pdfium_TextPage, text);
@@ -450,6 +533,25 @@ ZEND_METHOD(Pdfium_Attachment, hasKey);
 ZEND_METHOD(Pdfium_Attachment, valueType);
 ZEND_METHOD(Pdfium_Attachment, stringValue);
 ZEND_METHOD(Pdfium_Attachment, setStringValue);
+ZEND_METHOD(Pdfium_FormField, __construct);
+ZEND_METHOD(Pdfium_FormField, name);
+ZEND_METHOD(Pdfium_FormField, alternateName);
+ZEND_METHOD(Pdfium_FormField, type);
+ZEND_METHOD(Pdfium_FormField, value);
+ZEND_METHOD(Pdfium_FormField, exportValue);
+ZEND_METHOD(Pdfium_FormField, isChecked);
+ZEND_METHOD(Pdfium_FormField, rect);
+ZEND_METHOD(Pdfium_FormField, controlIndex);
+ZEND_METHOD(Pdfium_FormField, controlCount);
+ZEND_METHOD(Pdfium_FormField, options);
+ZEND_METHOD(Pdfium_FormField, flags);
+ZEND_METHOD(Pdfium_FormField, setFlags);
+ZEND_METHOD(Pdfium_FormField, fontSize);
+ZEND_METHOD(Pdfium_FormField, fontColor);
+ZEND_METHOD(Pdfium_FormField, script);
+ZEND_METHOD(Pdfium_FormField, setValue);
+ZEND_METHOD(Pdfium_FormField, setChecked);
+ZEND_METHOD(Pdfium_FormField, select);
 ZEND_METHOD(Pdfium_PageIterator, __construct);
 ZEND_METHOD(Pdfium_PageIterator, current);
 ZEND_METHOD(Pdfium_PageIterator, key);
@@ -498,6 +600,8 @@ static const zend_function_entry class_Pdfium_Document_methods[] = {
 	ZEND_ME(Pdfium_Document, javaScripts, arginfo_class_Pdfium_Document_javaScripts, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, signatureCount, arginfo_class_Pdfium_Document_signatureCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, signatures, arginfo_class_Pdfium_Document_signatures, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, formType, arginfo_class_Pdfium_Document_formType, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Document, xfaPackets, arginfo_class_Pdfium_Document_xfaPackets, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, page, arginfo_class_Pdfium_Document_page, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, deletePage, arginfo_class_Pdfium_Document_deletePage, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Document, addPage, arginfo_class_Pdfium_Document_addPage, ZEND_ACC_PUBLIC)
@@ -539,6 +643,21 @@ static const zend_function_entry class_Pdfium_Permissions_methods[] = {
 
 static const zend_function_entry class_Pdfium_Size_methods[] = {
 	ZEND_ME(Pdfium_Size, __construct, arginfo_class_Pdfium_Size___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_FormFieldOption_methods[] = {
+	ZEND_ME(Pdfium_FormFieldOption, __construct, arginfo_class_Pdfium_FormFieldOption___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_FormFieldFlags_methods[] = {
+	ZEND_ME(Pdfium_FormFieldFlags, __construct, arginfo_class_Pdfium_FormFieldFlags___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_XfaPacket_methods[] = {
+	ZEND_ME(Pdfium_XfaPacket, __construct, arginfo_class_Pdfium_XfaPacket___construct, ZEND_ACC_PRIVATE)
 	ZEND_FE_END
 };
 
@@ -618,6 +737,8 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, text, arginfo_class_Pdfium_Page_text, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, textPage, arginfo_class_Pdfium_Page_textPage, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, links, arginfo_class_Pdfium_Page_links, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, formFields, arginfo_class_Pdfium_Page_formFields, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, flatten, arginfo_class_Pdfium_Page_flatten, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, render, arginfo_class_Pdfium_Page_render, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
@@ -646,6 +767,29 @@ static const zend_function_entry class_Pdfium_Attachment_methods[] = {
 	ZEND_ME(Pdfium_Attachment, valueType, arginfo_class_Pdfium_Attachment_valueType, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, stringValue, arginfo_class_Pdfium_Attachment_stringValue, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Attachment, setStringValue, arginfo_class_Pdfium_Attachment_setStringValue, ZEND_ACC_PUBLIC)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_FormField_methods[] = {
+	ZEND_ME(Pdfium_FormField, __construct, arginfo_class_Pdfium_FormField___construct, ZEND_ACC_PRIVATE)
+	ZEND_ME(Pdfium_FormField, name, arginfo_class_Pdfium_FormField_name, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, alternateName, arginfo_class_Pdfium_FormField_alternateName, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, type, arginfo_class_Pdfium_FormField_type, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, value, arginfo_class_Pdfium_FormField_value, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, exportValue, arginfo_class_Pdfium_FormField_exportValue, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, isChecked, arginfo_class_Pdfium_FormField_isChecked, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, rect, arginfo_class_Pdfium_FormField_rect, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, controlIndex, arginfo_class_Pdfium_FormField_controlIndex, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, controlCount, arginfo_class_Pdfium_FormField_controlCount, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, options, arginfo_class_Pdfium_FormField_options, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, flags, arginfo_class_Pdfium_FormField_flags, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, setFlags, arginfo_class_Pdfium_FormField_setFlags, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, fontSize, arginfo_class_Pdfium_FormField_fontSize, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, fontColor, arginfo_class_Pdfium_FormField_fontColor, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, script, arginfo_class_Pdfium_FormField_script, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, setValue, arginfo_class_Pdfium_FormField_setValue, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, setChecked, arginfo_class_Pdfium_FormField_setChecked, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_FormField, select, arginfo_class_Pdfium_FormField_select, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
 
@@ -1041,6 +1185,117 @@ static zend_class_entry *register_class_Pdfium_Size(void)
 	zend_string *property_height_name = zend_string_init("height", sizeof("height") - 1, 1);
 	zend_declare_typed_property(class_entry, property_height_name, &property_height_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
 	zend_string_release(property_height_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FormFieldOption(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "FormFieldOption", class_Pdfium_FormFieldOption_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_label_default_value;
+	ZVAL_UNDEF(&property_label_default_value);
+	zend_string *property_label_name = zend_string_init("label", sizeof("label") - 1, 1);
+	zend_declare_typed_property(class_entry, property_label_name, &property_label_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
+	zend_string_release(property_label_name);
+
+	zval property_selected_default_value;
+	ZVAL_UNDEF(&property_selected_default_value);
+	zend_string *property_selected_name = zend_string_init("selected", sizeof("selected") - 1, 1);
+	zend_declare_typed_property(class_entry, property_selected_name, &property_selected_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_selected_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FormFieldFlags(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "FormFieldFlags", class_Pdfium_FormFieldFlags_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_readOnly_default_value;
+	ZVAL_UNDEF(&property_readOnly_default_value);
+	zend_string *property_readOnly_name = zend_string_init("readOnly", sizeof("readOnly") - 1, 1);
+	zend_declare_typed_property(class_entry, property_readOnly_name, &property_readOnly_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_readOnly_name);
+
+	zval property_required_default_value;
+	ZVAL_UNDEF(&property_required_default_value);
+	zend_string *property_required_name = zend_string_init("required", sizeof("required") - 1, 1);
+	zend_declare_typed_property(class_entry, property_required_name, &property_required_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_required_name);
+
+	zval property_noExport_default_value;
+	ZVAL_UNDEF(&property_noExport_default_value);
+	zend_string *property_noExport_name = zend_string_init("noExport", sizeof("noExport") - 1, 1);
+	zend_declare_typed_property(class_entry, property_noExport_name, &property_noExport_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_noExport_name);
+
+	zval property_multiline_default_value;
+	ZVAL_UNDEF(&property_multiline_default_value);
+	zend_string *property_multiline_name = zend_string_init("multiline", sizeof("multiline") - 1, 1);
+	zend_declare_typed_property(class_entry, property_multiline_name, &property_multiline_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_multiline_name);
+
+	zval property_password_default_value;
+	ZVAL_UNDEF(&property_password_default_value);
+	zend_string *property_password_name = zend_string_init("password", sizeof("password") - 1, 1);
+	zend_declare_typed_property(class_entry, property_password_name, &property_password_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_password_name);
+
+	zval property_editable_default_value;
+	ZVAL_UNDEF(&property_editable_default_value);
+	zend_string *property_editable_name = zend_string_init("editable", sizeof("editable") - 1, 1);
+	zend_declare_typed_property(class_entry, property_editable_name, &property_editable_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_editable_name);
+
+	zval property_multiSelect_default_value;
+	ZVAL_UNDEF(&property_multiSelect_default_value);
+	zend_string *property_multiSelect_name = zend_string_init("multiSelect", sizeof("multiSelect") - 1, 1);
+	zend_declare_typed_property(class_entry, property_multiSelect_name, &property_multiSelect_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
+	zend_string_release(property_multiSelect_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_XfaPacket(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "XfaPacket", class_Pdfium_XfaPacket_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_name_default_value;
+	ZVAL_UNDEF(&property_name_default_value);
+	zend_string *property_name_name = zend_string_init("name", sizeof("name") - 1, 1);
+	zend_declare_typed_property(class_entry, property_name_name, &property_name_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
+	zend_string_release(property_name_name);
+
+	zval property_content_default_value;
+	ZVAL_UNDEF(&property_content_default_value);
+	zend_string *property_content_name = zend_string_init("content", sizeof("content") - 1, 1);
+	zend_declare_typed_property(class_entry, property_content_name, &property_content_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
+	zend_string_release(property_content_name);
 
 	return class_entry;
 }
@@ -1634,6 +1889,74 @@ static zend_class_entry *register_class_Pdfium_Attachment(void)
 	zend_class_entry ce, *class_entry;
 
 	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "Attachment", class_Pdfium_Attachment_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE;
+#endif
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FormType(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FormType", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "None", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "AcroForm", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "XfaFull", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "XfaForeground", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FormFieldType(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FormFieldType", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Unknown", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "PushButton", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Checkbox", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "RadioButton", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "ComboBox", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "ListBox", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Text", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Signature", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FieldEvent(void)
+{
+	zend_class_entry *class_entry = zend_register_internal_enum("Pdfium\\FieldEvent", IS_UNDEF, NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Keystroke", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Format", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Validate", NULL);
+
+	zend_enum_add_case_cstr(class_entry, "Calculate", NULL);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_FormField(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "FormField", class_Pdfium_FormField_methods);
 #if (PHP_VERSION_ID >= 80400)
 	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_NO_DYNAMIC_PROPERTIES|ZEND_ACC_NOT_SERIALIZABLE);
 #else
