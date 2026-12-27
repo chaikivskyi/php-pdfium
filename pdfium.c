@@ -81,6 +81,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	FPDF_InitLibraryWithConfig(&config);
 	pdfium_guard_startup();
 
+	register_pdfium_symbols(module_number);
 	pdfium_ce_exception = register_class_Pdfium_PdfiumException(spl_ce_RuntimeException);
 	pdfium_ce_file_exception = register_class_Pdfium_FileException(pdfium_ce_exception);
 	pdfium_ce_format_exception = register_class_Pdfium_FormatException(pdfium_ce_exception);
@@ -133,7 +134,7 @@ PHP_MINFO_FUNCTION(pdfium)
 	php_info_print_table_start();
 	php_info_print_table_row(2, "pdfium support", "enabled");
 	php_info_print_table_row(2, "Extension version", PHP_PDFIUM_VERSION);
-	php_info_print_table_row(2, "PDFium version", PHP_PDFIUM_LIB_VERSION);
+	php_info_print_table_row(2, "PDFium version", "chromium/" ZEND_TOSTR(PHP_PDFIUM_BUILD));
 	php_info_print_table_end();
 }
 

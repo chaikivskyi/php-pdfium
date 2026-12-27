@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 0891255be2ad00ee6509775eaab0e4812223d1bb */
+ * Stub hash: e801ea55217f6ae7ba2958411d177c61191f32ea */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -213,6 +213,12 @@ static const zend_function_entry class_Pdfium_Bitmap_methods[] = {
 	ZEND_ME(Pdfium_Bitmap, saveJpeg, arginfo_class_Pdfium_Bitmap_saveJpeg, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };
+
+static void register_pdfium_symbols(int module_number)
+{
+	REGISTER_LONG_CONSTANT("Pdfium\\PDFIUM_BUILD", PHP_PDFIUM_BUILD, CONST_PERSISTENT);
+	REGISTER_STRING_CONSTANT("Pdfium\\VERSION", PHP_PDFIUM_VERSION, CONST_PERSISTENT);
+}
 
 static zend_class_entry *register_class_Pdfium_PdfiumException(zend_class_entry *class_entry_RuntimeException)
 {

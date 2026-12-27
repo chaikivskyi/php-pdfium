@@ -7,6 +7,23 @@
 
 namespace Pdfium;
 
+/**
+ * The PDFium build the extension was compiled against, for example 8125 for chromium/8125, read
+ * from the VERSION file of the pdfium-binaries tree it was built with.
+ *
+ * @var int
+ * @cvalue PHP_PDFIUM_BUILD
+ */
+const PDFIUM_BUILD = UNKNOWN;
+
+/**
+ * The extension's version, the same as phpversion('pdfium').
+ *
+ * @var string
+ * @cvalue PHP_PDFIUM_VERSION
+ */
+const VERSION = UNKNOWN;
+
 class PdfiumException extends \RuntimeException {}
 
 class FileException extends PdfiumException {}
