@@ -14,6 +14,8 @@ zend_class_entry *pdfium_ce_page;
 zend_class_entry *pdfium_ce_page_iterator;
 zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
+zend_class_entry *pdfium_ce_bitmap_format;
+zend_class_entry *pdfium_ce_render_target;
 zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_annotation;
@@ -192,6 +194,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_size = register_class_Pdfium_Size();
 	pdfium_ce_rect = register_class_Pdfium_Rect();
 	pdfium_ce_color = register_class_Pdfium_Color();
+	pdfium_ce_render_target = register_class_Pdfium_RenderTarget();
 	pdfium_ce_char = register_class_Pdfium_Char();
 	pdfium_ce_text_match = register_class_Pdfium_TextMatch();
 	pdfium_ce_web_link = register_class_Pdfium_WebLink();
@@ -223,6 +226,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_text_page = register_class_Pdfium_TextPage();
 	pdfium_ce_text_page->create_object = text_page_create;
 
+	pdfium_ce_bitmap_format = register_class_Pdfium_BitmapFormat();
 	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
 	pdfium_ce_bitmap->create_object = bitmap_create;

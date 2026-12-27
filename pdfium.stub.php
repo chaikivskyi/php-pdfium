@@ -1332,7 +1332,63 @@ final class Page
     public function flatten(bool $forPrint = false): bool {}
 
 
-    public function render(int $dpi = 150): Bitmap {}
+    /**
+     * Renders the page, on $background if given, transparent if $transparent is true, or white.
+     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
+     *
+     * @param float $dpi resolution, finite, greater than 0 and at most 2400
+     * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
+     *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
+     *        with background outside the page. The 65,500-pixels-a-side and 100,000,000-pixel limits
+     *        apply to the region image, not the whole page; the whole page itself must still be at
+     *        most 4,194,304 pixels a side
+     * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
+     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
+     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
+     * @param bool $annotations draw non-widget annotations. When true (or when $forms is true),
+     *        annotations of most types without an appearance stream can get one stored in the
+     *        document (and under /NeedAppearances true, Widget streams can be updated too); pass
+     *        false without $forms true to leave them undrawn and unchanged
+     * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
+     *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
+     *        when transparent or $background has alpha below 255, unless $format overrides it
+     * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
+     *        page's own rotation
+     * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
+     *        straight alpha unless $format picks an opaque layout (which keeps RGB and ignores alpha)
+     * @param RenderTarget $target render for on-screen display or for printing (FPDF_PRINTING)
+     * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
+     *        and can generate or replace appearance streams stored in the document (including missing
+     *        non-widget streams even when $annotations is false)
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
+     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
+     *        $transparent, only Bgra is allowed
+     *
+     * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
+     *         90, 180 or 270, $background has a component unset or outside 0..255, the image would
+     *         exceed 65,500 pixels a side or 100,000,000 pixels, the whole page would exceed
+     *         4,194,304 pixels a side with $region, $region has no width or height, does not overlap
+     *         the page, or has a side unset or one its constructor refuses, or $format is opaque
+     *         with $transparent
+     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
+     *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
+     *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray
+     * @throws PdfiumException when the page was deleted from its document, its position is unknown
+     *         after a failed edit, or progressive rendering fails
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function render(
+        float $dpi = 150.0,
+        ?Rect $region = null,
+        bool $transparent = false,
+        bool $annotations = true,
+        bool $grayscale = false,
+        int $rotation = 0,
+        ?Color $background = null,
+        RenderTarget $target = RenderTarget::Screen,
+        ?bool $forms = null,
+        ?BitmapFormat $format = null,
+    ): Bitmap {}
 }
 
 /**
@@ -2292,6 +2348,27 @@ final class PageIterator implements \Iterator
 }
 
 /**
+ * Whether a page is rendered for on-screen display or for printing.
+ */
+enum RenderTarget
+{
+    case Screen;
+    case Print;
+}
+
+/**
+ * The pixel layout of a Bitmap, matching PDFium's FPDFBitmap_* formats (bytes per pixel, top row
+ * first, left to right).
+ */
+enum BitmapFormat
+{
+    case Gray;
+    case Bgr;
+    case Bgrx;
+    case Bgra;
+}
+
+/**
  * @strict-properties
  * @not-serializable
  */
@@ -2299,12 +2376,85 @@ final class Bitmap
 {
     private function __construct() {}
 
+
+
+    /**
+     * Decodes a PNG from bytes into a tightly packed 8-bit bitmap. Greyscale (1, 2, 4, 8 or 16-bit)
+     * without alpha or tRNS becomes Gray; RGB (8 or 16-bit) or opaque palette becomes Bgr; RGBA,
+     * greyscale with alpha, or any PNG with tRNS becomes Bgra with straight alpha. Handles Adam7
+     * interlacing; applies no gamma or ICC conversion.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid PNG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap and row pointers would not fit under
+     *         memory_limit, or libpng fails to allocate its reader
+     */
+    public static function fromPngString(string $bytes): Bitmap {}
+
+
+    /**
+     * Decodes a JPEG from bytes into a tightly packed 8-bit bitmap. Greyscale becomes Gray;
+     * CMYK/YCCK and RGB/YCbCr become Bgr (honouring Adobe APP14 inversion for CMYK/YCCK). EXIF
+     * orientation is not applied.
+     *
+     * @throws \ValueError when $bytes is empty
+     * @throws FormatException when $bytes is not a valid JPEG or its dimensions are outside
+     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws MemoryException when the decoded bitmap or temporary decode buffers would not fit
+     *         under memory_limit, or a decode size overflows
+     */
+    public static function fromJpegString(string $bytes): Bitmap {}
+
+
     public function width(): int {}
 
     public function height(): int {}
 
+    public function format(): BitmapFormat {}
+
     /**
-     * 8-bit RGB PNG.
+     * Bytes per row in pixels(), at least width() times the format's bytes per pixel.
+     */
+    public function stride(): int {}
+
+    /**
+     * A copy of the raw pixel buffer, top row first, with any row stride padding kept.
+     *
+     * @throws MemoryException when the copy would not fit under memory_limit
+     */
+    public function pixels(): string {}
+
+
+    /**
+     * Converts a bitmap pixel coordinate (top-left origin) to unrotated PDF page points, as
+     * TextPage uses them, from the transform snapshotted when Page::render() created the bitmap.
+     * Returns null on bitmaps not created by Page::render(), or if the page is empty or the
+     * render transform is not invertible. Does not clamp out-of-bounds coordinates.
+     *
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite
+     */
+    public function toPage(float $x, float $y): ?Point {}
+
+    /**
+     * Converts an unrotated PDF page point to rounded integer bitmap pixel coordinates [x, y]
+     * (top-left origin), from the transform snapshotted when Page::render() created the bitmap.
+     * Returns null on bitmaps not created by Page::render(), or if the page is empty or the render
+     * transform is not invertible. Does not clamp out-of-bounds coordinates.
+     * Rounds to the nearest pixel corner as PDFium's
+     * FPDF_PageToDevice() does, so a point in the right or bottom half of a pixel gives the next
+     * pixel, and a point on the right or bottom edge of the bitmap gives its width or height,
+     * one past the last pixel: clamp the result before indexing pixels().
+     *
+     * @return array{int, int}|null
+     * @throws \ValueError when $x or $y is not finite
+     * @throws \ArithmeticError when the result is not finite or does not fit in an integer
+     */
+    public function toPixel(float $x, float $y): ?array {}
+
+    /**
+     * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
      * @throws MemoryException when the PNG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
@@ -2312,6 +2462,8 @@ final class Bitmap
     public function toPng(): string {}
 
     /**
+     * 8-bit JPEG: grey for Gray, RGB otherwise; Bgra is drawn on white.
+     *
      * @throws \ValueError when $quality is outside 1..100
      * @throws MemoryException when the JPEG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
@@ -2322,7 +2474,8 @@ final class Bitmap
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
      * @throws \ValueError when $path is empty
-     * @throws FileException when $path cannot be written; the PHP warning saying why is its previous exception
+     * @throws FileException when $path cannot be written, or could only be overwritten in place while a
+     *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the PNG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
      */
@@ -2332,9 +2485,16 @@ final class Bitmap
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
      * @throws \ValueError when $path is empty or $quality is outside 1..100
-     * @throws FileException when $path cannot be written; the PHP warning saying why is its previous exception
+     * @throws FileException when $path cannot be written, or could only be overwritten in place while a
+     *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the JPEG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
      */
     public function saveJpeg(string $path, int $quality = 85): void {}
 }
+
+
+
+
+
+
