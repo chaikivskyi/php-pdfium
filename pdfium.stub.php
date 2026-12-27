@@ -942,6 +942,32 @@ final readonly class Quad
 /**
  * Where a bookmark, link or action leads in this document.
  */
+/**
+ * A point, with x and y in points and y growing upwards.
+ */
+final readonly class Point
+{
+    public float $x;
+    public float $y;
+
+    /**
+     * @throws \ValueError when a coordinate is not finite
+     */
+    public function __construct(float $x, float $y) {}
+}
+
+/**
+ * An annotation's border, in points: the corner radii and the line width.
+ */
+final readonly class Border
+{
+    public float $horizontalRadius;
+    public float $verticalRadius;
+    public float $width;
+
+    private function __construct() {}
+}
+
 final readonly class Destination
 {
     /**
@@ -1223,6 +1249,62 @@ final class Page
     public function links(): array {}
 
     /**
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function annotationCount(): int {}
+
+    /**
+     * Every annotation on the page, in the page's order (back to front), keyed by the index
+     * annotation() takes. An entry of a damaged list that is not an annotation is left out, so keys
+     * can skip numbers. Each call returns new objects.
+     *
+     * @return array<int, Annotation>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function annotations(): array {}
+
+    /**
+     * @throws \ValueError when $index is outside 0..annotationCount()-1
+     * @throws FormatException when the entry is not an annotation, in a damaged list
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function annotation(int $index): Annotation {}
+
+
+
+
+
+
+    /**
+     * Adds an annotation of a type such as "Highlight" at the end of the page's list, in place. It
+     * has no colour, contents or appearance yet, and its flags are 0 (add FLAG_PRINT for viewers to
+     * print it). PDFium creates Text, Link, FreeText, Square, Circle, Highlight, Underline, Squiggly,
+     * StrikeOut, Stamp, Ink, Popup and FileAttachment.
+     *
+     * @throws \ValueError when $type is not a type name type() gives, or is "Unknown", or a side of
+     *         $rect is unset or one its constructor refuses, as in one made without it
+     * @throws UnsupportedException when PDFium cannot create annotations of that type
+     * @throws PdfiumException when PDFium cannot add the annotation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addAnnotation(string $type, Rect $rect): Annotation {}
+
+    /**
+     * Removes an annotation from the page, in place. The annotations after it move down one index,
+     * and every Annotation for the removed one throws from then on, unless a damaged page lists it
+     * twice (see the behaviour notes). A Widget's form field stays in the document.
+     *
+     * @throws \ValueError when $index is outside 0..annotationCount()-1
+     * @throws PdfiumException when PDFium cannot remove the annotation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeAnnotation(int $index): void {}
+
+    /**
      * One FormField for every widget on the page, back to front, so a radio group gives one per button.
      * Like render(), this can add appearance streams that save() and toString() then include.
      *
@@ -1351,6 +1433,439 @@ final class TextPage
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function webLinks(): array {}
+}
+
+/**
+ * An annotation on a page. It keeps its page and document alive. Two objects for the same
+ * annotation see each other's changes, but are not ==; compare index(). Once the annotation is
+ * removed from its page, or its page is flattened, every method throws. It follows its page when
+ * pages are moved, added or deleted, and throws as the Page's methods do once the page is deleted
+ * or its position unknown.
+ *
+ * @strict-properties
+ * @not-serializable
+ */
+final class Annotation
+{
+    /**
+     * @var int
+     */
+    public const FLAG_INVISIBLE = 1;
+    /**
+     * @var int
+     */
+    public const FLAG_HIDDEN = 2;
+    /**
+     * @var int
+     */
+    public const FLAG_PRINT = 4;
+    /**
+     * @var int
+     */
+    public const FLAG_NO_ZOOM = 8;
+    /**
+     * @var int
+     */
+    public const FLAG_NO_ROTATE = 16;
+    /**
+     * @var int
+     */
+    public const FLAG_NO_VIEW = 32;
+    /**
+     * @var int
+     */
+    public const FLAG_READ_ONLY = 64;
+    /**
+     * @var int
+     */
+    public const FLAG_LOCKED = 128;
+    /**
+     * @var int
+     */
+    public const FLAG_TOGGLE_NO_VIEW = 256;
+
+
+    private function __construct() {}
+
+    /**
+     * The annotation's current position on its page, starting at 0; for one a damaged page lists
+     * twice, the first.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function index(): int {}
+
+    /**
+     * The PDF subtype name, such as "Text", "Highlight" or "Widget"; "Unknown" for a subtype
+     * PDFium does not know.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function type(): string {}
+
+    /**
+     * The annotation's rectangle in points, with left below right and bottom below top. PDFium gives
+     * 0, 0, 0, 0 for an annotation without one; null when PDFium cannot read it.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function rect(): ?Rect {}
+
+    /**
+     * Moves or resizes the annotation, in place. An appearance stream stays, and render() draws it
+     * in the new rectangle, except for a Highlight, Underline, Squiggly or StrikeOut whose appearance
+     * PDFium generated: that one is drawn at its quad points, so change those too, and call
+     * clearAppearance() for the next render() to draw them.
+     *
+     * @throws \ValueError when a side of $rect is unset or one its constructor refuses, as in one made
+     *         without it
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         rectangle
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setRect(Rect $rect): void {}
+
+    /**
+     * The annotation flags, a combination of the FLAG_* constants.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function flags(): int {}
+
+    /**
+     * Replaces the annotation flags with $flags, a combination of the FLAG_* constants; other bits
+     * are written as given.
+     *
+     * @throws \ValueError when $flags is outside 0..4294967295
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         flags
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFlags(int $flags): void {}
+
+    /**
+     * The colour (/C), with /CA as alpha; without /C, yellow for a Highlight and black for other types.
+     * A component far above 1 may read as 0. Null while the annotation has a normal appearance stream.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function color(): ?Color {}
+
+    /**
+     * The interior colour (/IC), read as color() reads /C; null while the annotation has a normal
+     * appearance stream.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function interiorColor(): ?Color {}
+
+    /**
+     * Sets the colour (/C) and the opacity (/CA). Throws while the annotation has a normal appearance
+     * stream, which most types get from a render(). Call clearAppearance() first; render() then
+     * generates a new one for most types, and the rest, such as a Stamp, draw nothing.
+     *
+     * @throws \ValueError when a component is outside 0..255
+     * @throws PdfiumException when the annotation was removed from its page, the annotation has a
+     *         normal appearance stream, or PDFium refuses the colour
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setColor(int $red, int $green, int $blue, int $alpha = 255): void {}
+
+    /**
+     * Sets the interior colour (/IC) and the opacity (/CA), as setColor() does. Both colours share
+     * /CA, so $alpha, 255 by default, replaces an opacity setColor() set.
+     *
+     * @throws \ValueError when a component is outside 0..255
+     * @throws PdfiumException when the annotation was removed from its page, the annotation has a
+     *         normal appearance stream, or PDFium refuses the colour
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setInteriorColor(int $red, int $green, int $blue, int $alpha = 255): void {}
+
+    /**
+     * The font colour from the default appearance (/DA) of a FreeText or Widget annotation, with
+     * alpha 255; falls back to /AcroForm /DA when the annotation has none, and defaults to black
+     * on a FreeText with neither. Converts greyscale and CMYK colours to RGB. Sets up form
+     * support for the document. Null when unset.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fontColor(): ?Color {}
+
+    /**
+     * Sets the font colour of a FreeText annotation in its default appearance (/DA) and removes any
+     * existing appearance stream (/AP), so render() regenerates it; render the page before saving
+     * if viewers need one. Sets up form support for the document. PDFium refuses other subtypes,
+     * including Widget.
+     *
+     * @throws \ValueError when a component is outside 0..255
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         font colour (such as on a non-FreeText annotation)
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setFontColor(int $red, int $green, int $blue): void {}
+
+    /**
+     * The border (/Border); null when the annotation has none or it has fewer than three numbers.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function border(): ?Border {}
+
+    /**
+     * Sets the border (/Border), in points. Also removes the appearance streams of every mode; render()
+     * generates a new one for most types, and the rest, such as a Stamp, then draw nothing.
+     *
+     * @throws \ValueError when a value is not finite or is negative
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         border
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBorder(float $horizontalRadius, float $verticalRadius, float $width): void {}
+
+    /**
+     * The quad points of a Highlight, Underline, Squiggly, StrikeOut or Link annotation: the areas it
+     * covers. Empty when it has none.
+     *
+     * @return Quad[]
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function quadPoints(): array {}
+
+    /**
+     * Appends an area to the quad points of a Highlight, Underline, Squiggly, StrikeOut or Link
+     * annotation. While the annotation has an appearance stream, render() keeps drawing it; the
+     * area shows after clearAppearance().
+     *
+     * @throws \ValueError when a corner of $quad is unset or not finite, as in one made without its
+     *         constructor
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: the
+     *         type has no quad points
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addQuadPoints(Quad $quad): void {}
+
+    /**
+     * Replaces the area at $index in the quad points. PDFium has no call to remove one. While the
+     * annotation has an appearance stream, render() keeps drawing it; the new area shows after
+     * clearAppearance().
+     *
+     * @throws \ValueError when $index is outside 0..count(quadPoints())-1, or a corner of $quad is
+     *         unset or not finite
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: the
+     *         type has no quad points
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setQuadPoints(int $index, Quad $quad): void {}
+
+    /**
+     * The vertices (/Vertices) of a Polygon or PolyLine annotation; empty for other types.
+     *
+     * @return Point[]
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function vertices(): array {}
+
+    /**
+     * The start and end points (/L) of a Line annotation, in that order; null for other types and for
+     * a Line without a valid /L.
+     *
+     * @return Point[]|null
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function line(): ?array {}
+
+    /**
+     * The strokes (/InkList) of an Ink annotation, as one list of points per stroke; empty for other
+     * types.
+     *
+     * @return Point[][]
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the strokes would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function inkStrokes(): array {}
+
+    /**
+     * Adds a stroke to an Ink annotation and returns its index in inkStrokes(). While the annotation
+     * has an appearance stream, render() keeps drawing it; the stroke shows after
+     * clearAppearance().
+     *
+     * @param Point[] $points
+     * @throws \ValueError when $points is empty, or a point has a coordinate unset or not finite
+     * @throws \TypeError when an element of $points is not a Point
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: it is
+     *         not an Ink annotation
+     * @throws MemoryException when the points would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addInkStroke(array $points): int {}
+
+    /**
+     * Removes every stroke of an Ink annotation. An appearance stream stays, and render() keeps
+     * drawing the old strokes until clearAppearance().
+     *
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: it is
+     *         not an Ink annotation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function removeInkStrokes(): void {}
+
+    /**
+     * Whether the annotation's dictionary has the key, such as "Contents".
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasKey(string $key): bool {}
+
+    /**
+     * The type of the key's value: "Boolean", "Number", "String", "Name", "Array", "Dictionary",
+     * "Stream", "Null", "Reference", or "Unknown" when the key is missing.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function valueType(string $key): string {}
+
+    /**
+     * The key's string or name value as UTF-8, such as "Contents", "T" (the author), "M" (the
+     * modification date) or "NM"; null when the key is missing, empty or of another type.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function stringValue(string $key): ?string {}
+
+    /**
+     * The key's number value; null when the key is missing or not a number.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function numberValue(string $key): ?float {}
+
+    /**
+     * The annotation the key points to, such as "Popup" (a markup annotation's pop-up) or "IRT"
+     * (the annotation a reply answers), as a new Annotation; it follows one step only. Null when
+     * the key is missing or not a dictionary, when that annotation is not in this page's annotation
+     * list, or when the dictionary has no /Type /Annot (optional in PDF).
+     *
+     * @throws \ValueError when $key is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function linkedAnnotation(string $key): ?Annotation {}
+
+    /**
+     * Sets the key, such as "Contents" or "T" (the author), to a string, replacing its value. PDFium
+     * cannot remove a key or write another type, so a name key such as "Subtype" then holds a string
+     * PDFium ignores (type() gives "Unknown"). "FS" replaces a FileAttachment's file, as
+     * setAttachment() does. Text that holds U+001B, or starts with þÿ, ÿþ or ï»¿ and has only
+     * characters PDF stores as single bytes, is stored as given but does not read back as written.
+     *
+     * @throws \ValueError when $key is empty or contains a null byte, or $value is not valid UTF-8
+     *         or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
+     *         value
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setStringValue(string $key, string $value): void {}
+
+
+
+    /**
+     * Removes the annotation's appearance streams. The next render() generates a new normal
+     * appearance for most types; the rest, such as a Stamp, are left with none and draw nothing.
+     *
+     * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function clearAppearance(): void {}
+
+
+
+
+
+
+
+
+    /**
+     * The link of a Link annotation, the same Link that Page::links() gives for it; null for any
+     * other type.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws MemoryException when the link would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function link(): ?Link {}
+
+    /**
+     * Makes a Link annotation open this URI, replacing its action. A /Dest it had stays, so another
+     * viewer may still follow that. Keep the URI to ASCII and percent-encode other characters.
+     *
+     * @throws \ValueError when $uri is empty or contains a null byte
+     * @throws PdfiumException when the annotation was removed from its page, or it is not a Link
+     *         annotation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setUri(string $uri): void {}
+
+    /**
+     * The file of a FileAttachment annotation; null when it has none, and for any other type. The file
+     * need not be in the document's attachment list; this Attachment is the annotation's own and has
+     * no index.
+     *
+     * @throws PdfiumException when the annotation was removed from its page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function attachment(): ?Attachment {}
+
+    /**
+     * Embeds a file in a FileAttachment annotation, in place, replacing its file; PDFium sets the
+     * size, creation date and checksum. An Attachment fetched earlier from this annotation reads
+     * the new file.
+     *
+     * @throws \ValueError when $name is empty; $name or $description is not valid UTF-8, contains a
+     *         null byte or the escape character, or starts with what a PDF reader would take for a
+     *         byte order mark; or $contents is 2 GiB or more, more than PDFium can store
+     * @throws PdfiumException when the annotation was removed from its page, or it is not a
+     *         FileAttachment annotation; or when PDFium cannot store the contents or description,
+     *         in which case the annotation's previous file is gone too
+     * @throws MemoryException when the name or description would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setAttachment(string $name, string $contents, ?string $description = null): Attachment {}
+
+    /**
+     * Removes the annotation from its page, as Page::removeAnnotation() does with its index; every
+     * object for it throws from then on. If a damaged page lists it twice, the first entry goes and
+     * only this object throws.
+     *
+     * @throws PdfiumException when the annotation was already removed from its page, or PDFium
+     *         cannot remove it
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function remove(): void {}
 }
 
 /**
