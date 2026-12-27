@@ -97,6 +97,29 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
+    /**
+     * The label of the page at $index as UTF-8, for example "iv" or "A-3", built from the
+     * document's /PageLabels and ending at its first null character; an empty string for an empty
+     * label, as for a range with neither a prefix nor a numbering style; the page number counting
+     * from 1 for a page no range covers; null when the document has no /PageLabels.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws MemoryException when the label would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageLabel(int $index): ?string {}
+
+    /**
+     * The size in points of the page at $index, as Page::width() and height() give it, read
+     * without loading the page.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws FormatException when PDFium cannot read the page's size
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function pageSize(int $index): Size {}
+
+
     public function metadata(): Metadata {}
 
     /**
@@ -119,6 +142,108 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws MemoryException when the outline would not fit under memory_limit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
+    /**
+     * The permission flags for the password used: everything allowed when the document is not
+     * encrypted or the owner password opened it, otherwise the same as permissions(). They are
+     * reported, never enforced.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function effectivePermissions(): Permissions {}
+
+    /**
+     * The PDF version as 10 × major + minor (17 for PDF 1.7): the catalog's /Version when it is a
+     * name of one digit, a dot and one digit, such as /2.0, otherwise the file header's; 0 when
+     * neither gives one. Null for documents from create(), fromImages(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function version(): ?int {}
+
+    /**
+     * Whether PDFium read the file's cross-reference table without rebuilding it; false for
+     * documents from create(), fromImages(), extractPages(), merge() and nUp().
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function hasValidCrossReferenceTable(): bool {}
+
+    /**
+     * The byte offset where each trailer of the file ends, counted from the file's %PDF- header, in
+     * file order; each incremental save adds one, and a linearized file lists its first-page
+     * trailer too. PDFium can miss ends, and ends 4 GiB or more into the file wrap around. Empty
+     * for documents from create(), fromImages(), extractPages(), merge() and nUp().
+     *
+     * @return int[]
+     * @throws MemoryException when the offsets would not fit under memory_limit
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document then refuses to be saved, as after a failed page load
+     * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function trailerEnds(): array {}
+
+    /**
+     * Whether the file is linearized ("fast web view"), judged from the bytes the document was
+     * opened from: edits since then do not change the answer. False also for a linearized file
+     * whose length changed after it was linearized, as when a byte is added at its end. Null for
+     * documents from create(), fromImages(), extractPages(), merge() and nUp().
+     *
+     * @throws FormatException when the document was opened lazily and this call could not read its file in
+     *         full; the document can still be saved
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isLinearized(): ?bool {}
+
+
+    /**
+     * Whether the document says it is a tagged PDF (its /MarkInfo has /Marked set). It does not
+     * check that the document has a usable structure tree.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function isTagged(): bool {}
+
+    /**
+     * The document's language (its /Lang, for example "en-US") as PDFium reads it, as UTF-8; null
+     * when there is none, it is empty, or PDFium cannot read it as text.
+     *
+     * @throws MemoryException when it would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function language(): ?string {}
+
+    /**
+     * Sets the document's language (its /Lang), for example "en-US"; it is not checked to be a
+     * language tag. An empty string means the language is unknown, and language() then returns
+     * null. Changes the loaded document; save() or toString() writes it out.
+     *
+     * @throws \ValueError when $language is not valid UTF-8, contains a null byte or the escape
+     *         character, or starts with what a PDF reader would take for a byte order mark
+     * @throws MemoryException when $language would not fit under memory_limit
+     * @throws PdfiumException when PDFium cannot set it
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setLanguage(string $language): void {}
+
+    /**
+     * The first of the file's two identifiers (its /ID), set when the file was created, as raw
+     * bytes; null when there is none or it is empty.
+     *
+     * @throws MemoryException when the identifier would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function permanentId(): ?string {}
+
+    /**
+     * The second of the file's two identifiers (its /ID), changed each time the file is saved, as
+     * raw bytes; null when there is none or it is empty.
+     *
+     * @throws MemoryException when the identifier would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function changingId(): ?string {}
+
     public function bookmarks(): array {}
 
     /**
@@ -404,6 +529,17 @@ final readonly class Permissions
 /**
  * A rectangle in PDF points, with y growing upwards.
  */
+/**
+ * A page size in points, as Document::pageSize() returns it.
+ */
+final readonly class Size
+{
+    public float $width;
+    public float $height;
+
+    private function __construct() {}
+}
+
 final readonly class Rect
 {
     public float $left;

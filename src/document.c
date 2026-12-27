@@ -3,6 +3,7 @@
 #endif
 
 #include "php_pdfium.h"
+#include <fpdf_catalog.h>
 #include <fpdf_doc.h>
 #include <fpdf_edit.h>
 #include <fpdf_ppo.h>
@@ -287,6 +288,62 @@ ZEND_METHOD(Pdfium_Document, metadata)
 	}
 }
 
+ZEND_METHOD(Pdfium_Document, isTagged)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	bool tagged = FPDFCatalog_IsTagged(pdfium_this_document(ZEND_THIS)->doc);
+	pdfium_leave();
+	RETURN_BOOL(tagged);
+}
+
+static unsigned long language_get(void *source, unsigned short *buf, unsigned long bytes)
+{
+	return FPDFCatalog_GetLanguage((FPDF_DOCUMENT) source, buf, bytes);
+}
+
+ZEND_METHOD(Pdfium_Document, language)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	pdfium_utf16le_leave_return(return_value, language_get, pdfium_this_document(ZEND_THIS)->doc,
+		"reading the document language");
+}
+
+ZEND_METHOD(Pdfium_Document, setLanguage)
+{
+	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
+	zend_string *language;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_STR(language)
+	ZEND_PARSE_PARAMETERS_END();
+
+	unsigned short *wide = pdfium_pdf_text_arg(language, 1, "converting the language");
+
+	if (!wide) {
+		RETURN_THROWS();
+	}
+	bool entered = pdfium_enter(), set = false;
+
+	if (entered) {
+		set = FPDFCatalog_SetLanguage(doc, wide);
+		pdfium_leave();
+	}
+	efree(wide);
+	if (!entered) {
+		RETURN_THROWS();
+	}
+	if (!set) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot set the document language", 0);
+		RETURN_THROWS();
+	}
+}
+
 static void permissions_get(INTERNAL_FUNCTION_PARAMETERS, unsigned long (*get)(FPDF_DOCUMENT))
 {
 	static const struct {
@@ -329,6 +386,49 @@ static void permissions_get(INTERNAL_FUNCTION_PARAMETERS, unsigned long (*get)(F
 ZEND_METHOD(Pdfium_Document, permissions)
 {
 	permissions_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDF_GetDocUserPermissions);
+}
+
+ZEND_METHOD(Pdfium_Document, effectivePermissions)
+{
+	permissions_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDF_GetDocPermissions);
+}
+
+static void file_id(INTERNAL_FUNCTION_PARAMETERS, FPDF_FILEIDTYPE type)
+{
+	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
+	const char *oom = NULL;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	unsigned long bytes = FPDF_GetFileIdentifier(doc, type, NULL, 0);
+
+	if (bytes > 1) {
+		if (!pdfium_memory_fits(bytes)) {
+			oom = "reading the file identifier";
+		} else {
+			zend_string *s = zend_string_alloc(bytes - 1, 0);
+
+			if (FPDF_GetFileIdentifier(doc, type, ZSTR_VAL(s), bytes) == bytes) {
+				ZSTR_VAL(s)[bytes - 1] = '\0';
+				RETVAL_STR(s);
+			} else {
+				zend_string_efree(s);
+			}
+		}
+	}
+	pdfium_leave_or_throw(return_value, oom);
+}
+
+ZEND_METHOD(Pdfium_Document, permanentId)
+{
+	file_id(INTERNAL_FUNCTION_PARAM_PASSTHRU, FILEIDTYPE_PERMANENT);
+}
+
+ZEND_METHOD(Pdfium_Document, changingId)
+{
+	file_id(INTERNAL_FUNCTION_PARAM_PASSTHRU, FILEIDTYPE_CHANGING);
 }
 
 bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count)

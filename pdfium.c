@@ -18,6 +18,7 @@ zend_class_entry *pdfium_ce_attachment_metadata;
 zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_metadata;
 zend_class_entry *pdfium_ce_permissions;
+zend_class_entry *pdfium_ce_size;
 zend_class_entry *pdfium_ce_rect;
 zend_class_entry *pdfium_ce_color;
 zend_class_entry *pdfium_ce_char;
@@ -165,6 +166,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_busy_exception = register_class_Pdfium_BusyException(pdfium_ce_exception);
 	pdfium_ce_metadata = register_class_Pdfium_Metadata();
 	pdfium_ce_permissions = register_class_Pdfium_Permissions();
+	pdfium_ce_size = register_class_Pdfium_Size();
 	pdfium_ce_rect = register_class_Pdfium_Rect();
 	pdfium_ce_color = register_class_Pdfium_Color();
 	pdfium_ce_char = register_class_Pdfium_Char();
@@ -232,6 +234,12 @@ PHP_MINIT_FUNCTION(pdfium)
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/signature.c "
 			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_info_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/info.c do "
+			"not match pdfium.stub.php");
 		return FAILURE;
 	}
 	if (!pdfium_color_slots_match()) {
