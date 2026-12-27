@@ -213,6 +213,42 @@ static bool image_page_size(unsigned int pw, unsigned int ph, double dpi, float 
 	return true;
 }
 
+static FPDF_PAGEOBJECT image_object_create(FPDF_DOCUMENT doc, const loaded_image *img, unsigned int *w, unsigned int *h)
+{
+	FPDF_PAGEOBJECT obj = FPDFPageObj_NewImageObj(doc);
+
+	if (!obj) {
+		pdfium_out_of_memory_throw("creating the image object");
+		return NULL;
+	}
+	if (img->is_jpeg) {
+		if (!pdfium_image_load_jpeg_mem(NULL, 0, obj, (const unsigned char *) ZSTR_VAL(img->raw), ZSTR_LEN(img->raw), w,
+				h)) {
+			zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
+			goto fail;
+		}
+	} else {
+		bool oom = false;
+
+		if (!pdfium_image_set_bitmap_raw(NULL, 0, obj, img->pixels, img->width, img->height, img->stride, img->format,
+				&oom)) {
+			if (oom) {
+				pdfium_out_of_memory_throw("setting the image bitmap");
+			} else {
+				zend_throw_exception(pdfium_ce_exception, "Cannot set the image bitmap", 0);
+			}
+			goto fail;
+		}
+		*w = (unsigned int) img->width;
+		*h = (unsigned int) img->height;
+	}
+	return obj;
+
+fail:
+	FPDFPageObj_Destroy(obj);
+	return NULL;
+}
+
 static bool append_image_page(FPDF_DOCUMENT doc, int page_index, double dpi, const loaded_image *img)
 {
 	float w = 0.0f, h = 0.0f;
@@ -223,36 +259,12 @@ static bool append_image_page(FPDF_DOCUMENT doc, int page_index, double dpi, con
 	if (!pdfium_enter()) {
 		return false;
 	}
-	FPDF_PAGEOBJECT img_obj = FPDFPageObj_NewImageObj(doc);
+	unsigned int pw = 0, ph = 0;
+	FPDF_PAGEOBJECT img_obj = image_object_create(doc, img, &pw, &ph);
 	FPDF_PAGE page = NULL;
 
-	if (!img_obj) {
-		pdfium_out_of_memory_throw("creating the image object");
+	if (!img_obj || (img->is_jpeg && !image_page_size(pw, ph, dpi, &w, &h))) {
 		goto fail;
-	}
-	if (img->is_jpeg) {
-		unsigned int pw = 0, ph = 0;
-
-		if (!pdfium_image_load_jpeg_mem(NULL, 0, img_obj, (const unsigned char *) ZSTR_VAL(img->raw),
-				ZSTR_LEN(img->raw), &pw, &ph)) {
-			zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
-			goto fail;
-		}
-		if (!image_page_size(pw, ph, dpi, &w, &h)) {
-			goto fail;
-		}
-	} else {
-		bool oom = false;
-
-		if (!pdfium_image_set_bitmap_raw(NULL, 0, img_obj, img->pixels, img->width, img->height, img->stride,
-				img->format, &oom)) {
-			if (oom) {
-				pdfium_out_of_memory_throw("setting the image bitmap");
-			} else {
-				zend_throw_exception(pdfium_ce_exception, "Cannot set the image bitmap", 0);
-			}
-			goto fail;
-		}
 	}
 	page = FPDFPage_New(doc, page_index, w, h);
 	if (!page) {
@@ -499,6 +511,104 @@ fail:
 		close_partial_doc(doc);
 	}
 	RETURN_THROWS();
+}
+
+static bool image_side_from_ratio(double side, unsigned int from, unsigned int to, uint32_t arg, const char *other,
+	double *out)
+{
+	*out = side * to / from;
+	if (!zend_finite(*out) || !pdfium_fits_float(*out) || (float) *out <= 0.0f) {
+		zend_argument_value_error(arg, "gives a %s that does not fit in a 32-bit float or rounds to 0", other);
+		return false;
+	}
+	return true;
+}
+
+static bool image_draw_size(unsigned int pw, unsigned int rows, bool no_width, bool no_height, double *width,
+	double *height)
+{
+	if (no_width && no_height) {
+		*width = pw;
+		*height = rows;
+		return true;
+	}
+	if (no_height) {
+		return image_side_from_ratio(*width, pw, rows, 4, "height", height);
+	}
+	if (no_width) {
+		return image_side_from_ratio(*height, rows, pw, 5, "width", width);
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Page, drawImage)
+{
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+	image_source src = {0};
+	double x, y, width = 0.0, height = 0.0, rotation = 0.0;
+	bool no_width = true, no_height = true, under = false;
+
+	ZEND_PARSE_PARAMETERS_START(3, 7)
+	Z_PARAM_OBJ_OF_CLASS_OR_STR(src.bitmap, pdfium_ce_bitmap, src.path)
+	Z_PARAM_DOUBLE(x)
+	Z_PARAM_DOUBLE(y)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_DOUBLE_OR_NULL(width, no_width)
+	Z_PARAM_DOUBLE_OR_NULL(height, no_height)
+	Z_PARAM_DOUBLE(rotation)
+	Z_PARAM_BOOL(under)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if ((src.path && !pdfium_c_string_arg(src.path, 1)) || !pdfium_float_arg(x, 2, false) ||
+		!pdfium_float_arg(y, 3, false) || (!no_width && !pdfium_float_arg(width, 4, true)) ||
+		(!no_height && !pdfium_float_arg(height, 5, true)) || !pdfium_float_arg(rotation, 6, false) ||
+		!pdfium_page_usable(ph)) {
+		RETURN_THROWS();
+	}
+	loaded_image img;
+
+	if (!load_image_source(&src, &img)) {
+		RETURN_THROWS();
+	}
+	if (!img.is_jpeg &&
+		!image_draw_size((unsigned int) img.width, (unsigned int) img.height, no_width, no_height, &width, &height)) {
+		release_loaded_image(&img);
+		RETURN_THROWS();
+	}
+	ph = pdfium_this_page(ZEND_THIS);
+	if (!pdfium_page_edit_enter(ph)) {
+		release_loaded_image(&img);
+		RETURN_THROWS();
+	}
+	unsigned int pw = 0, rows = 0;
+	bool is_jpeg = img.is_jpeg;
+	FPDF_PAGEOBJECT obj = image_object_create(ph->h->doc, &img, &pw, &rows);
+
+	release_loaded_image(&img);
+	if (!obj) {
+		pdfium_leave();
+		RETURN_THROWS();
+	}
+	if (is_jpeg && !image_draw_size(pw, rows, no_width, no_height, &width, &height)) {
+		FPDFPageObj_Destroy(obj);
+		pdfium_leave();
+		RETURN_THROWS();
+	}
+	FS_MATRIX r;
+
+	pdfium_clockwise_matrix(rotation, 1.0, x, y, &r);
+	FS_MATRIX m = {(float) width * r.a, (float) width * r.b, (float) height * r.c, (float) height * r.d, r.e, r.f};
+
+	if (!FPDFPageObj_SetMatrix(obj, &m)) {
+		FPDFPageObj_Destroy(obj);
+		pdfium_leave();
+		zend_throw_exception(pdfium_ce_exception, "Cannot set the image matrix", 0);
+		RETURN_THROWS();
+	}
+	if (!pdfium_page_insert(ph, obj, under, "the image object")) {
+		RETURN_THROWS();
+	}
+	pdfium_leave();
 }
 
 ZEND_METHOD(Pdfium_PageImage, __construct)

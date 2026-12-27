@@ -10,6 +10,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageImage $image
     $rect = new Pdfium\Rect(0, 0, 612, 792);
     $source = Pdfium\Document::fromString(objects_pdf(''));
     $stamp = Pdfium\PageXObject::fromPage($source, $source, 0);
+    $bitmap = $source->page(0)->render(dpi: 1);
     return [
         'Page::index' => fn () => $page->index(),
         'Page::width' => fn () => $page->width(),
@@ -43,6 +44,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageImage $image
         'Page::measureText' => fn () => $page->measureText('A'),
         'Page::drawRect' => fn () => $page->drawRect($rect, new Pdfium\Color(0, 0, 0)),
         'Page::drawLine' => fn () => $page->drawLine(0, 0, 1, 1),
+        'Page::drawImage' => fn () => $page->drawImage($bitmap, 0, 0),
         'Page::images' => fn () => $page->images(),
         'PageImage::bounds' => fn () => $image->bounds(),
         'PageImage::pixelWidth' => fn () => $image->pixelWidth(),

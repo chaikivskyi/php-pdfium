@@ -1588,6 +1588,39 @@ final class Page
     ): void {}
 
     /**
+     * Draws $image, a Bitmap or a path to a JPEG or PNG file read through PHP streams, over the
+     * page's content or, with $under, below it. Its bottom left corner goes to ($x, $y) in
+     * unrotated page points, and it rotates clockwise about that point by $rotation degrees.
+     * With neither $width nor $height, one image pixel is one point; with one of them, the other
+     * keeps the pixel ratio; both stretch the image. JPEG files are embedded without re-encoding
+     * and their EXIF orientation is not applied.
+     *
+     * @throws \ValueError when $image is an empty path or a path with a null byte, $x, $y or
+     *         $rotation is not finite or does not fit in a 32-bit float, or $width, $height or the
+     *         size worked out from them is not finite, not greater than 0, does not fit in a
+     *         32-bit float, or rounds to 0 as one
+     * @throws FileException when the path cannot be read, is too long, or is outside open_basedir
+     * @throws FormatException when the file is empty, not a recognised JPEG or PNG, is corrupted,
+     *         is a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
+     *         Bitmap dimension limits, or the page's object list cannot be read
+     * @throws MemoryException when the file or decoding a PNG does not fit under memory_limit, or
+     *         PDFium or libpng runs out of memory
+     * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
+     *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
+     *         draw the image
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function drawImage(
+        Bitmap|string $image,
+        float $x,
+        float $y,
+        ?float $width = null,
+        ?float $height = null,
+        float $rotation = 0.0,
+        bool $under = false,
+    ): void {}
+
+    /**
      * Draws a straight line from ($x1, $y1) to ($x2, $y2), given in unrotated page points, over the
      * page's content or, with $under, below it. A null $color is black.
      *
@@ -2811,8 +2844,8 @@ final class PageXObject
 
 /**
  * A read-only handle to an embedded image on a page, from Page::images(). Keeps its page and
- * document alive. Stays usable after drawText() and stamp(), and throws PdfiumException once its
- * page is deleted or flattened.
+ * document alive. Stays usable after drawText(), drawImage(), drawRect(), drawLine() and stamp(),
+ * and throws PdfiumException once its page is deleted or flattened.
  *
  * @strict-properties
  * @not-serializable
