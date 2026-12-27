@@ -10,7 +10,6 @@
 #include <string.h>
 
 #define PDFIUM_JPEG_MAX_BYTES 0x80000000ULL
-#define PDFIUM_IMAGE_MAX_DEPTH 100
 
 enum {
 	IMG_META_WIDTH,
@@ -704,7 +703,7 @@ static bool page_image_append(zval *into, pdfium_page_handle *ph, FPDF_PAGEOBJEC
 static bool collect_page_images(zval *into, pdfium_page_handle *ph, FPDF_PAGEOBJECT form, const double *parent,
 	int depth, bool *oom)
 {
-	if (depth > PDFIUM_IMAGE_MAX_DEPTH) {
+	if (depth > PDFIUM_FORM_MAX_DEPTH) {
 		return true;
 	}
 	int count = form ? FPDFFormObj_CountObjects(form) : FPDFPage_CountObjects(ph->page);
@@ -721,7 +720,7 @@ static bool collect_page_images(zval *into, pdfium_page_handle *ph, FPDF_PAGEOBJ
 			if (!page_image_append(into, ph, obj, parent, oom)) {
 				return false;
 			}
-		} else if (type == FPDF_PAGEOBJ_FORM && depth < PDFIUM_IMAGE_MAX_DEPTH) {
+		} else if (type == FPDF_PAGEOBJ_FORM && depth < PDFIUM_FORM_MAX_DEPTH) {
 			FS_MATRIX fm;
 
 			if (!FPDFPageObj_GetMatrix(obj, &fm) ||

@@ -1651,10 +1651,23 @@ final class Page
      * @return list<PageImage>
      * @throws MemoryException when the list would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was
-     *         flattened through another Page
+     *         flattened through another Page sharing its copy
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function images(): array {}
+
+    /**
+     * The fonts that text on the page uses, including text inside form XObjects (up to 100 levels
+     * deep), in the order text first uses them. A font the page only lists in its resources is left
+     * out.
+     *
+     * @return list<Font>
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, its position is unknown, or it was
+     *         flattened through another Page sharing its copy
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function fonts(): array {}
 
 }
 
@@ -2797,6 +2810,39 @@ final readonly class ImageMetadata
     public float $verticalDpi;
     public ?int $bitsPerPixel;
     public ColorSpace $colorSpace;
+
+    private function __construct() {}
+}
+
+/**
+ * A font that text on a page uses, from Page::fonts().
+ */
+final readonly class Font
+{
+    /**
+     * The font's name, usually its PostScript name, with any subset prefix such as "ABCDEF+"; empty
+     * when PDFium gives none.
+     */
+    public string $baseName;
+    /**
+     * The family of the typeface PDFium draws with, which for a font that is not embedded is the
+     * substitute's; empty when PDFium gives none.
+     */
+    public string $familyName;
+    /**
+     * Whether the document carries the font. PDFium draws a font that is not embedded with a
+     * substitute. A Type 3 font counts as embedded.
+     */
+    public bool $embedded;
+    /**
+     * 400 is normal and 700 bold; 0 when PDFium does not know the weight, null when it cannot tell.
+     */
+    public ?int $weight;
+    /**
+     * The font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); null when PDFium
+     * cannot tell.
+     */
+    public ?int $flags;
 
     private function __construct() {}
 }
