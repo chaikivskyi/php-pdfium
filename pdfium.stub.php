@@ -68,6 +68,15 @@ final class Document implements \Countable, \IteratorAggregate
     public static function fromFile(string $path, ?string $password = null, bool $lazy = false): Document {}
 
     /**
+     * A new document with no pages, and no metadata beyond the creator and creation date PDFium
+     * sets.
+     *
+     * @throws MemoryException when PDFium cannot create a document
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public static function create(): Document {}
+
+    /**
      * The document keeps $bytes alive for its whole life.
      *
      * @throws \ValueError when $bytes is empty
@@ -331,6 +340,82 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * Loads each page on demand and holds only the current one; rewind() restarts at 0.
      */
+    /**
+     * Removes the page at $index from this document. The change is written by save() and toString().
+     * Pages held from before keep working and report their new index(); a Page or TextPage of the
+     * deleted page throws from every method. Deleting the only page leaves a document with no
+     * pages. Deleting inside foreach can make the loop skip a page.
+     *
+     * @throws \ValueError when $index is outside 0..pageCount()-1
+     * @throws PdfiumException when PDFium does not remove the page; held pages may then throw, see
+     *         "Failed edits" in the behaviour documentation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function deletePage(int $index): void {}
+
+    /**
+     * Adds a blank page of $width by $height points and returns it. $index is where it goes, between 0
+     * and pageCount(); null means after the last page. Pages held from before report their new index().
+     * The page is unrotated and exactly this size, whatever rotation or crop box its place in the page tree
+     * would give it.
+     * Adding inside foreach can make the loop see a page again. The change is written by save() and
+     * toString().
+     *
+     * @throws \ValueError when a size is not finite or not above 0 once rounded to a float, or $index
+     *         is outside 0..pageCount()
+     * @throws PdfiumException when PDFium cannot add the page; held pages may then throw, see "Failed
+     *         edits" in the behaviour documentation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function addPage(float $width, float $height, ?int $index = null): Page {}
+
+    /**
+     * Copies pages of $source into this document at $index (between 0 and pageCount(); null means
+     * after the last page). $indexes are int page indexes of $source in the order wanted, duplicates
+     * kept; null means every page. $source may be this document; the copied pages are then held twice
+     * in memory during the call. Pages held from before report their new index(). Bookmarks, attachments
+     * and viewer preferences are not copied, and copied form fields can no longer be filled in. A copy
+     * can take its rotation and crop box from where it lands in the page tree; see "Inherited page
+     * attributes" in the behaviour documentation. It sets the producer to "PDFium" if the file has
+     * document information (what metadata() reads), as most files do. Inserting inside foreach can
+     * make the loop see a page again. The change is written by save() and toString().
+     *
+     * @param null|int[] $indexes
+     * @param bool $removeSecurity needed only when $source is another, encrypted document: true lets its
+     *        pages go without the source's password; they take this document's encryption, if any
+     * @throws \ValueError when $source has no pages, $indexes is empty or holds an index outside
+     *         $source's pages, or $index is outside 0..pageCount()
+     * @throws \TypeError when an element of $indexes is not an int
+     * @throws UnsupportedException when $source is another, encrypted document and $removeSecurity
+     *         is false, or an edited page it copies cannot be written back
+     * @throws FormatException when $source or this document was opened lazily and its file could not
+     *         be read in full; a target that was not is left as it was
+     * @throws MemoryException when the indexes would not fit under memory_limit, or PDFium cannot make the
+     *         temporary copy that copying within this document needs
+     * @throws PdfiumException when PDFium cannot write an edited page it copies, or cannot copy the
+     *         pages; held pages may then throw, see "Failed edits" in the behaviour documentation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function insertPages(Document $source, ?array $indexes = null, ?int $index = null, bool $removeSecurity = false): void {}
+
+    /**
+     * Moves the pages at $indexes so that they sit at $to, $to+1, ... in the order listed. Pages held
+     * from before report their new index(). A moved page can take its rotation, boxes, fonts and images
+     * from its new place in the page tree; see "Inherited page attributes" in the behaviour
+     * documentation. Moving pages inside foreach can make the loop skip or repeat a page. The change
+     * is written by save() and toString().
+     *
+     * @param int[] $indexes
+     * @throws \ValueError when $indexes is empty, holds an index twice or one outside
+     *         0..pageCount()-1, or $to is outside 0..pageCount()-count($indexes)
+     * @throws \TypeError when an element of $indexes is not an int
+     * @throws MemoryException when the indexes would not fit under memory_limit
+     * @throws PdfiumException when PDFium fails, as it can on a damaged page tree; every held page then
+     *         throws. See "Damaged page trees" and "Failed edits" in the behaviour documentation
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function movePages(array $indexes, int $to): void {}
+
     public function pages(): PageIterator {}
 
     /**
@@ -356,6 +441,29 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function extractPages(array $indexes, bool $removeSecurity = false): Document {}
+
+    /**
+     * A new document with this document's pages scaled onto sheets of $width by $height points,
+     * $columns across and $rows down, in page order left to right, then top to bottom. Each page is
+     * scaled up or down to fit its cell, keeping its proportions, and centred in it. The sheets have
+     * no links, form fields or other annotations. With one column and one row, PDFium instead copies
+     * the pages whole, annotations included, and ignores $width and $height. The new document is
+     * unencrypted, has no viewer preferences, bookmarks, attachments or metadata beyond the creator, producer and
+     * creation date PDFium sets, and does not keep this document alive.
+     *
+     * @param bool $removeSecurity must be true for an encrypted document, because PDFium cannot
+     *        encrypt the result
+     * @throws \ValueError when a size is not finite or not above 0 once rounded to a float, or a count
+     *         is below 1
+     * @throws UnsupportedException when this document is encrypted and $removeSecurity is false, or
+     *         an edited page cannot be written back
+     * @throws FormatException when this document was opened lazily and its file could not be read in
+     *         full
+     * @throws PdfiumException when this document has no pages, or $columns and $rows are too large to
+     *         lay out, or PDFium cannot write an edited page
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function nUp(float $width, float $height, int $columns, int $rows, bool $removeSecurity = false): Document {}
 
     /**
      * A new document with every page of each Document in turn, duplicates kept, and the first one's
@@ -872,6 +980,137 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function rotation(): int {}
+
+    /**
+     * Sets the page's rotation to $degrees clockwise, absolute and not added to the current one:
+     * 0, 90, 180 or 270. width() and height() follow, also on other Page objects at the same
+     * index. The change is written by save() and toString().
+     *
+     * @throws \ValueError when $degrees is not 0, 90, 180 or 270
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setRotation(int $degrees): void {}
+
+    /**
+     * The page's own media box, the paper size, in points, with left <= right and bottom <= top.
+     * Returns null when the page has none of its own, also when it takes one from its page tree; see
+     * "Inherited page attributes" in the behaviour documentation.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function mediaBox(): ?Rect {}
+
+    /**
+     * Writes the page's own media box as given; other Page objects at the same index report it too.
+     * width(), height() and boundingBox() follow; a media box that does not overlap the crop box
+     * leaves them 0. The change is written by save() and toString().
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
+     *         not less than top once rounded to floats
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setMediaBox(Rect $box): void {}
+
+    /**
+     * The page's own crop box, the part of the page shown and printed, in points, with left <= right
+     * and bottom <= top. Returns null when the page has none of its own, also when it takes one from
+     * its page tree; see "Inherited page attributes" in the behaviour documentation.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function cropBox(): ?Rect {}
+
+    /**
+     * Writes the page's own crop box as given, without checking that it lies inside the media box;
+     * other Page objects at the same index report it too. width(), height() and boundingBox()
+     * follow; a crop box that does not overlap the media box leaves them 0. The change is written
+     * by save() and toString().
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
+     *         not less than top once rounded to floats
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setCropBox(Rect $box): void {}
+
+    /**
+     * The page's own bleed box in points, with left <= right and bottom <= top: for print, the
+     * finished page plus the margin printed past it so that colour reaches the cut edge; unset in
+     * most files. Returns null when the page has none of its own. It does not affect width() and
+     * height().
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bleedBox(): ?Rect {}
+
+    /**
+     * Writes the page's own bleed box as given; other Page objects at the same index report it too.
+     * It does not affect width() and height(). The change is written by save() and toString().
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
+     *         not less than top once rounded to floats
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setBleedBox(Rect $box): void {}
+
+    /**
+     * The page's own trim box in points, with left <= right and bottom <= top: for print, the
+     * finished page after cutting; unset in most files. Returns null when the page has none of its
+     * own. It does not affect width() and height().
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function trimBox(): ?Rect {}
+
+    /**
+     * Writes the page's own trim box as given; other Page objects at the same index report it too.
+     * It does not affect width() and height(). The change is written by save() and toString().
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
+     *         not less than top once rounded to floats
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setTrimBox(Rect $box): void {}
+
+    /**
+     * The page's own art box in points, with left <= right and bottom <= top: the page's meaningful
+     * content, as its creator marked it; unset in most files. Returns null when the page has none of
+     * its own. It does not affect width() and height().
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function artBox(): ?Rect {}
+
+    /**
+     * Writes the page's own art box as given; other Page objects at the same index report it too.
+     * It does not affect width() and height(). The change is written by save() and toString().
+     *
+     * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
+     *         not less than top once rounded to floats
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function setArtBox(Rect $box): void {}
+
+    /**
+     * The area a viewer shows, in points: where the media box and crop box overlap, before
+     * rotation, including boxes the page takes from its page tree; a rectangle of zeros when they
+     * don't overlap. It is not the extent of the page's content.
+     *
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function boundingBox(): Rect {}
+
 
     /**
      * The whole page as UTF-8, with PDFium's line breaks kept as they are.

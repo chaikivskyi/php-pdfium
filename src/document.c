@@ -449,18 +449,6 @@ bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count)
 	return false;
 }
 
-bool pdfium_page_size_args(const double *size, float *sides)
-{
-	for (uint32_t k = 0; k < 2; k++) {
-		sides[k] = pdfium_float_side(size[k]);
-		if (!zend_finite(size[k]) || sides[k] <= 0) {
-			zend_argument_value_error(k + 1, "must be finite and greater than 0");
-			return false;
-		}
-	}
-	return true;
-}
-
 ZEND_METHOD(Pdfium_Document, page)
 {
 	zend_long index;
@@ -796,6 +784,111 @@ ZEND_METHOD(Pdfium_Document, merge)
 	if (status != ASSEMBLED) {
 		OBJ_RELEASE(obj);
 		throw_assemble_error(status);
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(obj);
+}
+
+ZEND_METHOD(Pdfium_Document, create)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
+
+	if (!pdfium_enter()) {
+		OBJ_RELEASE(obj);
+		RETURN_THROWS();
+	}
+	out->doc = FPDF_CreateNewDocument();
+	pdfium_leave();
+	if (!out->doc) {
+		OBJ_RELEASE(obj);
+		pdfium_out_of_memory_throw("creating a document");
+		RETURN_THROWS();
+	}
+	RETURN_OBJ(obj);
+}
+
+bool pdfium_page_size_args(const double *size, float *sides)
+{
+	for (uint32_t k = 0; k < 2; k++) {
+		sides[k] = pdfium_float_side(size[k]);
+		if (!zend_finite(size[k]) || sides[k] <= 0) {
+			zend_argument_value_error(k + 1, "must be finite and greater than 0");
+			return false;
+		}
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Document, nUp)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	double size[2];
+	float sides[2];
+	zend_long columns, rows;
+	bool remove_security = false;
+
+	ZEND_PARSE_PARAMETERS_START(4, 5)
+	Z_PARAM_DOUBLE(size[0])
+	Z_PARAM_DOUBLE(size[1])
+	Z_PARAM_LONG(columns)
+	Z_PARAM_LONG(rows)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_BOOL(remove_security)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (!pdfium_page_size_args(size, sides)) {
+		RETURN_THROWS();
+	}
+	if (columns < 1) {
+		zend_argument_value_error(3, "must be at least 1");
+		RETURN_THROWS();
+	}
+	if (rows < 1) {
+		zend_argument_value_error(4, "must be at least 1");
+		RETURN_THROWS();
+	}
+	pdfium_doc_handle *out = pdfium_doc_handle_create(NULL);
+	zend_object *obj = pdfium_document_new(out);
+
+	if (!pdfium_enter()) {
+		OBJ_RELEASE(obj);
+		RETURN_THROWS();
+	}
+	if (!remove_security && pdfium_is_encrypted(h)) {
+		pdfium_leave();
+		OBJ_RELEASE(obj);
+		zend_throw_exception(pdfium_ce_unsupported_exception,
+			"The document is encrypted and PDFium cannot "
+			"encrypt the result; pass removeSecurity: true to put "
+			"its pages on sheets unencrypted",
+			0);
+		RETURN_THROWS();
+	}
+	if (!pdfium_doc_write_back(h, NULL, 0)) {
+		pdfium_leave();
+		pdfium_write_back_fail(h, "");
+		OBJ_RELEASE(obj);
+		RETURN_THROWS();
+	}
+	out->doc = FPDF_ImportNPagesToOne(h->doc, sides[0], sides[1], (size_t) columns, (size_t) rows);
+	bool unread = h->file.read_failed;
+
+	if (unread && out->doc) {
+		FPDF_CloseDocument(out->doc);
+		out->doc = NULL;
+	}
+	pdfium_leave();
+	pdfium_doc_drop_holds(h, false);
+	if (!out->doc) {
+		OBJ_RELEASE(obj);
+		if (unread) {
+			zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
+		} else {
+			zend_throw_exception(pdfium_ce_exception, "Cannot put the pages on sheets", 0);
+		}
 		RETURN_THROWS();
 	}
 	RETURN_OBJ(obj);
