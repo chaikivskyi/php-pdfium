@@ -256,6 +256,29 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function bookmarks(): array {}
 
+    /**
+     * The document's named destinations, in the order PDFium lists them: the /Dests name tree, then
+     * the catalog's older /Dests dictionary. A name whose page is missing is listed with a null
+     * destination; an entry that is not a destination is left out. Empty when there are none.
+     *
+     * @return list<NamedDestination>
+     * @throws MemoryException when the names would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function namedDestinations(): array {}
+
+    /**
+     * Where a named destination leads; null when there is no such name or its page is missing.
+     * PDFium does not find an empty name, and may not find an ASCII name in a name tree that is
+     * out of order, even though namedDestinations() lists it.
+     *
+     * @throws \ValueError when the name contains a null byte
+     * @throws MemoryException when a non-ASCII name is looked up and a listed name would not fit
+     *         under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function namedDestination(string $name): ?Destination {}
+
 
     /**
      * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
@@ -1013,7 +1036,7 @@ final readonly class Border
 }
 
 /**
- * Where a bookmark, link or action leads in this document.
+ * Where a bookmark, link, action or named destination leads in this document.
  */
 final readonly class Destination
 {
@@ -1042,6 +1065,20 @@ final readonly class Destination
      * The zoom factor, for an XYZ view; null when absent or for another view.
      */
     public ?float $zoom;
+
+    private function __construct() {}
+}
+
+/**
+ * One entry of Document::namedDestinations().
+ */
+final readonly class NamedDestination
+{
+    public string $name;
+    /**
+     * Where the name leads; null when its page is missing.
+     */
+    public ?Destination $destination;
 
     private function __construct() {}
 }

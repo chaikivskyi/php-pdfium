@@ -45,6 +45,7 @@ zend_class_entry *pdfium_ce_quad;
 zend_class_entry *pdfium_ce_point;
 zend_class_entry *pdfium_ce_border;
 zend_class_entry *pdfium_ce_destination;
+zend_class_entry *pdfium_ce_named_destination;
 zend_class_entry *pdfium_ce_action;
 zend_class_entry *pdfium_ce_javascript;
 zend_class_entry *pdfium_ce_content_mark;
@@ -222,6 +223,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_point = register_class_Pdfium_Point();
 	pdfium_ce_border = register_class_Pdfium_Border();
 	pdfium_ce_destination = register_class_Pdfium_Destination();
+	pdfium_ce_named_destination = register_class_Pdfium_NamedDestination();
 	pdfium_ce_action = register_class_Pdfium_Action();
 	pdfium_ce_javascript = register_class_Pdfium_JavaScript();
 	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();

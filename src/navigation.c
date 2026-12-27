@@ -4,12 +4,14 @@
 
 #include "php_pdfium.h"
 #include "zend_exceptions.h"
+#include <limits.h>
 #include <math.h>
 #include <fpdf_doc.h>
 
 #define ACTION_BYTES 1024
 #define LINK_BYTES 2048
 #define BOOKMARK_BYTES 2048
+#define NAMED_DEST_BYTES 1024
 #define VISITED_ENTRY_BYTES (2 * PDFIUM_HASH_SLOT_BYTES)
 #define BOOKMARK_DEPTH 100
 
@@ -26,6 +28,7 @@ enum {
 enum { LINK_RECT, LINK_QUAD_POINTS, LINK_DESTINATION, LINK_ACTION };
 enum { DEST_PAGE_INDEX, DEST_VIEW, DEST_PARAMS, DEST_X, DEST_Y, DEST_ZOOM };
 enum { ACTION_TYPE, ACTION_URI, ACTION_FILE_PATH, ACTION_DESTINATION };
+enum { NAMED_DEST_NAME, NAMED_DEST_DESTINATION };
 enum { STYLE_ITALIC = 1, STYLE_BOLD = 2 };
 
 typedef struct {
@@ -45,12 +48,25 @@ typedef struct {
 	action_info action;
 } link_info;
 
+typedef struct {
+	FPDF_DOCUMENT doc;
+	int count;
+	int index;
+	FPDF_DEST dest;
+	unsigned long bytes;
+} named_dest;
+
 ZEND_METHOD(Pdfium_Bookmark, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 }
 
 ZEND_METHOD(Pdfium_Link, __construct)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+}
+
+ZEND_METHOD(Pdfium_NamedDestination, __construct)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 }
@@ -92,7 +108,8 @@ bool pdfium_navigation_slots_match(void)
 		pdfium_slots_named(pdfium_ce_link, "rect quadPoints destination action") &&
 		pdfium_slots_named(pdfium_ce_quad, "x1 y1 x2 y2 x3 y3 x4 y4") &&
 		pdfium_slots_named(pdfium_ce_destination, "pageIndex view params x y zoom") &&
-		pdfium_slots_named(pdfium_ce_action, "type uri filePath destination");
+		pdfium_slots_named(pdfium_ce_action, "type uri filePath destination") &&
+		pdfium_slots_named(pdfium_ce_named_destination, "name destination");
 }
 
 static void optional_points(zval *zv, FPDF_BOOL has, FS_FLOAT value)
@@ -422,4 +439,138 @@ ZEND_METHOD(Pdfium_Document, bookmarks)
 
 	zend_hash_destroy(&visited);
 	pdfium_leave_or_throw(return_value, oom);
+}
+
+static const char named_dest_oom[] = "reading the named destinations";
+
+static named_dest named_dest_init(FPDF_DOCUMENT doc)
+{
+	FPDF_DWORD count = FPDF_CountNamedDests(doc);
+
+	return (named_dest) {doc, count > (FPDF_DWORD) INT_MAX ? INT_MAX : (int) count, -1, NULL, 0};
+}
+
+static bool named_dest_next(named_dest *n)
+{
+	while (!zend_atomic_bool_load_ex(&EG(timed_out)) && ++n->index < n->count) {
+		long len = 0;
+
+		n->dest = FPDF_GetNamedDest(n->doc, n->index, NULL, &len);
+		if (len < 0) {
+			return false;
+		}
+		if (n->dest) {
+			n->bytes = (unsigned long) len;
+			return true;
+		}
+	}
+	return false;
+}
+
+static unsigned long named_dest_get(void *source, unsigned short *buf, unsigned long bytes)
+{
+	named_dest *n = source;
+	long len = (long) bytes;
+
+	FPDF_GetNamedDest(n->doc, n->index, buf, &len);
+	return len < 0 ? 0 : (unsigned long) len;
+}
+
+static bool named_dest_fits(const named_dest *n, uint32_t held)
+{
+	size_t bytes = (size_t) n->bytes;
+	size_t utf8_max = bytes / 2;
+	size_t fixed = NAMED_DEST_BYTES + 2 * (size_t) held * sizeof(zval);
+
+	if (utf8_max > SIZE_MAX / 3 || bytes > SIZE_MAX - fixed || utf8_max * 3 > SIZE_MAX - fixed - bytes) {
+		return false;
+	}
+	return pdfium_memory_fits(fixed + bytes + utf8_max * 3);
+}
+
+static zend_string *named_dest_name(named_dest *n)
+{
+	zend_string *name = pdfium_utf16le_fetch(named_dest_get, n, n->bytes);
+
+	return name ? name : ZSTR_EMPTY_ALLOC();
+}
+
+ZEND_METHOD(Pdfium_Document, namedDestinations)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	const char *oom = NULL;
+
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	int pages = FPDF_GetPageCount(h->doc);
+	named_dest n = named_dest_init(h->doc);
+
+	array_init(return_value);
+	while (named_dest_next(&n)) {
+		zval zn;
+
+		if (!named_dest_fits(&n, zend_hash_num_elements(Z_ARRVAL_P(return_value)))) {
+			oom = named_dest_oom;
+			break;
+		}
+		object_init_ex(&zn, pdfium_ce_named_destination);
+		ZVAL_STR(pdfium_slot(Z_OBJ(zn), NAMED_DEST_NAME), named_dest_name(&n));
+		destination_set(pdfium_slot(Z_OBJ(zn), NAMED_DEST_DESTINATION), h->doc, pages, n.dest);
+		add_next_index_zval(return_value, &zn);
+	}
+	pdfium_leave_or_throw(return_value, oom);
+}
+
+static bool is_ascii(const zend_string *s)
+{
+	for (size_t i = 0; i < ZSTR_LEN(s); i++) {
+		if ((unsigned char) ZSTR_VAL(s)[i] >= 0x80) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool named_dest_scan(FPDF_DOCUMENT doc, const zend_string *name, FPDF_DEST *dest)
+{
+	named_dest n = named_dest_init(doc);
+
+	while (named_dest_next(&n)) {
+		if (!named_dest_fits(&n, 0)) {
+			return false;
+		}
+		zend_string *found = named_dest_name(&n);
+		bool same = zend_string_equals(found, name);
+
+		zend_string_release(found);
+		if (same) {
+			*dest = n.dest;
+			break;
+		}
+	}
+	return true;
+}
+
+ZEND_METHOD(Pdfium_Document, namedDestination)
+{
+	pdfium_doc_handle *h = pdfium_this_document(ZEND_THIS);
+	bool ok = true;
+	FPDF_DEST dest = NULL;
+	zend_string *name;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+	Z_PARAM_PATH_STR(name)
+	ZEND_PARSE_PARAMETERS_END();
+	if (!pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	if (is_ascii(name)) {
+		dest = FPDF_GetNamedDestByName(h->doc, ZSTR_VAL(name));
+	} else {
+		ok = named_dest_scan(h->doc, name, &dest);
+	}
+	destination_set(return_value, h->doc, FPDF_GetPageCount(h->doc), dest);
+	pdfium_leave_or_throw(return_value, ok ? NULL : named_dest_oom);
 }

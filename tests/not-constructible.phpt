@@ -4,7 +4,7 @@ Document, Page, PageIterator, Bitmap, Attachment, Annotation, FormField, PageXOb
 pdfium
 --FILE--
 <?php
-foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageXObject', 'PageImage', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'XfaPacket', 'Permissions', 'Size', 'Color', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'Action', 'JavaScript', 'Border', 'Rect', 'Point'] as $c) {
+foreach (['Document', 'Page', 'PageIterator', 'TextPage', 'Bitmap', 'Attachment', 'Annotation', 'FormField', 'PageXObject', 'PageImage', 'Metadata', 'AttachmentMetadata', 'ImageMetadata', 'Signature', 'FormFieldOption', 'FormFieldFlags', 'XfaPacket', 'Permissions', 'Size', 'Color', 'Char', 'TextMatch', 'WebLink', 'Bookmark', 'Link', 'Quad', 'Destination', 'NamedDestination', 'Action', 'JavaScript', 'Border', 'Rect', 'Point'] as $c) {
     $fq = "Pdfium\\$c";
     $r = new ReflectionClass($fq);
     echo $c, ' final=', var_export($r->isFinal(), true), ' cloneable=', var_export($r->isCloneable(), true),
@@ -124,6 +124,10 @@ Quad final=true cloneable=true instantiable=true abstract=false
   created
   created
 Destination final=true cloneable=true instantiable=false abstract=false
+  Error
+  created
+  created
+NamedDestination final=true cloneable=true instantiable=false abstract=false
   Error
   created
   created
