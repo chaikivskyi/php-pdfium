@@ -25,12 +25,33 @@ typedef struct pdfium_doc_handle {
 	uint32_t refs;
 } pdfium_doc_handle;
 
-typedef struct { pdfium_doc_handle *h; zend_object std; } pdfium_document;
-typedef struct { pdfium_doc_handle *h; FPDF_PAGE page; int index; bool form_loaded; zend_object std; } pdfium_page;
-typedef struct { pdfium_doc_handle *h; int index; zval current; zend_object std; } pdfium_page_iterator;
-typedef struct { unsigned char *pixels; int width, height; zend_object std; } pdfium_bitmap;
+typedef struct {
+	pdfium_doc_handle *h;
+	zend_object std;
+} pdfium_document;
+typedef struct {
+	pdfium_doc_handle *h;
+	FPDF_PAGE page;
+	int index;
+	bool form_loaded;
+	zend_object std;
+} pdfium_page;
+typedef struct {
+	pdfium_doc_handle *h;
+	int index;
+	zval current;
+	zend_object std;
+} pdfium_page_iterator;
+typedef struct {
+	unsigned char *pixels;
+	int width, height;
+	zend_object std;
+} pdfium_bitmap;
 
-typedef struct { smart_str s; bool oom; } pdfium_buf;
+typedef struct {
+	smart_str s;
+	bool oom;
+} pdfium_buf;
 
 extern zend_class_entry *pdfium_ce_document;
 extern zend_class_entry *pdfium_ce_page;
@@ -52,30 +73,39 @@ void pdfium_enter_wait(void);
 void pdfium_leave(void);
 void pdfium_guard_startup(void);
 #else
-static inline bool pdfium_enter(void) { return true; }
-static inline void pdfium_enter_wait(void) {}
-static inline void pdfium_leave(void) {}
-static inline void pdfium_guard_startup(void) {}
+static inline bool pdfium_enter(void)
+{
+	return true;
+}
+static inline void pdfium_enter_wait(void)
+{
+}
+static inline void pdfium_leave(void)
+{
+}
+static inline void pdfium_guard_startup(void)
+{
+}
 #endif
 
 static inline pdfium_document *pdfium_document_from_obj(zend_object *obj)
 {
-	return (pdfium_document *)((char *)obj - XtOffsetOf(pdfium_document, std));
+	return (pdfium_document *) ((char *) obj - XtOffsetOf(pdfium_document, std));
 }
 
 static inline pdfium_page *pdfium_page_from_obj(zend_object *obj)
 {
-	return (pdfium_page *)((char *)obj - XtOffsetOf(pdfium_page, std));
+	return (pdfium_page *) ((char *) obj - XtOffsetOf(pdfium_page, std));
 }
 
 static inline pdfium_page_iterator *pdfium_page_iterator_from_obj(zend_object *obj)
 {
-	return (pdfium_page_iterator *)((char *)obj - XtOffsetOf(pdfium_page_iterator, std));
+	return (pdfium_page_iterator *) ((char *) obj - XtOffsetOf(pdfium_page_iterator, std));
 }
 
 static inline pdfium_bitmap *pdfium_bitmap_from_obj(zend_object *obj)
 {
-	return (pdfium_bitmap *)((char *)obj - XtOffsetOf(pdfium_bitmap, std));
+	return (pdfium_bitmap *) ((char *) obj - XtOffsetOf(pdfium_bitmap, std));
 }
 
 void pdfium_doc_handle_addref(pdfium_doc_handle *h);

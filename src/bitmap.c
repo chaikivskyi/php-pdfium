@@ -37,8 +37,8 @@ ZEND_METHOD(Pdfium_Page, render)
 	zend_long dpi = 150;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(dpi)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(dpi)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (dpi < 1 || dpi > 2400) {
@@ -59,8 +59,7 @@ ZEND_METHOD(Pdfium_Page, render)
 	}
 	if ((double) w * h > PDFIUM_MAX_PIXELS) {
 		pdfium_leave();
-		zend_argument_value_error(1, "would render %dx%d pixels, above the %d-pixel ceiling", w, h,
-			PDFIUM_MAX_PIXELS);
+		zend_argument_value_error(1, "would render %dx%d pixels, above the %d-pixel ceiling", w, h, PDFIUM_MAX_PIXELS);
 		RETURN_THROWS();
 	}
 	if (!pdfium_memory_fits((size_t) w * h * 7)) {
@@ -150,8 +149,8 @@ static bool png_write(png_structp png, png_infop info, const pdfium_bitmap *img,
 		return false;
 	}
 	png_set_write_fn(png, out, png_on_write, png_on_flush);
-	png_set_IHDR(png, info, img->width, img->height, 8, PNG_COLOR_TYPE_RGB,
-		PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+	png_set_IHDR(png, info, img->width, img->height, 8, PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE,
+		PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 	png_write_info(png, info);
 	for (int y = 0, h = img->height; y < h; y++) {
 		bgrx_row_to_rgb(img, y, row);
@@ -180,7 +179,8 @@ static zend_string *encode_png(const pdfium_bitmap *img)
 	png_destroy_write_struct(&png, &info);
 	if (!ok) {
 		smart_str_free(&out.s);
-		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode PNG: %s", message);
+		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode PNG: %s",
+			message);
 		return NULL;
 	}
 	return smart_str_extract(&out.s);
@@ -317,8 +317,8 @@ ZEND_METHOD(Pdfium_Bitmap, toJpeg)
 	zend_long quality = 85;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(quality)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(quality)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!quality_ok(quality, 1)) {
@@ -337,7 +337,7 @@ ZEND_METHOD(Pdfium_Bitmap, savePng)
 	size_t path_len;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-		Z_PARAM_PATH(path, path_len)
+	Z_PARAM_PATH(path, path_len)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_path_given(path_len)) {
@@ -353,9 +353,9 @@ ZEND_METHOD(Pdfium_Bitmap, saveJpeg)
 	zend_long quality = 85;
 
 	ZEND_PARSE_PARAMETERS_START(1, 2)
-		Z_PARAM_PATH(path, path_len)
-		Z_PARAM_OPTIONAL
-		Z_PARAM_LONG(quality)
+	Z_PARAM_PATH(path, path_len)
+	Z_PARAM_OPTIONAL
+	Z_PARAM_LONG(quality)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!pdfium_path_given(path_len) || !quality_ok(quality, 2)) {

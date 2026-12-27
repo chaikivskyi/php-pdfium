@@ -87,11 +87,12 @@ static char *shown_path(const char *path)
 	const char *p = path;
 	const char *first = strstr(path, "://");
 
-	if (!first || first == path || strspn(path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.") != (size_t) (first - path)) {
+	if (!first || first == path ||
+		strspn(path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.") != (size_t) (first - path)) {
 		return estrdup(path);
 	}
 
-	for (const char *scheme_end; (scheme_end = strstr(p, "://")); ) {
+	for (const char *scheme_end; (scheme_end = strstr(p, "://"));) {
 		const char *authority = scheme_end + 3;
 		const char *at = zend_memrchr(authority, '@', strcspn(authority, "/?#"));
 
@@ -189,9 +190,9 @@ static bool sync_xattrs(const char *from, int fd)
 		char *want = len >= 0 ? emalloc(len + 1) : NULL;
 		char *have = len >= 0 ? emalloc(len + 1) : NULL;
 
-		ok = want && PDFIUM_GETXATTR(from, name, want, len) == len
-			&& ((PDFIUM_FGETXATTR(fd, name, have, len) == len && memcmp(want, have, len) == 0)
-				|| PDFIUM_FSETXATTR(fd, name, want, len) == 0);
+		ok = want && PDFIUM_GETXATTR(from, name, want, len) == len &&
+			((PDFIUM_FGETXATTR(fd, name, have, len) == len && memcmp(want, have, len) == 0) ||
+				PDFIUM_FSETXATTR(fd, name, want, len) == 0);
 		if (want) {
 			efree(want);
 			efree(have);
@@ -260,7 +261,8 @@ static void sync_dir(const char *target, const char *slash)
 static bool write_fd(int fd, const char *path, zend_string *data, bool trim)
 {
 	errno = 0;
-	bool ok = write_all(fd, ZSTR_VAL(data), ZSTR_LEN(data)) && (!trim || ftruncate(fd, ZSTR_LEN(data)) == 0) && fsync(fd) == 0;
+	bool ok = write_all(fd, ZSTR_VAL(data), ZSTR_LEN(data)) && (!trim || ftruncate(fd, ZSTR_LEN(data)) == 0) &&
+		fsync(fd) == 0;
 	int error = ok ? 0 : errno ? errno : EIO;
 
 	if (close(fd) != 0 && ok) {
@@ -319,8 +321,8 @@ static bool write_replacing(const char *local_path, const char *path, zend_strin
 	const char *slash = strrchr(target, '/');
 	int fd = -1;
 
-	if (st.st_nlink == 1 && VCWD_ACCESS(target, W_OK) == 0
-		&& snprintf(tmp, sizeof(tmp), "%.*s/.pdfium-XXXXXX", (int) (slash - target), target) < (int) sizeof(tmp)) {
+	if (st.st_nlink == 1 && VCWD_ACCESS(target, W_OK) == 0 &&
+		snprintf(tmp, sizeof(tmp), "%.*s/.pdfium-XXXXXX", (int) (slash - target), target) < (int) sizeof(tmp)) {
 #ifdef HAVE_MKOSTEMP
 		fd = mkostemp(tmp, O_CLOEXEC);
 #else
@@ -418,8 +420,8 @@ static void scope_end(stream_scope *sc, bool ok)
 		zend_restore_error_handling(&sc->eh);
 		return;
 	}
-	if (!ok && !EG(exception) && PG(last_error_message)
-		&& (PG(last_error_type) & (E_WARNING | E_CORE_WARNING | E_COMPILE_WARNING | E_USER_WARNING))) {
+	if (!ok && !EG(exception) && PG(last_error_message) &&
+		(PG(last_error_type) & (E_WARNING | E_CORE_WARNING | E_COMPILE_WARNING | E_USER_WARNING))) {
 		zend_throw_exception(pdfium_ce_file_exception, ZSTR_VAL(PG(last_error_message)), 0);
 	}
 	if (PG(last_error_type) & E_FATAL_ERRORS) {
@@ -456,12 +458,16 @@ void pdfium_write_and_release(zend_string *data, const char *path)
 		return;
 	}
 	if (scope_begin(&sc, path)) {
-		zend_try {
+		zend_try
+		{
 			ok = sc.local ? write_replacing(sc.local_path, path, data) : write_stream(sc.wrapper, path, data, false);
-		} zend_catch {
+		}
+		zend_catch
+		{
 			scope_abort(&sc);
 			zend_bailout();
-		} zend_end_try();
+		}
+		zend_end_try();
 	}
 	scope_end(&sc, ok);
 	zend_string_release(data);
@@ -556,23 +562,28 @@ zend_string *pdfium_read_file(const char *path)
 	volatile bool ok = false;
 
 	if (scope_begin(&sc, path)) {
-		zend_try {
+		zend_try
+		{
 			php_stream *stream = NULL;
 
 			if (sc.local && php_check_open_basedir(sc.local_path) == 0) {
 				stream = open_regular(sc.local_path, path);
 			} else if (!sc.local) {
-				stream = php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL, php_stream_context_from_zval(NULL, 0));
+				stream = php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL,
+					php_stream_context_from_zval(NULL, 0));
 			}
 			if (stream) {
 				ok = read_all(stream, &out, path, sc.local, sc.local || !is_userspace(sc.wrapper));
 				php_stream_close(stream);
 				ok = ok && !EG(exception);
 			}
-		} zend_catch {
+		}
+		zend_catch
+		{
 			scope_abort(&sc);
 			zend_bailout();
-		} zend_end_try();
+		}
+		zend_end_try();
 	}
 	scope_end(&sc, ok || out.oom);
 	if (out.oom || !ok) {

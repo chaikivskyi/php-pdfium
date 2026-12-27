@@ -1,0 +1,32 @@
+---
+Language: Cpp
+BasedOnStyle: LLVM
+# php-src C style (see php-src's CODING_STANDARDS): tabs for indentation and
+# spaces for alignment (4-wide tab stops), Linux-style braces (own line for
+# function definitions, attached for control statements), space after casts.
+Standard: c++17
+IndentWidth: 4
+TabWidth: 4
+UseTab: ForContinuationAndIndentation
+ColumnLimit: 120
+BreakBeforeBraces: Linux
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+BinPackArguments: true
+BinPackParameters: true
+SpaceAfterCStyleCast: true
+PointerAlignment: Right
+DerivePointerAlignment: false
+# Include order here is load-bearing (e.g. pdfium_arginfo.h needs php_pdfium.h first),
+# so LLVM's include sorting must stay off.
+SortIncludes: Never
+IncludeBlocks: Preserve
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+IndentCaseLabels: false
+FixNamespaceComments: false
+MaxEmptyLinesToKeep: 1

@@ -72,7 +72,8 @@ PHP_MINIT_FUNCTION(pdfium)
 
 #ifdef ZTS
 	if (type != MODULE_PERSISTENT) {
-		php_error_docref(NULL, E_WARNING, "pdfium cannot be loaded with dl() on ZTS PHP; load it with extension=pdfium");
+		php_error_docref(NULL, E_WARNING,
+			"pdfium cannot be loaded with dl() on ZTS PHP; load it with extension=pdfium");
 		return FAILURE;
 	}
 #endif
@@ -136,25 +137,11 @@ PHP_MINFO_FUNCTION(pdfium)
 	php_info_print_table_end();
 }
 
-static const zend_module_dep pdfium_deps[] = {
-	ZEND_MOD_REQUIRED("spl")
-	ZEND_MOD_END
-};
+static const zend_module_dep pdfium_deps[] = {ZEND_MOD_REQUIRED("spl") ZEND_MOD_END};
 
-zend_module_entry pdfium_module_entry = {
-	STANDARD_MODULE_HEADER_EX,
-	NULL,
-	pdfium_deps,
-	"pdfium",
-	NULL,
-	PHP_MINIT(pdfium),
-	PHP_MSHUTDOWN(pdfium),
-	PDFIUM_RINIT,
-	NULL,
-	PHP_MINFO(pdfium),
-	PHP_PDFIUM_VERSION,
-	STANDARD_MODULE_PROPERTIES
-};
+zend_module_entry pdfium_module_entry = {STANDARD_MODULE_HEADER_EX, NULL, pdfium_deps, "pdfium", NULL,
+	PHP_MINIT(pdfium), PHP_MSHUTDOWN(pdfium), PDFIUM_RINIT, NULL, PHP_MINFO(pdfium), PHP_PDFIUM_VERSION,
+	STANDARD_MODULE_PROPERTIES};
 
 #ifdef COMPILE_DL_PDFIUM
 #ifdef ZTS
