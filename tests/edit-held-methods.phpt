@@ -46,6 +46,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageImage $image
         'Page::drawLine' => fn () => $page->drawLine(0, 0, 1, 1),
         'Page::drawImage' => fn () => $page->drawImage($bitmap, 0, 0),
         'Page::images' => fn () => $page->images(),
+        'Page::fonts' => fn () => $page->fonts(),
         'PageImage::bounds' => fn () => $image->bounds(),
         'PageImage::pixelWidth' => fn () => $image->pixelWidth(),
         'PageImage::pixelHeight' => fn () => $image->pixelHeight(),

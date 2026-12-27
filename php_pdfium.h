@@ -156,6 +156,7 @@ extern zend_class_entry *pdfium_ce_page_x_object;
 extern zend_class_entry *pdfium_ce_page_image;
 extern zend_class_entry *pdfium_ce_color_space;
 extern zend_class_entry *pdfium_ce_image_metadata;
+extern zend_class_entry *pdfium_ce_font;
 extern zend_class_entry *pdfium_ce_form_field;
 extern zend_class_entry *pdfium_ce_form_type;
 extern zend_class_entry *pdfium_ce_form_field_type;
@@ -400,6 +401,8 @@ bool pdfium_annotation_slots_match(void);
 void pdfium_page_xobject_free_obj(zend_object *obj);
 void pdfium_uncreated_throw(const zend_object *obj);
 bool pdfium_image_slots_match(void);
+#define PDFIUM_FORM_MAX_DEPTH 100
+bool pdfium_font_slots_match(void);
 void pdfium_page_image_free_obj(zend_object *obj);
 
 bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
