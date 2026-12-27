@@ -2,8 +2,9 @@
 
 A native PHP extension for fast PDF work, built on Google's [PDFium](https://pdfium.googlesource.com/pdfium/).
 Open, read, search, render, annotate, fill in, split and merge PDFs, with text positions; draw
-text, stamp pages, extract images, put several pages on one sheet or start a new document. Pages
-load on demand, so long documents stay cheap.
+text, lines, rectangles and pictures, stamp pages, extract images, list fonts and named
+destinations, put several pages on one sheet or start a new document. Pages load on demand, so long
+documents stay cheap.
 
 PHP 8.2 to 8.5, NTS and ZTS, on Linux x86_64 and arm64 and macOS arm64.
 

@@ -23,8 +23,9 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
        :php:meth:`Document::nUp`, which return a new one.
    * - :php:class:`Rect`
      - Create it with ``new`` and pass it to :php:meth:`TextPage::textIn`,
-       :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`,
-       :php:meth:`Annotation::setRect` or a box setter such as :php:meth:`Page::setCropBox`.
+       :php:meth:`TextPage::textInEach`, :php:meth:`Page::render`, :php:meth:`Page::drawRect`,
+       :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect` or a box setter such as
+       :php:meth:`Page::setCropBox`.
    * - :php:class:`Quad`
      - Create it with ``new`` and pass it to :php:meth:`Annotation::addQuadPoints` and
        :php:meth:`Annotation::setQuadPoints`.
@@ -35,9 +36,10 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Bitmap`
      - Returned by :php:meth:`Page::render`, :php:meth:`PageImage::bitmap` or
        :php:meth:`PageImage::renderedBitmap`, or decoded with :php:meth:`Bitmap::fromPngString` or
-       :php:meth:`Bitmap::fromJpegString`.
+       :php:meth:`Bitmap::fromJpegString`. Draw one with :php:meth:`Page::drawImage`.
    * - :php:class:`Color`
-     - Create it with ``new`` to pass to :php:meth:`Page::render` or :php:meth:`Page::drawText`,
+     - Create it with ``new`` to pass to :php:meth:`Page::render`, :php:meth:`Page::drawText`,
+       :php:meth:`Page::drawRect` or :php:meth:`Page::drawLine`,
        or read it from text, bookmarks, annotations and form fields.
    * - :php:class:`PageXObject`
      - Copy a page into a document with :php:meth:`PageXObject::fromPage`, then draw it with
@@ -60,10 +62,10 @@ Cloning and serialising:
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
        :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`TextMatch`,
        :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`, :php:class:`Quad`,
-       :php:class:`Destination`, :php:class:`Action`, :php:class:`JavaScript`,
-       :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`, :php:class:`Border`,
-       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption`,
-       :php:class:`FormFieldFlags` and :php:class:`XfaPacket`
+       :php:class:`Destination`, :php:class:`NamedDestination`, :php:class:`Action`,
+       :php:class:`JavaScript`, :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`,
+       :php:class:`Font`, :php:class:`Border`, :php:class:`Signature`, :php:class:`Point`,
+       :php:class:`FormFieldOption`, :php:class:`FormFieldFlags` and :php:class:`XfaPacket`
      - Possible. These classes are read-only.
 
 
@@ -374,6 +376,33 @@ Documents
 
       :rtype: Bookmark[]
       :throws MemoryException: The outline would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: namedDestinations() -> array
+
+      Returns the document's named destinations as :php:class:`NamedDestination` values, in the
+      order PDFium lists them. Returns an empty array when there are none; see :ref:`navigation`.
+
+      .. code-block:: php
+
+         foreach ($doc->namedDestinations() as $named) {
+             echo $named->name, ': ', $named->destination?->pageIndex, "\n";
+         }
+
+      :rtype: NamedDestination[]
+      :throws MemoryException: The names would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: namedDestination(string $name) -> ?Destination
+
+      Returns where a named destination leads, or ``null`` when there is no such name or its page is
+      missing. PDFium does not find every listed name; see :ref:`navigation`.
+
+      :param string $name: The name, as :php:meth:`namedDestinations` lists it.
+      :rtype: ?Destination
+      :throws \\ValueError: The name contains a NUL byte.
+      :throws MemoryException: A non-ASCII name is looked up and a listed name would not fit under
+         ``memory_limit``.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: JavaScript
@@ -934,7 +963,8 @@ Pages
 
    Once its page is deleted, or a failed edit leaves its position unknown, every method throws
    :php:exc:`PdfiumException`; see :ref:`page-editing`. Only one of several ``Page`` objects for a
-   page can edit it with :php:meth:`drawText`, :php:meth:`stamp` or :php:meth:`flatten`; see
+   page can edit it with :php:meth:`drawText`, :php:meth:`drawImage`, :php:meth:`drawRect`,
+   :php:meth:`drawLine`, :php:meth:`stamp` or :php:meth:`flatten`; see
    :ref:`page-copies`.
 
    .. php:method:: index() -> int
@@ -1252,6 +1282,96 @@ Pages
          edit (see :ref:`page-copies`), or PDFium cannot insert the stamped page.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
+   .. php:method:: drawRect(Rect $rect, ?Color $fill = null, ?Color $stroke = null, float $strokeWidth = 1.0, bool $under = false) -> void
+
+      Draws a rectangle over the page's content, or below it. A rectangle of zero width or height is
+      accepted. It does not remove what it covers; see :ref:`page-write-back`.
+
+      :param Rect $rect: The rectangle, in unrotated page points.
+      :param ?Color $fill: Inside colour, or ``null`` for no fill.
+      :param ?Color $stroke: Outline colour, or ``null`` for no outline.
+      :param float $strokeWidth: Outline width in points; finite and greater than ``0``.
+      :param bool $under: Draw it below the existing content.
+      :throws \\ValueError: ``$fill`` and ``$stroke`` are both ``null``; a side of ``$rect`` is
+         unset, not finite or out of order; a side, the width or the height does not fit in a 32-bit
+         float; ``$strokeWidth`` is not finite, not greater than ``0``, does not fit in a 32-bit
+         float, or rounds to ``0`` as one; or a colour has unset or out-of-range components.
+      :throws FormatException: The page's object list cannot be read.
+      :throws MemoryException: PDFium cannot allocate the path object.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
+         (see :ref:`page-copies`), or PDFium cannot draw the rectangle.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: drawLine(float $x1, float $y1, float $x2, float $y2, ?Color $color = null, float $width = 1.0, bool $under = false) -> void
+
+      Draws a straight line from ``($x1, $y1)`` to ``($x2, $y2)`` over the page's content, or
+      below it. It does not remove what it covers; see :ref:`page-write-back`.
+
+      :param float $x1: Horizontal position of the start, in unrotated page points.
+      :param float $y1: Vertical position of the start, in unrotated page points.
+      :param float $x2: Horizontal position of the end, in unrotated page points.
+      :param float $y2: Vertical position of the end, in unrotated page points.
+      :param ?Color $color: Line colour, or ``null`` for black.
+      :param float $width: Line width in points; finite and greater than ``0``.
+      :param bool $under: Draw it below the existing content.
+      :throws \\ValueError: A coordinate is not finite or does not fit in a 32-bit float; ``$width``
+         is not finite, not greater than ``0``, does not fit in a 32-bit float, or rounds to ``0``
+         as one; or ``$color`` has unset or out-of-range components.
+      :throws FormatException: The page's object list cannot be read.
+      :throws MemoryException: PDFium cannot allocate the path object.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
+         (see :ref:`page-copies`), or PDFium cannot draw the line.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: drawImage(Bitmap|string $image, float $x, float $y, ?float $width = null, ?float $height = null, float $rotation = 0.0, bool $under = false) -> void
+
+      Draws an image over the page's content, or below it. ``$image`` is a :php:class:`Bitmap` or
+      a path to a JPEG or PNG file read through PHP streams, so stream wrappers and
+      ``open_basedir`` apply. The image's bottom left corner goes to ``($x, $y)``. JPEG files are
+      embedded without re-encoding; see :ref:`page-write-back`.
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 35 65
+
+         * - ``$width`` and ``$height``
+           - Size on the page
+         * - both ``null``
+           - One image pixel is one point.
+         * - one given
+           - The other keeps the image's pixel ratio.
+         * - both given
+           - The image is stretched to fit.
+
+      .. code-block:: php
+
+         $page->drawImage('/tmp/signature.png', 72, 72, width: 150);
+
+      :param Bitmap|string $image: A bitmap, or the path of a JPEG or PNG file.
+      :param float $x: Horizontal position of the bottom left corner, in unrotated page points.
+      :param float $y: Vertical position of the bottom left corner, in unrotated page points.
+      :param ?float $width: Width in points; finite and greater than ``0``.
+      :param ?float $height: Height in points; finite and greater than ``0``.
+      :param float $rotation: Clockwise rotation about ``($x, $y)`` in degrees; finite.
+      :param bool $under: Draw it below the existing content.
+      :throws \\ValueError: ``$image`` is an empty path or contains a NUL byte; ``$x``, ``$y`` or
+         ``$rotation`` is not finite or does not fit in a 32-bit float; or ``$width``, ``$height``
+         or the side worked out from the pixel ratio is not finite, not greater than ``0``, does not
+         fit in a 32-bit float, or rounds to ``0`` as one.
+      :throws FileException: The file cannot be read, its path is too long, or it is outside
+         ``open_basedir``.
+      :throws FormatException: The file is empty, not a recognised JPEG or PNG, is corrupted, is a
+         JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside ``Bitmap``
+         limits; or the page's object list cannot be read.
+      :throws MemoryException: The file or decoding a PNG does not fit under ``memory_limit``, or
+         PDFium or ``libpng`` runs out of memory.
+      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
+         it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
+         (see :ref:`page-copies`), or PDFium cannot draw the image.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
    .. php:method:: drawText(string $text, float $x, float $y, float $size = 12.0, ?Color $color = null, string $font = 'Helvetica', ?string $fontFile = null, float $rotation = 0.0, bool $invisible = false) -> void
 
       Draws ``$text`` at ``($x, $y)`` in unrotated page points (y upwards). Uses a standard font
@@ -1314,7 +1434,24 @@ Pages
       :rtype: PageImage[]
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened
-         through another ``Page``.
+         through another ``Page`` sharing its copy (see :ref:`page-copies`).
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: fonts() -> array
+
+      Returns the fonts that text on the page uses, including text inside form XObjects (up to 100
+      levels deep), in the order text first uses them. See :ref:`fonts`.
+
+      .. code-block:: php
+
+         foreach ($page->fonts() as $font) {
+             echo $font->baseName, $font->embedded ? '' : ' (substituted)', "\n";
+         }
+
+      :rtype: Font[]
+      :throws MemoryException: The list would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened
+         through another ``Page`` sharing its copy (see :ref:`page-copies`).
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Forms
@@ -1412,8 +1549,8 @@ Pages
       :throws BusyException: ZTS only: another thread is using PDFium.
 
 
-Page images and stamps
-----------------------
+Page images, fonts and stamps
+-----------------------------
 
 .. php:class:: ColorSpace
 
@@ -1452,12 +1589,42 @@ Page images and stamps
       :php:class:`ColorSpace`: colour space family, or ``ColorSpace::Unknown`` when unavailable.
 
 
+.. php:class:: Font
+
+   A font that text on a page uses, from :php:meth:`Page::fonts`: a final, read-only value. See
+   :ref:`fonts`.
+
+   .. php:attr:: baseName
+
+      ``string``: the font's name, usually its PostScript name, with any subset prefix; empty when
+      PDFium gives none.
+
+   .. php:attr:: familyName
+
+      ``string``: the family of the typeface PDFium draws with, which for a font that is not
+      embedded is the substitute's; empty when PDFium gives none.
+
+   .. php:attr:: embedded
+
+      ``bool``: whether the document carries the font. ``true`` for a Type 3 font.
+
+   .. php:attr:: weight
+
+      ``?int``: 400 is normal and 700 bold; ``0`` when PDFium does not know the weight, ``null``
+      when it cannot tell.
+
+   .. php:attr:: flags
+
+      ``?int``: the font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); ``null``
+      when PDFium cannot tell.
+
+
 .. php:class:: PageImage
 
    A read-only handle to an embedded image on a page, from :php:meth:`Page::images`. Keeps its page
-   and document alive. Stays usable after :php:meth:`Page::drawText` and :php:meth:`Page::stamp`,
-   and throws :php:exc:`PdfiumException` once its page is deleted or flattened. See
-   :ref:`page-images`.
+   and document alive. Stays usable after :php:meth:`Page::drawText`, :php:meth:`Page::drawImage`,
+   :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine` and :php:meth:`Page::stamp`, and throws
+   :php:exc:`PdfiumException` once its page is deleted or flattened. See :ref:`page-images`.
 
    .. php:method:: bounds() -> Rect
 
@@ -1939,7 +2106,8 @@ Navigation
 
 .. php:class:: Destination
 
-   Where a bookmark, link or action leads in this document: a final, read-only value.
+   Where a bookmark, link, action or named destination leads in this document: a final, read-only
+   value.
 
    .. php:attr:: pageIndex
 
@@ -1988,6 +2156,19 @@ Navigation
    .. php:attr:: zoom
 
       ``?float``: for ``"XYZ"``, the zoom factor (1 is 100%); ``null`` as for :php:attr:`x`.
+
+
+.. php:class:: NamedDestination
+
+   One entry from :php:meth:`Document::namedDestinations`: a final, read-only value.
+
+   .. php:attr:: name
+
+      ``string``: the name.
+
+   .. php:attr:: destination
+
+      ``?Destination``: where the name leads; ``null`` when its page is missing.
 
 
 .. php:class:: Action
@@ -3276,8 +3457,8 @@ Rendering
 
    A pixel buffer, returned by :php:meth:`Page::render`, :php:meth:`PageImage::bitmap` or
    :php:meth:`PageImage::renderedBitmap`, or decoded with :php:meth:`Bitmap::fromPngString` or
-   :php:meth:`Bitmap::fromJpegString`. Save or
-   encode it as PNG or JPEG, read its raw pixels, and convert between pixel and page coordinates
+   :php:meth:`Bitmap::fromJpegString`. Save or encode it as PNG or JPEG, read its raw pixels, draw
+   it on a page with :php:meth:`Page::drawImage`, and convert between pixel and page coordinates
    with :php:meth:`toPage` and :php:meth:`toPixel`. Dimensions are limited to 1..65,500 per side
    and 100,000,000 pixels total; see :ref:`memory-limit` for decode buffer costs.
 
@@ -3467,8 +3648,8 @@ Geometry and colour
    :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
-   :php:meth:`Page::render`, :php:meth:`Page::addAnnotation`, :php:meth:`Annotation::setRect` or a
-   box setter such as :php:meth:`Page::setCropBox`.
+   :php:meth:`Page::render`, :php:meth:`Page::drawRect`, :php:meth:`Page::addAnnotation`,
+   :php:meth:`Annotation::setRect` or a box setter such as :php:meth:`Page::setCropBox`.
 
    The box setters need ``left`` less than ``right`` and ``bottom`` less than ``top``; the
    constructor also accepts them equal.
@@ -3546,7 +3727,8 @@ Geometry and colour
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color`,
    :php:meth:`Annotation::interiorColor`, :php:meth:`Annotation::fontColor` and
    :php:meth:`FormField::fontColor` return it; create one with ``new`` to pass to
-   :php:meth:`Page::render` or :php:meth:`Page::drawText`.
+   :php:meth:`Page::render`, :php:meth:`Page::drawText`, :php:meth:`Page::drawRect` or
+   :php:meth:`Page::drawLine`.
 
    PDFium converts other colour spaces, such as CMYK, to RGB.
 
@@ -3609,7 +3791,7 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
 
    - when PDFium cannot copy pages, edit pages, write a document, encode a bitmap, flatten a page,
      set the document language, add, delete or change an attachment, change an annotation, or draw
-     text;
+     text, shapes, images or stamps;
    - when :php:meth:`Document::nUp` cannot lay out the pages;
    - when :php:meth:`Document::fromImages` cannot set an image bitmap or matrix, insert the image
      object, or generate page content;
@@ -3624,6 +3806,8 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
      :php:class:`FormField` or :php:class:`PageImage` whose page was deleted or whose position is
      unknown after a failed edit;
    - by a :php:class:`PageImage` once its page is flattened;
+   - by a :php:class:`Page` when another :php:class:`Page` for the same page has uncommitted
+     edits, wrote it back, or flattened it (see :ref:`page-copies`);
    - by an :php:class:`Annotation` once it is removed from its page;
    - by a stale :php:class:`Attachment`, or one from an annotation that was removed, has no file,
      or whose page was deleted;
@@ -3656,14 +3840,15 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    - a page, its text, a page size (:php:meth:`Document::pageSize`), or an attachment entry
      (:php:meth:`Document::attachment`) cannot be loaded;
    - an entry of a page's annotation list is not an annotation;
-   - a page's object list (:php:meth:`Page::stamp`), or a :php:class:`PageImage`'s pixel size,
-     metadata, filters, raw stream data, bitmap or rendered bitmap cannot be read;
+   - a page's object list (:php:meth:`Page::stamp`, :php:meth:`Page::drawImage`,
+     :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`), or a :php:class:`PageImage`'s pixel
+     size, metadata, filters, raw stream data, bitmap or rendered bitmap cannot be read;
    - :php:meth:`Page::drawText` or :php:meth:`Page::measureText` gets a ``$fontFile`` that is empty,
      4 GiB or more, or cannot be loaded as a font;
    - :php:meth:`Bitmap::fromPngString` or :php:meth:`Bitmap::fromJpegString` receives invalid data
      or dimensions outside ``Bitmap`` limits;
-   - :php:meth:`Document::fromImages` receives an empty, unrecognised, invalid or oversized image
-     file;
+   - :php:meth:`Document::fromImages` or :php:meth:`Page::drawImage` receives an empty,
+     unrecognised, invalid or oversized image file;
    - you save, extract from, merge or lay out with ``nUp()`` a document opened with ``lazy: true``
      whose file could not be read in full, insert pages from or into one, copy a page from one with
      :php:meth:`PageXObject::fromPage`, or call ``trailerEnds()`` or ``isLinearized()`` on one.
@@ -3689,8 +3874,8 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    The operation would go over ``memory_limit``. Thrown instead of PHP's fatal out-of-memory error.
    See :ref:`memory-limit`.
 
-   Also thrown when PDFium cannot create a document, a page, a text or form object, or a bitmap
-   wrapper, when ``libpng`` fails to allocate its reader or writer, when a JPEG decode size
+   Also thrown when PDFium cannot create a document, a page, a text, image, path or form object, or
+   a bitmap wrapper, when ``libpng`` fails to allocate its reader or writer, when a JPEG decode size
    overflows, or when the system allocator fails in a :php:class:`FormField` method; raising
    ``memory_limit`` does not help then.
 
@@ -3699,13 +3884,15 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    :php:meth:`Document::insertPages` when it copies pages within one document,
    :php:meth:`Page::render`, :php:meth:`Bitmap::toPng`, :php:meth:`Bitmap::savePng`,
    :php:class:`FormField` methods, :php:meth:`Page::stamp`, :php:meth:`Page::drawText`,
+   :php:meth:`Page::drawImage`, :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`,
    :php:meth:`Bitmap::fromPngString` and :php:meth:`Bitmap::fromJpegString`.
 
 .. php:exception:: BusyException
 
    ZTS PHP only. Another thread is using PDFium, and the call did nothing. Retrying is safe, except
    that :php:meth:`Document::fromFile` has already read the file, :php:meth:`Page::drawText` and
-   :php:meth:`Page::measureText` may already have read ``$fontFile``, and
+   :php:meth:`Page::measureText` may already have read ``$fontFile``,
+   :php:meth:`Page::drawImage` may already have read ``$image``, and
    :php:meth:`Document::fromImages` may already have read one or more streams. See :ref:`threads`.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
