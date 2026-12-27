@@ -404,14 +404,16 @@ void pdfium_page_image_free_obj(zend_object *obj);
 
 bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
 pdfium_page_handle *pdfium_page_edited_copy(pdfium_doc_handle *h, int index);
-bool pdfium_page_edit_refused(const pdfium_page_handle *ph);
-void pdfium_page_edit_refused_throw(const pdfium_page_handle *ph);
 bool pdfium_page_prepare_rewrite(pdfium_page_handle *ph);
 const char *pdfium_object_lost_on_rewrite(FPDF_DOCUMENT doc, FPDF_PAGE page, FPDF_PAGEOBJECT obj);
 bool pdfium_object_colors_to_rgb(FPDF_PAGEOBJECT obj);
 FPDF_PAGE pdfium_page_reload(pdfium_page_handle *ph);
 void pdfium_page_mark_dirty(pdfium_page_handle *ph);
 bool pdfium_page_write_back(pdfium_page_handle *ph);
+bool pdfium_page_edit_enter(pdfium_page_handle *ph);
+bool pdfium_float_arg(double value, uint32_t arg, bool positive);
+void pdfium_clockwise_matrix(double degrees, double scale, double x, double y, FS_MATRIX *out);
+bool pdfium_page_insert(pdfium_page_handle *ph, FPDF_PAGEOBJECT obj, bool under, const char *what);
 bool pdfium_doc_write_back(pdfium_doc_handle *h, const int *indexes, uint32_t n);
 void pdfium_write_back_fail(pdfium_doc_handle *h, const char *of);
 void pdfium_doc_drop_holds(pdfium_doc_handle *h, bool dirty_too);

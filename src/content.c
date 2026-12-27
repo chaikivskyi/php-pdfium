@@ -19,12 +19,12 @@ static bool edited_elsewhere(const pdfium_page_handle *ph)
 	return edited && edited != ph;
 }
 
-bool pdfium_page_edit_refused(const pdfium_page_handle *ph)
+static bool page_edit_refused(const pdfium_page_handle *ph)
 {
 	return ph->outdated || edited_elsewhere(ph);
 }
 
-void pdfium_page_edit_refused_throw(const pdfium_page_handle *ph)
+static void page_edit_refused_throw(const pdfium_page_handle *ph)
 {
 	if (ph->outdated) {
 		zend_throw_exception_ex(pdfium_ce_exception, 0,
@@ -46,11 +46,24 @@ static void page_outdate_others(pdfium_page_handle *ph)
 	}
 }
 
+bool pdfium_page_edit_enter(pdfium_page_handle *ph)
+{
+	if (!pdfium_page_usable(ph) || !pdfium_enter() || !pdfium_page_check_unreplaced(ph)) {
+		return false;
+	}
+	if (page_edit_refused(ph)) {
+		pdfium_leave();
+		page_edit_refused_throw(ph);
+		return false;
+	}
+	return true;
+}
+
 bool pdfium_page_prepare_rewrite(pdfium_page_handle *ph)
 {
-	if (pdfium_page_edit_refused(ph)) {
+	if (page_edit_refused(ph)) {
 		pdfium_leave();
-		pdfium_page_edit_refused_throw(ph);
+		page_edit_refused_throw(ph);
 		return false;
 	}
 	if (!pdfium_page_write_back(ph)) {

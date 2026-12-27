@@ -41,6 +41,8 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageImage $image
         'Page::stamp' => fn () => $page->stamp($stamp),
         'Page::drawText' => fn () => $page->drawText('A', 0, 0),
         'Page::measureText' => fn () => $page->measureText('A'),
+        'Page::drawRect' => fn () => $page->drawRect($rect, new Pdfium\Color(0, 0, 0)),
+        'Page::drawLine' => fn () => $page->drawLine(0, 0, 1, 1),
         'Page::images' => fn () => $page->images(),
         'PageImage::bounds' => fn () => $image->bounds(),
         'PageImage::pixelWidth' => fn () => $image->pixelWidth(),

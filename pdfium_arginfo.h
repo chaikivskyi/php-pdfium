@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 7aed12bdcd727be9888c41662f1fc91d95106b52 */
+ * Stub hash: 8c21d58ddb8f74a733a66ee2e3d6af055b19dfb6 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -343,6 +343,24 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_measureText, 0
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, size, IS_DOUBLE, 0, "12.0")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, font, IS_STRING, 0, "\'Helvetica\'")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fontFile, IS_STRING, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_drawRect, 0, 1, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, fill, Pdfium\\Color, 1, "null")
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, stroke, Pdfium\\Color, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, strokeWidth, IS_DOUBLE, 0, "1.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, under, _IS_BOOL, 0, "false")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_Page_drawLine, 0, 4, IS_VOID, 0)
+	ZEND_ARG_TYPE_INFO(0, x1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y1, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, x2, IS_DOUBLE, 0)
+	ZEND_ARG_TYPE_INFO(0, y2, IS_DOUBLE, 0)
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, color, Pdfium\\Color, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, width, IS_DOUBLE, 0, "1.0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, under, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Page_images arginfo_class_Pdfium_Document_trailerEnds
@@ -760,6 +778,8 @@ ZEND_METHOD(Pdfium_Page, flatten);
 ZEND_METHOD(Pdfium_Page, stamp);
 ZEND_METHOD(Pdfium_Page, drawText);
 ZEND_METHOD(Pdfium_Page, measureText);
+ZEND_METHOD(Pdfium_Page, drawRect);
+ZEND_METHOD(Pdfium_Page, drawLine);
 ZEND_METHOD(Pdfium_Page, images);
 ZEND_METHOD(Pdfium_Annotation, __construct);
 ZEND_METHOD(Pdfium_Annotation, index);
@@ -1067,6 +1087,8 @@ static const zend_function_entry class_Pdfium_Page_methods[] = {
 	ZEND_ME(Pdfium_Page, stamp, arginfo_class_Pdfium_Page_stamp, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, drawText, arginfo_class_Pdfium_Page_drawText, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, measureText, arginfo_class_Pdfium_Page_measureText, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, drawRect, arginfo_class_Pdfium_Page_drawRect, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_Page, drawLine, arginfo_class_Pdfium_Page_drawLine, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_Page, images, arginfo_class_Pdfium_Page_images, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };

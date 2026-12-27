@@ -1564,6 +1564,54 @@ final class Page
     ): float {}
 
     /**
+     * Draws $rect, given in unrotated page points, over the page's content or, with $under, below
+     * it. $fill paints its inside and $stroke its outline, $strokeWidth points wide. A rectangle of
+     * zero width or height is accepted. Content it covers stays in the file.
+     *
+     * @throws \ValueError when $fill and $stroke are both null, a side of $rect is unset, not
+     *         finite or out of order, a side, the width or the height does not fit in a 32-bit
+     *         float, $strokeWidth is not finite, not greater than 0, does not fit in a 32-bit
+     *         float, or rounds to 0 as one, or a colour has unset or out-of-range components
+     * @throws FormatException when the page's object list cannot be read
+     * @throws MemoryException when PDFium cannot allocate the path object
+     * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
+     *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
+     *         draw the rectangle
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function drawRect(
+        Rect $rect,
+        ?Color $fill = null,
+        ?Color $stroke = null,
+        float $strokeWidth = 1.0,
+        bool $under = false,
+    ): void {}
+
+    /**
+     * Draws a straight line from ($x1, $y1) to ($x2, $y2), given in unrotated page points, over the
+     * page's content or, with $under, below it. A null $color is black.
+     *
+     * @throws \ValueError when a coordinate is not finite or does not fit in a 32-bit float, $width
+     *         is not finite, not greater than 0, does not fit in a 32-bit float, or rounds to 0 as
+     *         one, or $color has unset or out-of-range components
+     * @throws FormatException when the page's object list cannot be read
+     * @throws MemoryException when PDFium cannot allocate the path object
+     * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
+     *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
+     *         draw the line
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function drawLine(
+        float $x1,
+        float $y1,
+        float $x2,
+        float $y2,
+        ?Color $color = null,
+        float $width = 1.0,
+        bool $under = false,
+    ): void {}
+
+    /**
      * Every image object on the page, including images inside form XObjects (up to 100 levels
      * deep), in drawing order.
      *
