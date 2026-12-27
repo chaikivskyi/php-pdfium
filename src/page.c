@@ -4,7 +4,6 @@
 
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
-#include <fpdf_text.h>
 #include "zend_exceptions.h"
 #include "zend_strtod.h"
 
@@ -125,43 +124,6 @@ ZEND_METHOD(Pdfium_Page, rotation)
 
 	pdfium_leave();
 	RETURN_LONG(rotation * 90);
-}
-
-ZEND_METHOD(Pdfium_Page, text)
-{
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
-	FPDF_TEXTPAGE tp;
-	int count, got;
-	unsigned short *buf;
-
-	ZEND_PARSE_PARAMETERS_NONE();
-	if (!pdfium_page_enter(ZEND_THIS)) {
-		RETURN_THROWS();
-	}
-	tp = FPDFText_LoadPage(ph->page);
-	if (!tp) {
-		pdfium_leave();
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot load page text", 0);
-		RETURN_THROWS();
-	}
-	count = FPDFText_CountChars(tp);
-	if (count <= 0) {
-		FPDFText_ClosePage(tp);
-		pdfium_leave();
-		RETURN_EMPTY_STRING();
-	}
-	if (!pdfium_memory_fits((size_t) count * 8)) {
-		FPDFText_ClosePage(tp);
-		pdfium_leave();
-		zend_throw_exception(pdfium_ce_memory_exception, "Page text needs more memory than memory_limit leaves", 0);
-		RETURN_THROWS();
-	}
-	buf = safe_emalloc((size_t) count + 1, sizeof(*buf), 0);
-	got = FPDFText_GetText(tp, 0, count, buf);
-	FPDFText_ClosePage(tp);
-	pdfium_leave();
-	RETVAL_STR(pdfium_utf16le_to_utf8(buf, got > 0 ? (size_t) got - 1 : 0));
-	efree(buf);
 }
 
 zend_object *pdfium_page_new(pdfium_doc_handle *h)

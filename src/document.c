@@ -313,6 +313,36 @@ ZEND_METHOD(Pdfium_Document, permissions)
 	permissions_get(INTERNAL_FUNCTION_PARAM_PASSTHRU, FPDF_GetDocUserPermissions);
 }
 
+bool pdfium_page_index_enter(FPDF_DOCUMENT doc, zend_long index, int *count)
+{
+	if (!pdfium_enter()) {
+		return false;
+	}
+	int pages = FPDF_GetPageCount(doc);
+
+	if (count) {
+		*count = pages;
+	}
+	if (index >= 0 && index < pages) {
+		return true;
+	}
+	pdfium_leave();
+	pdfium_index_error(1, pages, "a page index", "the document has no pages");
+	return false;
+}
+
+bool pdfium_page_size_args(const double *size, float *sides)
+{
+	for (uint32_t k = 0; k < 2; k++) {
+		sides[k] = pdfium_float_side(size[k]);
+		if (!zend_finite(size[k]) || sides[k] <= 0) {
+			zend_argument_value_error(k + 1, "must be finite and greater than 0");
+			return false;
+		}
+	}
+	return true;
+}
+
 ZEND_METHOD(Pdfium_Document, page)
 {
 	zend_long index;
@@ -328,11 +358,7 @@ ZEND_METHOD(Pdfium_Document, page)
 		RETURN_OBJ(obj);
 	}
 	if (!EG(exception)) {
-		if (page_count == 0) {
-			zend_argument_value_error(1, "must be a page index, but the document has no pages");
-		} else {
-			zend_argument_value_error(1, "must be between 0 and %d", page_count - 1);
-		}
+		pdfium_index_error(1, page_count, "a page index", "the document has no pages");
 	}
 	RETURN_THROWS();
 }
