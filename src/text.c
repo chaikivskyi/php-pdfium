@@ -10,14 +10,13 @@
 #include <fpdf_searchex.h>
 #include "zend_exceptions.h"
 #include <limits.h>
-#include "unicode_tables.h"
 
 #define CHAR_BYTES 1024
 #define CHAR_MIN_BYTES 512
+#define FONT_BYTES 1024
 #define SPAN_BYTES 512
 #define RECT_BYTES 160
 #define ANGLE_STEPS 1e4
-#define POINTS_KEPT 256
 
 enum {
 	CHAR_TEXT,
@@ -38,22 +37,11 @@ enum {
 };
 enum { MATCH_INDEX, MATCH_LENGTH, MATCH_TEXT, MATCH_RECTS };
 enum { WEB_LINK_URL, WEB_LINK_INDEX, WEB_LINK_LENGTH, WEB_LINK_RECTS };
-enum { RANGE_FIRST, RANGE_LAST, RANGE_DELTA, RANGE_STEP };
-
-typedef struct {
-	unsigned char key[sizeof(FS_MATRIX)];
-	zend_object *obj;
-} object_run;
-
-typedef struct {
-	uint32_t bits[POINTS_KEPT];
-	double points[POINTS_KEPT];
-} points_run;
 
 typedef struct {
 	FPDF_TEXTPAGE tp;
 	int chars, text, chr, length;
-} text_run;
+} index_span;
 
 typedef struct {
 	double line;
@@ -200,24 +188,24 @@ float pdfium_float_side(double value)
 	return value > FLT_MAX ? FLT_MAX : value < -FLT_MAX ? -FLT_MAX : (float) value;
 }
 
-static double points_of(points_run *run, float value)
+double pdfium_points_cached(pdfium_points_cache *cache, float value)
 {
 	uint32_t bits;
 
-	if (!run) {
+	if (!cache) {
 		return pdfium_points(value);
 	}
 	memcpy(&bits, &value, sizeof(bits));
 	uint32_t at = (bits * 2654435761u) >> 24;
 
-	if (run->bits[at] != bits) {
-		run->bits[at] = bits;
-		run->points[at] = pdfium_points(value);
+	if (cache->bits[at] != bits) {
+		cache->bits[at] = bits;
+		cache->points[at] = pdfium_points(value);
 	}
-	return run->points[at];
+	return cache->points[at];
 }
 
-static void rect_init(zval *zv, points_run *run, double x1, double y1, double x2, double y2)
+void pdfium_rect_init_cached(zval *zv, pdfium_points_cache *cache, double x1, double y1, double x2, double y2)
 {
 	float fx1 = pdfium_float_side(x1), fy1 = pdfium_float_side(y1), fx2 = pdfium_float_side(x2),
 		  fy2 = pdfium_float_side(y2);
@@ -225,18 +213,18 @@ static void rect_init(zval *zv, points_run *run, double x1, double y1, double x2
 	object_init_ex(zv, pdfium_ce_rect);
 	zend_object *obj = Z_OBJ_P(zv);
 
-	ZVAL_DOUBLE(pdfium_slot(obj, RECT_LEFT), points_of(run, MIN(fx1, fx2)));
-	ZVAL_DOUBLE(pdfium_slot(obj, RECT_BOTTOM), points_of(run, MIN(fy1, fy2)));
-	ZVAL_DOUBLE(pdfium_slot(obj, RECT_RIGHT), points_of(run, MAX(fx1, fx2)));
-	ZVAL_DOUBLE(pdfium_slot(obj, RECT_TOP), points_of(run, MAX(fy1, fy2)));
+	ZVAL_DOUBLE(pdfium_slot(obj, RECT_LEFT), pdfium_points_cached(cache, MIN(fx1, fx2)));
+	ZVAL_DOUBLE(pdfium_slot(obj, RECT_BOTTOM), pdfium_points_cached(cache, MIN(fy1, fy2)));
+	ZVAL_DOUBLE(pdfium_slot(obj, RECT_RIGHT), pdfium_points_cached(cache, MAX(fx1, fx2)));
+	ZVAL_DOUBLE(pdfium_slot(obj, RECT_TOP), pdfium_points_cached(cache, MAX(fy1, fy2)));
 }
 
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2)
 {
-	rect_init(zv, NULL, x1, y1, x2, y2);
+	pdfium_rect_init_cached(zv, NULL, x1, y1, x2, y2);
 }
 
-static bool joined_hyphen(FPDF_TEXTPAGE tp, int c)
+bool pdfium_char_hyphen(FPDF_TEXTPAGE tp, int c)
 {
 	return c >= 0 && FPDFText_IsHyphen(tp, c) == 1;
 }
@@ -256,34 +244,6 @@ static unsigned int code_point(unsigned int prev, unsigned int u, unsigned int n
 		return 0;
 	}
 	return u;
-}
-
-static bool run_reuse(zval *zv, const object_run *run, const void *key, size_t size)
-{
-	if (!run->obj || memcmp(run->key, key, size)) {
-		return false;
-	}
-	ZVAL_OBJ_COPY(zv, run->obj);
-	return true;
-}
-
-static void run_keep(zval *zv, object_run *run, const void *key, size_t size)
-{
-	memcpy(run->key, key, size);
-	run->obj = Z_OBJ_P(zv);
-}
-
-static void color_set(zval *zv, object_run *run, FPDF_BOOL got, const unsigned int *rgba)
-{
-	if (!got) {
-		ZVAL_NULL(zv);
-		return;
-	}
-	if (run_reuse(zv, run, rgba, 4 * sizeof(*rgba))) {
-		return;
-	}
-	pdfium_color_init_clamped(zv, rgba);
-	run_keep(zv, run, rgba, 4 * sizeof(*rgba));
 }
 
 static void char_text(zval *zv, unsigned int cp)
@@ -315,64 +275,64 @@ static zend_string *units_to_utf8(unsigned short *units, size_t count)
 	return pdfium_utf16le_to_utf8(units, kept);
 }
 
-static bool run_holds(const text_run *run, int length)
+static bool span_holds(const index_span *span, int length)
 {
-	return FPDFText_GetTextIndexFromCharIndex(run->tp, run->chr + length - 1) == run->text + length - 1;
+	return FPDFText_GetTextIndexFromCharIndex(span->tp, span->chr + length - 1) == span->text + length - 1;
 }
 
-static bool run_next(text_run *run)
+static bool span_next(index_span *span)
 {
-	run->text += run->length;
-	run->length = 0;
-	run->chr = FPDFText_GetCharIndexFromTextIndex(run->tp, run->text);
-	if (run->chr < 0 || run->chr >= run->chars) {
-		run->chr = run->chars;
+	span->text += span->length;
+	span->length = 0;
+	span->chr = FPDFText_GetCharIndexFromTextIndex(span->tp, span->text);
+	if (span->chr < 0 || span->chr >= span->chars) {
+		span->chr = span->chars;
 		return false;
 	}
-	int low = 1, high = run->chars - run->chr;
+	int low = 1, high = span->chars - span->chr;
 
-	if (run_holds(run, high)) {
+	if (span_holds(span, high)) {
 		low = high;
 	}
 	while (high - low > 1) {
 		int middle = low + (high - low) / 2;
 
-		if (run_holds(run, middle)) {
+		if (span_holds(span, middle)) {
 			low = middle;
 		} else {
 			high = middle;
 		}
 	}
-	run->length = low;
+	span->length = low;
 	return true;
 }
 
-static bool in_text(text_run *run, int chr)
+static bool in_text(index_span *span, int chr)
 {
-	while (chr >= run->chr + run->length && run_next(run)) {
+	while (chr >= span->chr + span->length && span_next(span)) {
 	}
-	return chr >= run->chr && chr < run->chr + run->length;
+	return chr >= span->chr && chr < span->chr + span->length;
 }
 
-static int char_at(text_run *run, int text)
+static int char_at(index_span *span, int text)
 {
-	if (text < run->text) {
-		run->text = run->chr = run->length = 0;
+	if (text < span->text) {
+		span->text = span->chr = span->length = 0;
 	}
-	while (text >= run->text + run->length) {
-		if (!run_next(run)) {
+	while (text >= span->text + span->length) {
+		if (!span_next(span)) {
 			return -1;
 		}
 	}
-	return run->chr + text - run->text;
+	return span->chr + text - span->text;
 }
 
 static void mark_text_hyphens(FPDF_TEXTPAGE tp, int chars, unsigned short *units, size_t count)
 {
-	text_run run = {.tp = tp, .chars = chars};
+	index_span span = {.tp = tp, .chars = chars};
 
 	for (size_t at = 0; at < count; at++) {
-		if (units[at] == PDFIUM_UNMAPPED_MARK && joined_hyphen(tp, char_at(&run, (int) at))) {
+		if (units[at] == PDFIUM_UNMAPPED_MARK && pdfium_char_hyphen(tp, char_at(&span, (int) at))) {
 			units[at] = '-';
 		}
 	}
@@ -402,7 +362,7 @@ static void rects_set(zval *zv, FPDF_TEXTPAGE tp, FPDF_PAGELINK links, int link,
 		} else {
 			FPDFText_GetRect(tp, r, &left, &top, &right, &bottom);
 		}
-		rect_init(&rect, NULL, left, bottom, right, top);
+		pdfium_rect_init(&rect, left, bottom, right, top);
 		add_next_index_zval(zv, &rect);
 	}
 }
@@ -563,13 +523,73 @@ static const char *text_of(FPDF_TEXTPAGE tp, zval *return_value)
 	return NULL;
 }
 
+double pdfium_char_angle(FPDF_TEXTPAGE tp, int i)
+{
+	float radians = FPDFText_GetCharAngle(tp, i);
+	double steps = radians < 0 ? 0 : (360.0 - radians * 180.0 / M_PI) * ANGLE_STEPS;
+
+	return steps < 1 || steps > 360.0 * ANGLE_STEPS - 1 ? 0 : round(steps) / ANGLE_STEPS;
+}
+
+bool pdfium_char_font_read(pdfium_font_cache *cache, FPDF_TEXTPAGE tp, int i, pdfium_char_font *font)
+{
+	int flags = 0;
+	unsigned long len = FPDFText_GetFontInfo(tp, i, cache->buf, cache->cap, &flags);
+
+	if (len > cache->cap) {
+		if (!pdfium_memory_fits(FONT_BYTES + len)) {
+			return false;
+		}
+		cache->cap = len;
+		cache->buf = erealloc(cache->buf, len);
+		len = FPDFText_GetFontInfo(tp, i, cache->buf, len, &flags);
+	}
+	if (len > 1 &&
+		(!cache->name || ZSTR_LEN(cache->name) != len - 1 || memcmp(ZSTR_VAL(cache->name), cache->buf, len - 1))) {
+		if (!pdfium_memory_fits(FONT_BYTES + len)) {
+			return false;
+		}
+		if (cache->name) {
+			zend_string_release(cache->name);
+		}
+		cache->name = zend_string_init(cache->buf, len - 1, 0);
+	}
+	font->name = len > 1 ? cache->name : NULL;
+	font->weight = MAX(FPDFText_GetFontWeight(tp, i), 0);
+	font->flags = (uint32_t) flags;
+	return true;
+}
+
+void pdfium_char_font_init(zval *name, zval *weight, zval *flags, const pdfium_char_font *font)
+{
+	if (font->name) {
+		ZVAL_STR_COPY(name, font->name);
+	} else {
+		ZVAL_NULL(name);
+	}
+	if (font->weight) {
+		ZVAL_LONG(weight, font->weight);
+	} else {
+		ZVAL_NULL(weight);
+	}
+	ZVAL_LONG(flags, font->flags);
+}
+
+void pdfium_font_cache_free(pdfium_font_cache *cache)
+{
+	if (cache->name) {
+		zend_string_release(cache->name);
+	}
+	if (cache->buf) {
+		efree(cache->buf);
+	}
+}
+
 static const char *chars_of(FPDF_TEXTPAGE tp, int from, int to, zval *return_value)
 {
-	zend_string *font = NULL;
-	object_run fill = {0}, stroke = {0};
-	points_run points = {0};
-	char *name = NULL;
-	unsigned long cap = 0;
+	pdfium_font_cache fonts = {0};
+	pdfium_color_cache fill = {0}, stroke = {0};
+	pdfium_points_cache points = {0};
 	bool oom = false;
 	int count = FPDFText_CountChars(tp);
 
@@ -586,90 +606,52 @@ static const char *chars_of(FPDF_TEXTPAGE tp, int from, int to, zval *return_val
 		FS_RECTF loose = {0};
 		unsigned int rgba[4];
 		FPDF_BOOL got;
-		int flags = 0;
+		pdfium_char_font font;
 		zval zc;
 
-		if (!pdfium_memory_fits(CHAR_BYTES + cap)) {
+		if (!pdfium_memory_fits(CHAR_BYTES) || !pdfium_char_font_read(&fonts, tp, i, &font)) {
 			oom = true;
 			break;
-		}
-
-		unsigned long len = FPDFText_GetFontInfo(tp, i, name, cap, &flags);
-
-		if (len > cap) {
-			if (!pdfium_memory_fits(CHAR_BYTES + len)) {
-				oom = true;
-				break;
-			}
-			cap = len;
-			name = erealloc(name, cap);
-			len = FPDFText_GetFontInfo(tp, i, name, cap, &flags);
 		}
 		object_init_ex(&zc, pdfium_ce_char);
 		zend_object *c = Z_OBJ(zc);
 
-		bool hyphen = joined_hyphen(tp, i);
+		bool hyphen = pdfium_char_hyphen(tp, i);
 		unsigned int next = i + 1 < count ? FPDFText_GetUnicode(tp, i + 1) : 0;
 
 		char_text(pdfium_slot(c, CHAR_TEXT), code_point(prev, unit, next, hyphen));
 		prev = unit;
 		unit = next;
 		FPDFText_GetCharBox(tp, i, &left, &right, &bottom, &top);
-		rect_init(pdfium_slot(c, CHAR_BOX), &points, left, bottom, right, top);
+		pdfium_rect_init_cached(pdfium_slot(c, CHAR_BOX), &points, left, bottom, right, top);
 		FPDFText_GetLooseCharBox(tp, i, &loose);
-		rect_init(pdfium_slot(c, CHAR_LOOSE_BOX), &points, loose.left, loose.bottom, loose.right, loose.top);
+		pdfium_rect_init_cached(pdfium_slot(c, CHAR_LOOSE_BOX), &points, loose.left, loose.bottom, loose.right,
+			loose.top);
 		FPDFText_GetCharOrigin(tp, i, &x, &y);
-		ZVAL_DOUBLE(pdfium_slot(c, CHAR_X), points_of(&points, (float) x));
-		ZVAL_DOUBLE(pdfium_slot(c, CHAR_Y), points_of(&points, (float) y));
-		ZVAL_DOUBLE(pdfium_slot(c, CHAR_FONT_SIZE), points_of(&points, (float) FPDFText_GetFontSize(tp, i)));
-		if (len > 1) {
-			if (!font || ZSTR_LEN(font) != len - 1 || memcmp(ZSTR_VAL(font), name, len - 1)) {
-				if (font) {
-					zend_string_release(font);
-				}
-				font = zend_string_init(name, len - 1, 0);
-			}
-			ZVAL_STR_COPY(pdfium_slot(c, CHAR_FONT_NAME), font);
-		} else {
-			ZVAL_NULL(pdfium_slot(c, CHAR_FONT_NAME));
-		}
-
-		int weight = FPDFText_GetFontWeight(tp, i);
-
-		if (weight <= 0) {
-			ZVAL_NULL(pdfium_slot(c, CHAR_FONT_WEIGHT));
-		} else {
-			ZVAL_LONG(pdfium_slot(c, CHAR_FONT_WEIGHT), weight);
-		}
-		ZVAL_LONG(pdfium_slot(c, CHAR_FONT_FLAGS), (uint32_t) flags);
+		ZVAL_DOUBLE(pdfium_slot(c, CHAR_X), pdfium_points_cached(&points, (float) x));
+		ZVAL_DOUBLE(pdfium_slot(c, CHAR_Y), pdfium_points_cached(&points, (float) y));
+		ZVAL_DOUBLE(pdfium_slot(c, CHAR_FONT_SIZE), pdfium_points_cached(&points, (float) FPDFText_GetFontSize(tp, i)));
+		pdfium_char_font_init(pdfium_slot(c, CHAR_FONT_NAME), pdfium_slot(c, CHAR_FONT_WEIGHT),
+			pdfium_slot(c, CHAR_FONT_FLAGS), &font);
 		got = FPDFText_GetFillColor(tp, i, &rgba[0], &rgba[1], &rgba[2], &rgba[3]);
-		color_set(pdfium_slot(c, CHAR_FILL_COLOR), &fill, got, rgba);
+		pdfium_color_init_cached(pdfium_slot(c, CHAR_FILL_COLOR), &fill, got, rgba);
 		got = FPDFText_GetStrokeColor(tp, i, &rgba[0], &rgba[1], &rgba[2], &rgba[3]);
-		color_set(pdfium_slot(c, CHAR_STROKE_COLOR), &stroke, got, rgba);
+		pdfium_color_init_cached(pdfium_slot(c, CHAR_STROKE_COLOR), &stroke, got, rgba);
 
-		float radians = FPDFText_GetCharAngle(tp, i);
-		double steps = radians < 0 ? 0 : (360.0 - radians * 180.0 / M_PI) * ANGLE_STEPS;
-
-		ZVAL_DOUBLE(pdfium_slot(c, CHAR_ANGLE),
-			steps < 1 || steps > 360.0 * ANGLE_STEPS - 1 ? 0 : round(steps) / ANGLE_STEPS);
+		ZVAL_DOUBLE(pdfium_slot(c, CHAR_ANGLE), pdfium_char_angle(tp, i));
 		ZVAL_BOOL(pdfium_slot(c, CHAR_GENERATED), FPDFText_IsGenerated(tp, i) == 1);
 		ZVAL_BOOL(pdfium_slot(c, CHAR_HYPHEN), hyphen);
 		ZVAL_BOOL(pdfium_slot(c, CHAR_UNICODE_MAP_ERROR), FPDFText_HasUnicodeMapError(tp, i) == 1);
 		add_next_index_zval(return_value, &zc);
 	}
-	if (font) {
-		zend_string_release(font);
-	}
-	if (name) {
-		efree(name);
-	}
+	pdfium_font_cache_free(&fonts);
 	return oom ? "reading the page characters" : NULL;
 }
 
 static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
 {
 	placed_char *chars = safe_emalloc((size_t) count, sizeof(*chars), 0);
-	text_run run = {.tp = tp, .chars = count};
+	index_span span = {.tp = tp, .chars = count};
 
 	for (int c = 0; c < count; c++) {
 		double left = 0, right = 0, bottom = 0, top = 0, x = 0, y = 0;
@@ -687,9 +669,9 @@ static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
 		}
 		FPDFText_GetCharOrigin(tp, c, &x, &y);
 		pc->line = y;
-		if (joined_hyphen(tp, c)) {
+		if (pdfium_char_hyphen(tp, c)) {
 			pc->unit = '-';
-		} else if (unit && unit < PDFIUM_UNMAPPED_MARK && in_text(&run, c)) {
+		} else if (unit && unit < PDFIUM_UNMAPPED_MARK && in_text(&span, c)) {
 			pc->unit = (unsigned short) unit;
 		}
 	}
@@ -771,25 +753,6 @@ static bool gap_unit(unsigned int unit)
 	return unit == ' ' || unit == '\n' || unit == '\r' || unit == 0xA0;
 }
 
-static bool word_point(unsigned int point)
-{
-	size_t count = sizeof(pdfium_word) / sizeof(*pdfium_word), low = 0, high = count;
-
-	if (point < 0x80) {
-		return (point >= '0' && point <= '9') || (point >= 'a' && point <= 'z') || (point >= 'A' && point <= 'Z');
-	}
-	while (low < high) {
-		size_t middle = (low + high) / 2;
-
-		if (point > pdfium_word[middle][RANGE_LAST]) {
-			low = middle + 1;
-		} else {
-			high = middle;
-		}
-	}
-	return low < count && point >= pdfium_word[low][RANGE_FIRST];
-}
-
 static unsigned int point_before(const unsigned short *units, size_t at)
 {
 	if (at > 1 && pdfium_low_surrogate(units[at - 1]) && pdfium_high_surrogate(units[at - 2])) {
@@ -804,29 +767,6 @@ static unsigned int point_at(const unsigned short *units, size_t size, size_t at
 		return pdfium_surrogate_pair(units[at], units[at + 1]);
 	}
 	return units[at];
-}
-
-static unsigned short fold_unit(unsigned short unit)
-{
-	if (unit < 0x80) {
-		return unit >= 'A' && unit <= 'Z' ? unit + ('a' - 'A') : unit;
-	}
-	size_t count = sizeof(pdfium_casefold) / sizeof(*pdfium_casefold), low = 0, high = count;
-
-	while (low < high) {
-		size_t middle = (low + high) / 2;
-
-		if (unit > pdfium_casefold[middle][RANGE_LAST]) {
-			low = middle + 1;
-		} else {
-			high = middle;
-		}
-	}
-	if (low == count || unit < pdfium_casefold[low][RANGE_FIRST] ||
-		(unit - pdfium_casefold[low][RANGE_FIRST]) % pdfium_casefold[low][RANGE_STEP]) {
-		return unit;
-	}
-	return (unsigned short) (unit + pdfium_casefold[low][RANGE_DELTA]);
 }
 
 static size_t pack_units(const unsigned short *from, size_t size, unsigned short *to, int *first, bool exact)
@@ -844,7 +784,7 @@ static size_t pack_units(const unsigned short *from, size_t size, unsigned short
 		if (first) {
 			first[kept] = (int) i;
 		}
-		to[kept++] = gap ? ' ' : exact ? from[i] : fold_unit(from[i]);
+		to[kept++] = gap ? ' ' : exact ? from[i] : pdfium_fold_unit(from[i]);
 	}
 	return kept;
 }
@@ -868,8 +808,8 @@ static size_t *needle_links(const unsigned short *needle, size_t length)
 
 static bool whole_word(const unsigned short *units, size_t size, size_t from, size_t end)
 {
-	return !(from && word_point(point_before(units, from)) && word_point(point_at(units, size, from))) &&
-		!(end < size && word_point(point_at(units, size, end)) && word_point(point_before(units, end)));
+	return !(from && pdfium_word_point(point_before(units, from)) && pdfium_word_point(point_at(units, size, from))) &&
+		!(end < size && pdfium_word_point(point_at(units, size, end)) && pdfium_word_point(point_before(units, end)));
 }
 
 static size_t unit_end(const unsigned short *text, size_t size, size_t at)
@@ -925,7 +865,7 @@ static const char *search_of(FPDF_TEXTPAGE tp, unsigned short *needle, size_t le
 	unsigned short *text = safe_emalloc((size_t) count + 1, 2 * sizeof(*text), 0), *units = text + count + 1;
 	int *first = safe_emalloc((size_t) count + 1, sizeof(*first), 0);
 	size_t size = units_got(FPDFText_GetText(tp, 0, count, text));
-	text_run run = {.tp = tp, .chars = count};
+	index_span span = {.tp = tp, .chars = count};
 
 	mark_text_hyphens(tp, count, text, size);
 
@@ -949,8 +889,8 @@ static const char *search_of(FPDF_TEXTPAGE tp, unsigned short *needle, size_t le
 			continue;
 		}
 		size_t end = unit_end(text, size, (size_t) first[i]);
-		int index = char_at(&run, first[from]);
-		int last = char_at(&run, (int) end - 1);
+		int index = char_at(&span, first[from]);
+		int last = char_at(&span, (int) end - 1);
 
 		fits = match_append(tp, index, last - index + 1, text + first[from], end - (size_t) first[from], return_value);
 		next = overlapping ? 0 : i + 1;
@@ -1074,6 +1014,15 @@ ZEND_METHOD(Pdfium_TextPage, chars)
 	int to = rest || length > count - start ? count : (int) (start + length);
 
 	pdfium_leave_or_throw(return_value, chars_of(tp, (int) start, to, return_value));
+}
+
+ZEND_METHOD(Pdfium_TextPage, runs)
+{
+	ZEND_PARSE_PARAMETERS_NONE();
+	if (!text_page_live(ZEND_THIS) || !pdfium_enter()) {
+		RETURN_THROWS();
+	}
+	pdfium_leave_or_throw(return_value, pdfium_text_runs(this_text_page(ZEND_THIS), return_value));
 }
 
 bool pdfium_rect_sides(const zval *zr, double *sides)

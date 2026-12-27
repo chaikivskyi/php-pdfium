@@ -887,6 +887,58 @@ final readonly class Char
 }
 
 /**
+ * Neighbouring characters drawn alike on one line, as TextPage::runs() returns them.
+ */
+final readonly class TextRun
+{
+    /**
+     * The run as UTF-8, without control characters or characters PDFium cannot map to Unicode.
+     */
+    public string $text;
+    /**
+     * The index in TextPage::chars() of the first character.
+     */
+    public int $index;
+    /**
+     * How many characters it covers, counted as in TextPage::chars().
+     */
+    public int $length;
+    /**
+     * The bounds of the ink of all its glyphs.
+     */
+    public Rect $box;
+    /**
+     * The bounds of the whole cells of all its glyphs.
+     */
+    public Rect $looseBox;
+    /**
+     * The x coordinate of the first glyph's origin.
+     */
+    public float $x;
+    /**
+     * The y coordinate of the baseline at the first glyph.
+     */
+    public float $y;
+    public float $fontSize;
+    public ?string $fontName;
+    public ?int $fontWeight;
+    /**
+     * The PDF font descriptor flags (PDF 1.7, 9.8.2); 0 when unknown.
+     */
+    public int $fontFlags;
+    /**
+     * The colour the glyphs are filled with; null when PDFium cannot tell.
+     */
+    public ?Color $fillColor;
+    /**
+     * Counter-clockwise rotation in degrees, from 0 up to 360, rounded to four decimal places.
+     */
+    public float $angle;
+
+    private function __construct() {}
+}
+
+/**
  * One match of TextPage::search().
  */
 final readonly class TextMatch
@@ -2546,7 +2598,7 @@ final class TextPage
     /**
      * The characters of text(), in the same order: all of them, or $length of them from the character
      * index $start, fewer when the text ends first; a null $length means every character from $start.
-     * The character index is the one search() and webLinks() use; the returned list
+     * The character index is the one runs(), search() and webLinks() use; the returned list
      * starts at 0 for the character at $start. PDFium counts a character outside the Basic Multilingual
      * Plane as two; the second one's text is empty.
      *
@@ -2557,6 +2609,18 @@ final class TextPage
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function chars(int $start = 0, ?int $length = null): array {}
+
+    /**
+     * The characters of text() in runs: neighbouring characters drawn alike on one line, in the same
+     * order. A run ends at a line break, a tab, a wide gap, a step back, or a change of baseline, style
+     * or direction.
+     *
+     * @return TextRun[]
+     * @throws MemoryException when the runs would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function runs(): array {}
 
 
 

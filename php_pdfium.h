@@ -135,6 +135,31 @@ typedef struct {
 	smart_str s;
 	bool oom;
 } pdfium_buf;
+
+enum { PDFIUM_POINTS_KEPT = 256 };
+
+typedef struct {
+	uint32_t bits[PDFIUM_POINTS_KEPT];
+	double points[PDFIUM_POINTS_KEPT];
+} pdfium_points_cache;
+
+typedef struct {
+	unsigned int rgba[COLOR_SLOTS];
+	zend_object *color;
+} pdfium_color_cache;
+
+typedef struct {
+	zend_string *name;
+	char *buf;
+	unsigned long cap;
+} pdfium_font_cache;
+
+typedef struct {
+	zend_string *name;
+	int weight;
+	uint32_t flags;
+} pdfium_char_font;
+
 typedef struct {
 	int index;
 	int order;
@@ -170,6 +195,7 @@ extern zend_class_entry *pdfium_ce_size;
 extern zend_class_entry *pdfium_ce_rect;
 extern zend_class_entry *pdfium_ce_color;
 extern zend_class_entry *pdfium_ce_char;
+extern zend_class_entry *pdfium_ce_text_run;
 extern zend_class_entry *pdfium_ce_text_match;
 extern zend_class_entry *pdfium_ce_web_link;
 extern zend_class_entry *pdfium_ce_bookmark;
@@ -288,6 +314,13 @@ bool pdfium_page_check_unreplaced(const pdfium_page_handle *ph);
 bool pdfium_page_enter(zval *self);
 void pdfium_text_page_free_obj(zend_object *obj);
 bool pdfium_text_slots_match(void);
+bool pdfium_text_run_slots_match(void);
+const char *pdfium_text_runs(FPDF_TEXTPAGE tp, zval *return_value);
+bool pdfium_char_hyphen(FPDF_TEXTPAGE tp, int i);
+double pdfium_char_angle(FPDF_TEXTPAGE tp, int i);
+bool pdfium_char_font_read(pdfium_font_cache *cache, FPDF_TEXTPAGE tp, int i, pdfium_char_font *font);
+void pdfium_char_font_init(zval *name, zval *weight, zval *flags, const pdfium_char_font *font);
+void pdfium_font_cache_free(pdfium_font_cache *cache);
 zend_object *pdfium_page_new(pdfium_doc_handle *h);
 zend_object *pdfium_page_attach(zend_object *obj, FPDF_PAGE page, int index);
 zend_object *pdfium_page_load(pdfium_doc_handle *h, zend_long index, int *page_count);
@@ -310,6 +343,10 @@ const char *pdfium_coords_read(const zval *zv, double *coords, int count, const 
 const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
 zval *pdfium_slot(zend_object *obj, int index);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
+void pdfium_rect_init_cached(zval *zv, pdfium_points_cache *cache, double x1, double y1, double x2, double y2);
+double pdfium_points_cached(pdfium_points_cache *cache, float value);
+unsigned int pdfium_color_channel(unsigned int channel);
+void pdfium_color_init_cached(zval *zv, pdfium_color_cache *cache, bool known, const unsigned int *rgba);
 void pdfium_color_init(zval *zv, const zend_long *rgba);
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_alpha);
@@ -466,6 +503,21 @@ static inline uint32_t pdfium_surrogate_pair(uint32_t high, uint32_t low)
 {
 	return 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
 }
+
+static inline size_t pdfium_point_units(uint32_t point, unsigned short *units)
+{
+	if (point < 0x10000) {
+		units[0] = (unsigned short) point;
+		return 1;
+	}
+	units[0] = (unsigned short) (0xD800 | ((point - 0x10000) >> 10));
+	units[1] = (unsigned short) (0xDC00 | ((point - 0x10000) & 0x3FF));
+	return 2;
+}
+
+bool pdfium_word_point(unsigned int point);
+bool pdfium_mark_point(unsigned int point);
+unsigned short pdfium_fold_unit(unsigned short unit);
 
 zend_string *pdfium_utf16le_to_utf8(const unsigned short *units, size_t count);
 typedef unsigned long (*pdfium_utf16le_getter)(void *source, unsigned short *buf, unsigned long bytes);

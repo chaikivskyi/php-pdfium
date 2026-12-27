@@ -70,15 +70,48 @@ function text_pdf(int $chars): string
     return page_pdf(612, 792, 'BT /F1 1 Tf 0 0 Td ' . str_repeat('(' . str_repeat('x', 10000) . ') Tj ', intdiv($chars, 10000)) . 'ET');
 }
 
+function cmap_stream(string $last, string $body): string
+{
+    $first = str_repeat('0', strlen($last));
+    return stream_obj('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def '
+        . "1 begincodespacerange <$first> <$last> endcodespacerange $body "
+        . 'endcmap CMapName currentdict /CMap defineresource pop end end');
+}
+
+function bfchars(string ...$pairs): string
+{
+    return count($pairs) . ' beginbfchar ' . implode(' ', $pairs) . ' endbfchar';
+}
+
 function cmap_pdf(string $content, string ...$bfchars): string
 {
-    $cmap = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def 1 begincodespacerange <00> <FF> '
-        . 'endcodespacerange ' . count($bfchars) . ' beginbfchar ' . implode(' ', $bfchars)
-        . ' endbfchar endcmap CMapName currentdict /CMap defineresource pop end end';
     return page_pdf(612, 792, $content, '/Font << /F2 6 0 R >>', [
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 7 0 R >>',
-        stream_obj($cmap),
+        cmap_stream('FF', bfchars(...$bfchars)),
     ]);
+}
+
+function vertical_pdf(string $content, string $map, string $widths = ''): string
+{
+    return page_pdf(612, 792, $content, '/Font << /FV 6 0 R >>', [
+        '<< /Type /Font /Subtype /Type0 /BaseFont /KozMinPr6N-Regular /Encoding /Identity-V /DescendantFonts [7 0 R] /ToUnicode 9 0 R >>',
+        "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /KozMinPr6N-Regular /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> /FontDescriptor 8 0 R /DW 1000 $widths /DW2 [880 -1000] >>",
+        '<< /Type /FontDescriptor /FontName /KozMinPr6N-Regular /Flags 4 /FontBBox [0 -200 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 800 /StemV 80 >>',
+        cmap_stream('FFFF', $map),
+    ]);
+}
+
+function runs_of(string $pdf): array
+{
+    return Pdfium\Document::fromString($pdf)->page(0)->textPage()->runs();
+}
+
+function show_runs(string $label, string $pdf, string ...$more): array
+{
+    $runs = runs_of($pdf);
+    $shown = array_map(fn($run) => array_map(fn($name) => $run->$name, ['text', 'index', 'length', ...$more]), $runs);
+    echo "$label: ", json_encode($shown, JSON_UNESCAPED_UNICODE), "\n";
+    return $runs;
 }
 
 function lines_pdf(string ...$lines): string
