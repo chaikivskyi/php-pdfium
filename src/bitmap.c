@@ -33,7 +33,7 @@ static int pixels_for(float points, zend_long dpi)
 
 ZEND_METHOD(Pdfium_Page, render)
 {
-	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_long dpi = 150;
 
 	ZEND_PARSE_PARAMETERS_START(0, 1)
@@ -45,11 +45,11 @@ ZEND_METHOD(Pdfium_Page, render)
 		zend_argument_value_error(1, "must be between 1 and 2400");
 		RETURN_THROWS();
 	}
-	if (!pdfium_enter()) {
+	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();
 	}
-	int w = pixels_for(FPDF_GetPageWidthF(p->page), dpi);
-	int h = pixels_for(FPDF_GetPageHeightF(p->page), dpi);
+	int w = pixels_for(FPDF_GetPageWidthF(ph->page), dpi);
+	int h = pixels_for(FPDF_GetPageHeightF(ph->page), dpi);
 
 	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
 		pdfium_leave();
@@ -77,15 +77,12 @@ ZEND_METHOD(Pdfium_Page, render)
 		zend_throw_exception_ex(pdfium_ce_memory_exception, 0, "Cannot allocate a %dx%d bitmap", w, h);
 		RETURN_THROWS();
 	}
-	FPDF_FORMHANDLE form = pdfium_doc_handle_form(p->h);
-	if (form && !p->form_loaded) {
-		FORM_OnAfterLoadPage(p->page, form);
-		p->form_loaded = true;
-	}
+	FPDF_FORMHANDLE form = pdfium_page_form(ph);
+	(void) form;
 	FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFFFFFF);
-	FPDF_RenderPageBitmap(bitmap, p->page, 0, 0, w, h, 0, FPDF_ANNOT);
+	FPDF_RenderPageBitmap(bitmap, ph->page, 0, 0, w, h, 0, FPDF_ANNOT);
 	if (form) {
-		FPDF_FFLDraw(form, bitmap, p->page, 0, 0, w, h, 0, FPDF_ANNOT);
+		FPDF_FFLDraw(form, bitmap, ph->page, 0, 0, w, h, 0, FPDF_ANNOT);
 	}
 	FPDFBitmap_Destroy(bitmap);
 	pdfium_leave();
@@ -179,8 +176,11 @@ static zend_string *encode_png(const pdfium_bitmap *img)
 	png_destroy_write_struct(&png, &info);
 	if (!ok) {
 		smart_str_free(&out.s);
-		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode PNG: %s",
-			message);
+		if (out.oom) {
+			pdfium_memory_throw("encoding the PNG");
+		} else {
+			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode PNG: %s", message);
+		}
 		return NULL;
 	}
 	return smart_str_extract(&out.s);
@@ -285,8 +285,11 @@ static zend_string *encode_jpeg(const pdfium_bitmap *img, int quality)
 	efree(dest);
 	if (!ok) {
 		smart_str_free(&out.s);
-		zend_throw_exception_ex(out.oom ? pdfium_ce_memory_exception : pdfium_ce_exception, 0, "Cannot encode JPEG: %s",
-			out.oom ? "memory_limit reached" : err.message);
+		if (out.oom) {
+			pdfium_memory_throw("encoding the JPEG");
+		} else {
+			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode JPEG: %s", err.message);
+		}
 		return NULL;
 	}
 	return smart_str_extract(&out.s);

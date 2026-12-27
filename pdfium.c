@@ -118,16 +118,14 @@ PHP_MSHUTDOWN_FUNCTION(pdfium)
 	return SUCCESS;
 }
 
-#ifdef ZTS
 PHP_RINIT_FUNCTION(pdfium)
 {
+#ifdef ZTS
 	ZEND_TSRMLS_CACHE_UPDATE();
+#endif
+	pdfium_io_request_start();
 	return SUCCESS;
 }
-#define PDFIUM_RINIT PHP_RINIT(pdfium)
-#else
-#define PDFIUM_RINIT NULL
-#endif
 
 PHP_MINFO_FUNCTION(pdfium)
 {
@@ -141,7 +139,7 @@ PHP_MINFO_FUNCTION(pdfium)
 static const zend_module_dep pdfium_deps[] = {ZEND_MOD_REQUIRED("spl") ZEND_MOD_END};
 
 zend_module_entry pdfium_module_entry = {STANDARD_MODULE_HEADER_EX, NULL, pdfium_deps, "pdfium", NULL,
-	PHP_MINIT(pdfium), PHP_MSHUTDOWN(pdfium), PDFIUM_RINIT, NULL, PHP_MINFO(pdfium), PHP_PDFIUM_VERSION,
+	PHP_MINIT(pdfium), PHP_MSHUTDOWN(pdfium), PHP_RINIT(pdfium), NULL, PHP_MINFO(pdfium), PHP_PDFIUM_VERSION,
 	STANDARD_MODULE_PROPERTIES};
 
 #ifdef COMPILE_DL_PDFIUM
