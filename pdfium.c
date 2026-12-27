@@ -15,6 +15,7 @@ zend_class_entry *pdfium_ce_text_page;
 zend_class_entry *pdfium_ce_bitmap;
 zend_class_entry *pdfium_ce_attachment;
 zend_class_entry *pdfium_ce_attachment_metadata;
+zend_class_entry *pdfium_ce_signature;
 zend_class_entry *pdfium_ce_metadata;
 zend_class_entry *pdfium_ce_permissions;
 zend_class_entry *pdfium_ce_rect;
@@ -27,6 +28,7 @@ zend_class_entry *pdfium_ce_link;
 zend_class_entry *pdfium_ce_quad;
 zend_class_entry *pdfium_ce_destination;
 zend_class_entry *pdfium_ce_action;
+zend_class_entry *pdfium_ce_javascript;
 zend_class_entry *pdfium_ce_exception;
 zend_class_entry *pdfium_ce_file_exception;
 zend_class_entry *pdfium_ce_format_exception;
@@ -127,6 +129,8 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_destination = register_class_Pdfium_Destination();
 	pdfium_ce_action = register_class_Pdfium_Action();
 	pdfium_ce_attachment_metadata = register_class_Pdfium_AttachmentMetadata();
+	pdfium_ce_javascript = register_class_Pdfium_JavaScript();
+	pdfium_ce_signature = register_class_Pdfium_Signature();
 
 	/* Before Document: its getIterator() return type narrows IteratorAggregate's to PageIterator. */
 	init_handlers(&page_iterator_handlers, XtOffsetOf(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
@@ -168,6 +172,18 @@ PHP_MINIT_FUNCTION(pdfium)
 	if (!pdfium_attachment_slots_match()) {
 		zend_error(E_CORE_WARNING,
 			"pdfium: the property slots in src/attachment.c "
+			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_javascript_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/javascript.c "
+			"do not match pdfium.stub.php");
+		return FAILURE;
+	}
+	if (!pdfium_signature_slots_match()) {
+		zend_error(E_CORE_WARNING,
+			"pdfium: the property slots in src/signature.c "
 			"do not match pdfium.stub.php");
 		return FAILURE;
 	}

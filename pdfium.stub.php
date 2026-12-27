@@ -165,6 +165,36 @@ final class Document implements \Countable, \IteratorAggregate
      */
     public function deleteAttachment(int $index): void {}
 
+    /**
+     * The scripts in the document's /JavaScript name tree, in the order PDFium lists them; empty
+     * when there are none. The document's open action and document actions, and scripts on pages,
+     * links, annotations and form fields, are not included, so an empty result does not mean the
+     * file has no JavaScript. Nothing is run. A crafted script list can keep this call busy for
+     * minutes.
+     *
+     * @return JavaScript[]
+     * @throws MemoryException when the scripts would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function javaScripts(): array {}
+
+    /**
+     * How many signature fields are at the top of the form's field list, signed or not.
+     *
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function signatureCount(): int {}
+
+    /**
+     * Every signature field at the top of the form's field list, signed or not, in order and with
+     * repeats; empty when there are none.
+     *
+     * @return Signature[]
+     * @throws MemoryException when the list would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function signatures(): array {}
+
     public function page(int $index): Page {}
 
     /**
@@ -277,6 +307,49 @@ final readonly class AttachmentMetadata
      * as a hex string, or not 32 hex digits. It is not checked against contents().
      */
     public ?string $checksum;
+
+    private function __construct() {}
+}
+
+/**
+ * A signature field's details. A value that is missing or empty comes back as null (byteRange as
+ * an empty array), so an unsigned field is all nulls. The signer's name, location and contact
+ * details and the signature handler (/Filter) are not available.
+ */
+final readonly class Signature
+{
+    /**
+     * The signature's bytes as stored, usually a DER-encoded PKCS#7 or PKCS#1 object, with any
+     * padding the signer left; null when missing or empty.
+     */
+    public ?string $contents;
+    /**
+     * The signed parts of the file as [offset, length] pairs, counted in the file as it was
+     * opened, not in save() or toString() output. Unchecked; a number that does not fit in 32 bits
+     * comes back wrong.
+     *
+     * @var list<array{int, int}>
+     */
+    public array $byteRange;
+    /**
+     * The signature's format, such as "adbe.pkcs7.detached" or "ETSI.CAdES.detached"; raw bytes,
+     * not necessarily valid UTF-8.
+     */
+    public ?string $subFilter;
+    /**
+     * The signer's stated reason, as UTF-8.
+     */
+    public ?string $reason;
+    /**
+     * The signing time the file claims, such as "D:20261118120000+02'00'"; raw bytes, not
+     * necessarily valid UTF-8.
+     */
+    public ?string $time;
+    /**
+     * The certification level the signature claims: 1 no changes, 2 form filling and signing,
+     * 3 also annotations; null for an ordinary signature.
+     */
+    public ?int $docMdpPermission;
 
     private function __construct() {}
 }
@@ -580,6 +653,24 @@ final readonly class Action
 
     private function __construct() {}
 }
+
+/**
+ * One script, as Document::javaScripts() returns it.
+ */
+final readonly class JavaScript
+{
+    /**
+     * The name the document gives the script, as UTF-8.
+     */
+    public string $name;
+    /**
+     * The source, as UTF-8.
+     */
+    public string $script;
+
+    private function __construct() {}
+}
+
 
 /**
  * @strict-properties
