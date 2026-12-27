@@ -1,20 +1,85 @@
 Changelog
 =========
 
-0.1.0 (2026-11-07)
-------------------
+Unreleased
+----------
 
-First release, built against PDFium |pdfium_version|.
+- Read a page's text once and query it repeatedly with ``TextPage``: inspect characters (bounds,
+  origin, font, colours and angle), extract text inside rectangles, search text and list URLs and
+  email addresses written in text; see :ref:`text-positions`.
+- Render pages at fractional DPI up to 2400 with extra rotation, a region, custom background
+  colour, transparency, greyscale, explicit pixel format (``BitmapFormat``), screen or print
+  targeting (``RenderTarget``), and optional annotations and form fields; see :ref:`rendering`.
+- Read bitmap format, stride and pixel bytes, map between bitmap pixel coordinates and PDF page
+  points, and decode PNG or JPEG bytes into bitmaps with ``Bitmap::fromPngString()`` and
+  ``fromJpegString()``.
+- Read bookmarks, page links with their destinations and actions, file identifiers, page labels,
+  page sizes without loading pages, visible bounding box, PDF version, cross-reference validity,
+  trailer offsets, linearisation and effective permissions.
+- Read, add, update and delete embedded files (attachments), their metadata and their ``/Params``
+  dictionary keys; see :ref:`attachments`.
+- Read digital signatures, JavaScript name tree entries, XFA packets (``XfaPacket``), tagged
+  status and document language (with ``Document::setLanguage()``).
+- Read and fill form fields (text fields, checkboxes, radio buttons, combo and list boxes),
+  change field flags, read font size, font colour and ``/AA`` scripts (``FieldEvent``), check the
+  form type, and flatten annotations and form fields into page content; see :ref:`forms`.
+- List, read, add, edit and remove annotations (rectangle, flags, colours, font colour, border,
+  quad points, vertices, lines, ink strokes, dictionary keys, linked annotations, links and
+  attachments), and clear normal appearances; see :ref:`annotations`.
+- Create blank documents, add, delete, import and move pages, lay out several pages on one sheet
+  (n-up), rotate pages, read or set media, crop, bleed, trim and art boxes, and build a PDF
+  directly from bitmaps or JPEG/PNG files with ``Document::fromImages()``; see
+  :ref:`page-editing`.
+- Draw text with ``Page::drawText()`` (standard fonts, TrueType/OpenType font files for Unicode,
+  rotation and ``invisible: true`` for OCR layers), measure text width with
+  ``Page::measureText()``, and reuse pages as form XObjects with ``PageXObject`` and
+  ``Page::stamp()``; see :ref:`page-write-back`.
+- List embedded images on a page (including inside form XObjects) with ``Page::images()`` and
+  ``PageImage`` (bounds, pixel dimensions, ``ImageMetadata``, ``ColorSpace``, filters, raw bytes,
+  and raw or rendered bitmaps).
+- Open local files lazily with ``Document::fromFile(lazy: true)``, save incrementally, with a
+  specific PDF header version or with ``subsetFonts: true``, and configure search directories for
+  non-embedded fonts with ``pdfium.font_paths``; see :ref:`large-files` and :ref:`fonts`.
+- Read the compiled PDFium build number and extension version from ``Pdfium\PDFIUM_BUILD`` and
+  ``Pdfium\VERSION``.
 
-Features:
+.. rubric:: Changes
 
-- Open PDFs from a file or a string, with an optional password.
-- Read the page count, metadata, permissions, page sizes, rotation and text.
+- ``Page::text()`` outputs a hyphen joined across a line break as ``-`` and omits characters
+  PDFium cannot map to Unicode instead of outputting U+FFFE.
+- Held ``Page`` objects (and their ``Annotation`` and ``FormField`` objects) follow their page
+  across edits and throw ``PdfiumException`` (along with ``TextPage``) once the page is deleted,
+  flattened or lost after a failed edit. ``PageIterator::current()`` returns the page at ``key()``
+  after an edit.
+- While a lazy document reads a local file, ``Document::save()``, ``Bitmap::savePng()`` and
+  ``saveJpeg()`` throw ``FileException`` instead of overwriting that file in place (atomic replace
+  still works).
+- ``MemoryException`` messages follow PHP's wording and include the limit and requested size (or
+  start with ``Out of memory`` when the system allocator fails).
+- ``--with-pdfium=DIR`` requires the ``VERSION`` file (with its ``BUILD=`` line) from a
+  pdfium-binaries tree, and ``php --ri pdfium`` reports the compiled PDFium build rather than the
+  pinned release.
+
+.. rubric:: Fixes
+
+- ``Document::permissions()`` reports every permission for an unencrypted document built in memory
+  (such as from ``extractPages()`` or ``merge()``).
+- ``Document::extractPages()`` throws ``MemoryException`` instead of a fatal error when its page
+  indexes would not fit under ``memory_limit``.
+
+
+v0.1.0 (2026-11-07)
+-------------------
+
+First release, built against PDFium ``chromium/8125``.
+
+- Open PDFs from a file or string, with an optional password.
+- Read page count, metadata, permissions, page sizes, rotation and text.
 - Iterate over pages.
 - Render pages to PNG or JPEG.
 - Split, merge and save documents.
 
-Supported:
+.. rubric:: Supported
 
 - PHP 8.2 to 8.5, NTS and ZTS.
 - Linux x86_64 and arm64 (glibc and musl), macOS arm64.
