@@ -105,6 +105,16 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when PDFium cannot load the page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
+    /**
+     * The top level of the outline, in order, each with its children; empty when there is none. A
+     * broken outline that loops or nests deeper than 100 levels is cut short.
+     *
+     * @return Bookmark[]
+     * @throws MemoryException when the outline would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function bookmarks(): array {}
+
     public function page(int $index): Page {}
 
     /**
@@ -347,6 +357,152 @@ final readonly class WebLink
 }
 
 /**
+ * One entry of the document outline, as Document::bookmarks() returns it.
+ */
+final readonly class Bookmark
+{
+    /**
+     * The title as UTF-8.
+     */
+    public string $title;
+    /**
+     * Whether its children are shown by default.
+     */
+    public bool $open;
+    /**
+     * The colour of the title; null when there is none (viewers then use black) or it is invalid.
+     */
+    public ?Color $color;
+    public bool $italic;
+    public bool $bold;
+    /**
+     * Where the entry leads in this document; null when it leads elsewhere or nowhere.
+     */
+    public ?Destination $destination;
+    /**
+     * What the entry does, when it has an action rather than a plain destination; null when it has
+     * none.
+     */
+    public ?Action $action;
+    /**
+     * @var Bookmark[]
+     */
+    public array $children;
+
+    private function __construct() {}
+}
+
+/**
+ * A link annotation on a page, as Page::links() and Annotation::link() return it.
+ * Coordinates are in points, as TextPage gives them.
+ */
+final readonly class Link
+{
+    /**
+     * The annotation's rectangle.
+     */
+    public Rect $rect;
+    /**
+     * @var Quad[] the areas that activate the link; empty when the annotation has none
+     */
+    public array $quadPoints;
+    /**
+     * Where the link leads in this document; null when it leads elsewhere or nowhere.
+     */
+    public ?Destination $destination;
+    /**
+     * What the link does, when it has an action rather than a plain destination; null when it has
+     * none.
+     */
+    public ?Action $action;
+
+    private function __construct() {}
+}
+
+/**
+ * The four corners of a quadrilateral, in points.
+ */
+final readonly class Quad
+{
+    public float $x1;
+    public float $y1;
+    public float $x2;
+    public float $y2;
+    public float $x3;
+    public float $y3;
+    public float $x4;
+    public float $y4;
+
+    /**
+     * @throws \ValueError when a coordinate is not finite
+     */
+    public function __construct(float $x1, float $y1, float $x2, float $y2, float $x3, float $y3, float $x4, float $y4) {}
+}
+
+/**
+ * Where a bookmark, link or action leads in this document.
+ */
+final readonly class Destination
+{
+    /**
+     * The 0-based index of the target page.
+     */
+    public int $pageIndex;
+    /**
+     * "XYZ", "Fit", "FitH", "FitV", "FitR", "FitB", "FitBH" or "FitBV"; null when PDFium cannot
+     * tell.
+     */
+    public ?string $view;
+    /**
+     * @var float[] the view's numbers, at most 4; 0 for an absent XYZ value
+     */
+    public array $params;
+    /**
+     * The left edge to show, in points, for an XYZ view; null when absent or for another view.
+     */
+    public ?float $x;
+    /**
+     * The top edge to show, in points, for an XYZ view; null when absent or for another view.
+     */
+    public ?float $y;
+    /**
+     * The zoom factor, for an XYZ view; null when absent or for another view.
+     */
+    public ?float $zoom;
+
+    private function __construct() {}
+}
+
+/**
+ * What a bookmark, link or page event does.
+ */
+final readonly class Action
+{
+    /**
+     * "GoTo", "GoToR", "URI", "Launch", "GoToE", or "Unsupported" for every type PDFium does not
+     * read.
+     */
+    public string $type;
+    /**
+     * The URI, for a URI action: the bytes as written, which may not be UTF-8, with the document's
+     * base URI in front when it is relative and the document sets one; null when the action names
+     * none, and for every other type.
+     */
+    public ?string $uri;
+    /**
+     * The file, as UTF-8, for a GoToR or Launch action, and for a GoToE action the PDF file that holds
+     * the embedded one; null when the action names none, and for every other type.
+     */
+    public ?string $filePath;
+    /**
+     * Where a GoTo action leads; null for every other type.
+     */
+    public ?Destination $destination;
+
+    private function __construct() {}
+}
+
+/**
  * @strict-properties
  * @not-serializable
  */
@@ -406,6 +562,16 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function textPage(): TextPage {}
+
+    /**
+     * The page's link annotations, in the page's annotation order: back to front.
+     *
+     * @return Link[]
+     * @throws MemoryException when the links would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function links(): array {}
 
     public function render(int $dpi = 150): Bitmap {}
 }
