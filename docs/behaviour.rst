@@ -466,6 +466,23 @@ ZapfDingbats) rather than embed them. PDFium draws Helvetica, Times and Courier 
 New Roman and Courier New when it finds them in the font directories, and with its built-in fonts
 otherwise.
 
+:php:meth:`Page::fonts <Pdfium\\Page::fonts>` tells you which fonts the text on a page uses. A font
+whose ``embedded`` is ``false`` is one PDFium has to substitute, so how that text renders depends on
+the fonts the machine has; an embedded font draws from the document. For a font that is not
+embedded, ``familyName`` names the substitute PDFium picked, such as ``Chrom Sans OTF`` for
+Helvetica with its built-in fonts.
+
+**What the list holds.**
+   - One entry for each font object that text uses, form XObjects included, in the order text first
+     uses them. Two font objects with the same name give two entries. A font the page only lists in
+     its resources, or one only annotations use, is left out.
+   - ``baseName`` keeps a subset prefix such as ``ABCDEF+``. PDFium passes the name's bytes
+     through, so a damaged file can give a name that is not valid UTF-8, and it cuts a PDF name at
+     255 bytes.
+   - ``weight`` is ``0`` when PDFium does not know it, as for a standard font that is not embedded.
+     Without ``/FontWeight`` in the font descriptor, PDFium estimates it from ``/StemV``.
+   - A Type 3 font reports ``embedded`` as ``true``, with an empty ``familyName``.
+
 The ini setting ``pdfium.font_paths`` lists the directories PDFium scans, separated by ``:`` like
 ``include_path``:
 
@@ -728,6 +745,27 @@ Action caveats:
      - Covers actions PDFium does not read (JavaScript, form submission, named actions like *next
        page*), with all other fields ``null``.
 
+**Named destinations.**
+   ``namedDestinations()`` lists the names in the ``/Dests`` name tree, then those in the older
+   ``/Dests`` dictionary. A name whose page is missing has a ``null`` ``destination``; an entry
+   that is not a destination is left out. A name can appear twice. A name containing U+0000 is
+   listed cut at that character, and an ASCII name listed this way cannot be looked up by its
+   listed form.
+
+   ``namedDestination()`` asks PDFium for an ASCII name, and searches the list for any other. So
+   for an ASCII name:
+
+   - A name in both places, or twice in the tree, gives one of its destinations.
+   - PDFium may not find a listed name when the name tree is out of order.
+   - PDFium does not find an empty name.
+
+   For a non-ASCII name, it returns the first entry in the list (even if the tree is out of order),
+   which is ``null`` if that entry's page is missing.
+
+   PDFium starts from the beginning of the name tree or the older dictionary for each entry it
+   reads. Listing tens of thousands of names kept in the dictionary, or thousands spread over many
+   small leaves of the tree, takes seconds, and so does searching them for a name that is not
+   ASCII. A crafted file can take minutes; see :ref:`timeouts`.
 
 .. _javascript:
 
@@ -1370,10 +1408,10 @@ images nested inside form XObjects (up to 100 levels deep), in drawing order.
    validation; if PDFium ignores it, ``Document::fromImages()`` throws ``FormatException``.
 
 **Lifetime.**
-   A ``PageImage`` keeps its page and document alive and stays usable after ``Page::drawText()``
-   and ``Page::stamp()``, so you can loop over images and label each one. It throws
-   ``PdfiumException`` once its page is deleted, its position is unknown after a failed edit, or
-   its page is flattened.
+   A ``PageImage`` keeps its page and document alive and stays usable after ``Page::drawText()``,
+   ``Page::drawImage()``, ``Page::drawRect()``, ``Page::drawLine()`` and ``Page::stamp()``, so you
+   can loop over images and label each one. It throws ``PdfiumException`` once its page is deleted,
+   its position is unknown after a failed edit, or its page is flattened.
 
 
 .. _stamping:
@@ -1417,13 +1455,14 @@ Each ``Page`` works on its own copy of the page's content; annotations are share
 edits not yet written back, ``Document::page()`` and ``pages()`` return a ``Page`` on the edited
 copy, which shares those edits. Otherwise they load a new copy.
 
-Only one copy of a page can hold content edits: ``Page::drawText()``, ``Page::stamp()`` or
-``Page::flatten()``. Through any other copy, these throw ``PdfiumException``:
+Only one copy of a page can hold content edits: ``Page::drawText()``, ``Page::drawImage()``,
+``Page::drawRect()``, ``Page::drawLine()``, ``Page::stamp()`` or ``Page::flatten()``. Through any
+other copy, these throw ``PdfiumException``:
 
 - while another copy has edits not yet written back: edit through that ``Page``, or save first;
 - once another copy was written back or flattened: call ``Document::page()`` again. After
-  flattening through another ``Page`` sharing the copy, ``Page::images()`` and existing
-  ``PageImage`` handles throw too.
+  flattening through another ``Page`` sharing the copy, ``Page::images()``, ``Page::fonts()`` and
+  existing ``PageImage`` handles throw too.
 
 Rotation, boxes, annotations and form fields can still be changed through any copy, and reading
 an out-of-date copy shows the content as it was loaded.
@@ -1434,10 +1473,26 @@ an out-of-date copy shows the content as it was loaded.
 Writing back edited pages
 -------------------------
 
-``Page::drawText()`` and ``Page::stamp()`` make PDFium rewrite the page's content stream when it
-is saved or copied. PDFium cannot write everything on a page back. The extension refuses to write an
-edited page when it can detect a loss; other losses happen without an error. A page that was not
-edited is never rewritten.
+``Page::drawText()``, ``Page::drawImage()``, ``Page::drawRect()``, ``Page::drawLine()`` and
+``Page::stamp()`` make PDFium rewrite the page's content stream when it is saved or copied. PDFium
+cannot write everything on a page back. The extension refuses to write an edited page when it can
+detect a loss; other losses happen without an error. A page that was not edited is never rewritten.
+
+**Redaction.**
+   A rectangle, line or image drawn over text or an image only hides it; it does not redact it.
+   The content stays in the file: ``text()`` still returns covered text, and anyone can remove the
+   shape.
+
+**Position and layering.**
+   ``drawRect()``, ``drawLine()`` and ``drawImage()`` use unrotated page coordinates and ignore
+   ``$page->rotation()``. With ``under: true``, a page that paints its whole background first
+   hides the new shape or image.
+
+**Drawn images.**
+   ``drawImage()`` accepts the same files as ``Document::fromImages()``, with the same JPEG checks
+   (see :ref:`page-images`). A JPEG is embedded as stored: PDFium does not apply its EXIF
+   orientation, so a sideways photo stays sideways. Pass ``rotation:`` to turn it. Each call embeds
+   its own copy of the image, even for the same file.
 
 **When pages are written.**
    Edits stay in memory until one of these calls writes the edited pages it needs:
@@ -1470,8 +1525,8 @@ edited is never rewritten.
    Colours inside a form XObject are kept.
 
 **Workaround.**
-   To draw text or a stamp on a page that refuses write-back, or whose CMYK colours must stay
-   intact, stamp the original page onto a new blank page and draw there:
+   To draw or stamp on a page that refuses write-back, or whose CMYK colours must stay intact,
+   stamp the original page onto a new blank page and draw there:
 
    .. code-block:: php
 
@@ -1691,6 +1746,9 @@ Rough memory needed:
    * - ``bookmarks()``
      - About 2 KB per entry, 5 bytes per character of its title, and the length of its URI or file
        path.
+   * - ``namedDestinations()``, ``namedDestination()`` (non-ASCII)
+     - About 1 KB per entry and 5 bytes per character of each name (one name at a time for
+       ``namedDestination()``).
    * - ``javaScripts()``
      - About 100 bytes per script and 5 bytes per character of each name and script.
    * - ``links()``, ``Annotation::link()``
@@ -1725,6 +1783,8 @@ Rough memory needed:
        bytes per UTF-16 code unit of ``$text`` for ``drawText()``.
    * - ``Page::images()``
      - About 64 bytes per image handle.
+   * - ``Page::fonts()``
+     - About 250 bytes per font, plus the length of its names.
    * - ``PageImage::rawData()``
      - About 32 bytes plus the length of the returned bytes.
    * - ``PageImage::filters()``
@@ -1752,6 +1812,8 @@ Rough memory needed:
        the file bytes until its page is appended; for a PNG, the file bytes together with the
        decoded bitmap and row pointers during decoding, then the decoded bitmap until its page is
        appended.
+   * - ``Page::drawImage()``
+     - For a path, what one ``fromImages()`` file takes, until the image is on the page.
    * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
      - The size of the output.
 
@@ -1785,11 +1847,11 @@ long as the page stays loaded: a 1000 × 1000 RGB image takes about 3 MB. When r
 Timeouts
 --------
 
-Crafted PDFs of a few kilobytes can keep ``javaScripts()``, ``attachments()``, ``attachment()``,
-``addAttachment()``, ``deleteAttachment()``, and an added attachment's ``index()`` busy inside
-PDFium for minutes. The extension cannot detect such files, and PHP's ``max_execution_time`` cannot
-interrupt PDFium while a single call runs (``signatures()`` checks ``max_execution_time`` between
-fields):
+Crafted PDFs of a few kilobytes can keep these calls busy inside PDFium for minutes:
+``javaScripts()``, ``attachments()``, ``attachment()``, ``addAttachment()``,
+``deleteAttachment()``, an added attachment's ``index()``, ``namedDestinations()``, and
+``namedDestination()`` with a name that is not ASCII. The extension cannot detect such files, and
+PHP's ``max_execution_time`` cannot interrupt PDFium while a single call runs:
 
 - On NTS PHP, PHP kills the process ``hard_timeout`` seconds (2 by default) after the time limit
   runs out, without running shutdown functions.
@@ -1798,6 +1860,12 @@ fields):
 
 With untrusted PDFs, run this work under an external timeout that can kill the worker, such as
 PHP-FPM's ``request_terminate_timeout``.
+
+Some methods call PDFium many times and check ``max_execution_time`` between the calls:
+``signatures()`` between fields, and ``namedDestinations()`` and ``namedDestination()`` with a
+non-ASCII name between entries. The time limit therefore ends a long listing or non-ASCII lookup of
+named destinations, but not a crafted name tree that keeps one call busy. On ZTS PHP, other threads
+get ``BusyException`` until the method stops.
 
 
 .. _threads:
@@ -1823,7 +1891,7 @@ PHP-FPM workers.
 - ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
   ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
 - ``Page::drawText()`` and ``Page::measureText()`` read ``$fontFile`` through PHP streams before
-  locking PDFium to embed it.
+  locking PDFium to embed it, and ``Page::drawImage()`` reads its file before locking.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field, page
   image or page XObject, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait
   for the other thread to finish.

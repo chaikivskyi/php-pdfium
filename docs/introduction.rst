@@ -9,7 +9,7 @@ What it does
   sizes, rotation and text.
 - Check file structure: whether the file is linearised for fast web view, whether its
   cross-reference table is valid, and where each trailer ends.
-- Read bookmarks and link annotations, and where they lead.
+- Read bookmarks, link annotations and named destinations, and where they lead.
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
   and get every character with its position, font and colour.
@@ -26,6 +26,8 @@ What it does
   annotations and fields into page content.
 - Draw and measure text (including Unicode with a TrueType/OpenType font file and invisible OCR
   layers), and embed only the glyphs you use when saving.
+- List the fonts a page's text uses.
+- Draw rectangles, straight lines and pictures (bitmaps, JPEG or PNG files) on existing pages.
 - Extract embedded images from pages and nested form XObjects (bounds, raw and mask-applied
   rendered bitmaps, raw stream bytes, filters and metadata).
 - Edit pages: delete, add, copy in from another document, move, rotate and set their boxes (media,
@@ -139,6 +141,7 @@ Read document information
    $doc->permissions()->copy;      // false
 
    $doc->bookmarks();              // Bookmark[]: the outline, each with title, destination, children
+   $doc->namedDestinations();      // NamedDestination[]: the named destinations
    $doc->javaScripts();            // JavaScript[]: the named scripts, each with name and script
 
 Work with pages
@@ -153,6 +156,7 @@ Work with pages
        $page->rotation();   // 0, 90, 180 or 270
        $page->text();       // "Page 1 ..."
        $page->links();      // Link[]: the clickable areas, with where each one leads
+       $page->fonts();      // Font[]: the fonts text on this page uses
    }
 
    // A single page:
@@ -306,6 +310,23 @@ Draw text
 Pass ``invisible: true`` to add a searchable OCR layer over a scan. ``drawText()`` does not throw
 for characters the font lacks, and rotated pages need adjusted coordinates; see :ref:`writing-text`.
 Saving can refuse or alter some edited pages; see :ref:`page-write-back`.
+
+Draw shapes and images
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: php
+
+   use Pdfium\Color;
+   use Pdfium\Rect;
+
+   $page = $doc->page(0);
+   $page->drawRect(new Rect(50, 50, 200, 120), fill: new Color(240, 240, 240));
+   $page->drawLine(50, 50, 200, 50, color: new Color(0, 0, 0), width: 2);
+   $page->drawImage('/tmp/logo.png', x: 60, y: 60, width: 80);
+
+   $doc->save('/tmp/marked.pdf');
+
+See :ref:`page-write-back` for coordinates, JPEG handling and rewrite limits.
 
 Embedded files
 ~~~~~~~~~~~~~~

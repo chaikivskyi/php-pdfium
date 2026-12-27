@@ -16,6 +16,7 @@ Unreleased
 - Read bookmarks, page links with their destinations and actions, file identifiers, page labels,
   page sizes without loading pages, visible bounding box, PDF version, cross-reference validity,
   trailer offsets, linearisation and effective permissions.
+- List a PDF's named destinations and find where a name leads; see :ref:`navigation`.
 - Read, add, update and delete embedded files (attachments), their metadata and their ``/Params``
   dictionary keys; see :ref:`attachments`.
 - Read digital signatures, JavaScript name tree entries, XFA packets (``XfaPacket``), tagged
@@ -34,9 +35,13 @@ Unreleased
   rotation and ``invisible: true`` for OCR layers), measure text width with
   ``Page::measureText()``, and reuse pages as form XObjects with ``PageXObject`` and
   ``Page::stamp()``; see :ref:`page-write-back`.
+- Draw filled or outlined rectangles and straight lines on a page, over or under its content.
+- Draw pictures from bitmaps or JPEG and PNG files on existing pages, with optional size and
+  rotation; JPEG files are embedded without re-encoding.
 - List embedded images on a page (including inside form XObjects) with ``Page::images()`` and
   ``PageImage`` (bounds, pixel dimensions, ``ImageMetadata``, ``ColorSpace``, filters, raw bytes,
   and raw or rendered bitmaps).
+- See which fonts the text on a page uses and whether the document carries them; see :ref:`fonts`.
 - Open local files lazily with ``Document::fromFile(lazy: true)``, save incrementally, with a
   specific PDF header version or with ``subsetFonts: true``, and configure search directories for
   non-embedded fonts with ``pdfium.font_paths``; see :ref:`large-files` and :ref:`fonts`.
