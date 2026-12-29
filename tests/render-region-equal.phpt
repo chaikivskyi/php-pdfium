@@ -2,11 +2,22 @@
 Page::render(region:) gives the same pixels as that area of the full render, on a rotated page with an offset crop box and on a form page
 --EXTENSIONS--
 pdfium
-zlib
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
-require __DIR__ . '/png.inc';
+
+function pixel_rows(Pdfium\Bitmap $bitmap, int $x, int $y, int $width, int $height): array
+{
+    $pixels = $bitmap->pixels();
+    $stride = $bitmap->stride();
+    $bytes = intdiv($stride, $bitmap->width());
+    $rows = [];
+    for ($row = $y; $row < $y + $height; $row++) {
+        $rows[] = substr($pixels, $row * $stride + $x * $bytes, $width * $bytes);
+    }
+    return $rows;
+}
+
 $content = '1 0 0 rg 10 10 50 30 re f 0 1 0 rg 80 40 40 50 re f 0 0 1 rg 150 5 40 20 re f';
 $plain = page_pdf(200, 100, $content);
 $rotated = build_pdf([
@@ -25,13 +36,13 @@ foreach ($cases as [$pdf, $rect, $x, $y, $w, $h]) {
     foreach ([72, 144] as $dpi) {
         $s = $dpi / 72;
         $page = Pdfium\Document::fromString($pdf)->page(0);
-        $full = png_decode($page->render(dpi: $dpi)->toPng());
-        $part = png_decode($page->render(dpi: $dpi, region: $rect)->toPng());
-        $slice = [];
-        for ($j = 0; $j < $h * $s; $j++) {
-            $slice[] = substr($full['rows'][$y * $s + $j], $x * $s * 3, $w * $s * 3);
-        }
-        var_dump($part['width'] === $w * $s && $part['height'] === $h * $s && $part['rows'] === $slice);
+        $full = $page->render(dpi: $dpi);
+        $part = $page->render(dpi: $dpi, region: $rect);
+        // Compared as raw pixels: decoding PNGs in PHP takes minutes under Valgrind.
+        var_dump(
+            $part->width() === $w * $s && $part->height() === $h * $s && $part->format() === $full->format()
+                && pixel_rows($part, 0, 0, $w * $s, $h * $s) === pixel_rows($full, $x * $s, $y * $s, $w * $s, $h * $s),
+        );
     }
 }
 ?>
