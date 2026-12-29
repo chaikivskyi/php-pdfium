@@ -49,13 +49,13 @@ The extension follows PDFium and adds few rules of its own:
   :ref:`accessibility`.
 - For a document from ``fromFile(lazy: true)``, a save never overwrites its file in place.
 - If reading a lazy document's file fails partway, ``save()``, ``toString()``, ``extractPages()``,
-  ``insertPages()``, ``merge()``, ``nUp()`` and ``PageXObject::fromPage()`` throw
-  :php:exc:`Pdfium\\FormatException`; see :ref:`large-files`.
+  ``insertPages()``, ``merge()``, ``nUp()``, ``PageXObject::fromPage()``, ``trailerEnds()`` and
+  ``isLinearized()`` throw :php:exc:`Pdfium\\FormatException`; see :ref:`large-files`.
 
 **In-memory edits.**
-   Every mutating method (page edits, ``drawText()``, stamping, attachments, language,
-   annotations, form filling and flattening) changes only the loaded document, never the file or
-   string it came from. Call ``save()`` or ``toString()`` to write the changes out.
+   Every mutating method (page edits, drawing text, shapes or images, stamping, attachments,
+   language, annotations, form filling and flattening) changes only the loaded document, never the
+   file or string it came from. Call ``save()`` or ``toString()`` to write the changes out.
 
    In an encrypted document, saving encrypts the changes with the same password unless you pass
    ``removeSecurity: true``.
@@ -108,7 +108,8 @@ The extension follows PDFium and adds few rules of its own:
         - Kept on copied pages by ``extractPages()``, ``merge()``, ``insertPages()`` and
           ``nUp()`` with one page per sheet. Dropped by ``nUp()`` with several pages per sheet.
       * - Form fields
-        - Copied by ``extractPages()``, ``merge()`` and one-per-sheet ``nUp()``. The result has no
+        - Copied by ``extractPages()``, ``merge()``, ``insertPages()`` and one-per-sheet ``nUp()``.
+          For ``extractPages()``, ``merge()`` and one-per-sheet ``nUp()``, the result has no
           ``/AcroForm``, so ``formType()`` is ``None``, though PDFium still draws and fills the
           fields. Dropped by multi-page ``nUp()``.
 
@@ -126,7 +127,7 @@ The extension follows PDFium and adds few rules of its own:
    - the directory is read-only;
    - someone else owns the file;
    - the extended attributes or ACLs cannot be copied;
-   - the system does not support extended attributes.
+   - the extension was built without extended-attribute support (``sys/xattr.h``).
 
    Where the filesystem can reserve the space first, a full disk leaves the file untouched;
    elsewhere (macOS, ZFS, NFS, copy-on-write filesystems) a failed write can leave it damaged. A
@@ -200,7 +201,8 @@ The extension follows PDFium and adds few rules of its own:
 
    - a page renders via ``render()`` with ``forms: true``, or with ``annotations: true`` and
      ``forms: null`` (the default);
-   - you call any form method other than ``Document::formType()`` or ``Document::xfaPackets()``;
+   - you call ``Page::formFields()``, any ``FormField`` method, or ``Page::flatten()`` on a
+     document whose ``formType()`` is not ``FormType::None``;
    - you call ``Annotation::fontColor()`` or ``Annotation::setFontColor()``.
 
    Whenever a page renders with ``annotations: true`` or ``forms: true``, PDFium builds the page's
@@ -237,7 +239,8 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Only that rectangle of the page; see below
    * - ``transparent: true``
      - White background, no transparency
-     - Transparent background (ignored when ``background`` is set)
+     - Transparent background (``background`` overrides the colour, though ``transparent: true``
+       with an opaque ``format`` still throws ``\ValueError``)
    * - ``annotations: false``
      - Non-widget annotations and form fields drawn
      - Omits non-widget annotations (and form fields when ``forms`` is ``null``)
@@ -254,7 +257,8 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Extra clockwise degrees (``0``, ``90``, ``180``, ``270``) added to the page's rotation
    * - ``background``
      - ``null`` (white, or transparent with ``transparent: true``)
-     - Custom background :php:class:`Color <Pdfium\\Color>`, overriding ``transparent``
+     - Custom background :php:class:`Color <Pdfium\\Color>`, overriding ``transparent`` for the
+       background colour
    * - ``target``
      - ``RenderTarget::Screen``
      - ``RenderTarget::Print`` sets ``FPDF_PRINTING``: draws print-only annotations, skips
@@ -324,7 +328,7 @@ Output formats and channels:
      - ``Bgrx``
      - RGB
      - RGB
-   * - ``transparent``, or ``background`` alpha < 255
+   * - ``transparent`` (without an opaque ``background``), or ``background`` alpha < 255
      - ``Bgra``
      - RGBA
      - RGB
@@ -332,7 +336,7 @@ Output formats and channels:
      - ``Gray``
      - grey
      - grey
-   * - ``grayscale`` with ``transparent`` or alpha < 255
+   * - ``grayscale`` with ``transparent`` (without an opaque ``background``) or ``background`` alpha < 255
      - ``Bgra`` (grey channels)
      - RGBA
      - RGB
@@ -440,15 +444,17 @@ against about 140 MB when loaded whole. Linearising the file ("fast web view") m
    If the file is truncated or a read fails while the document is open, reads from the document
    (pages, text, bookmarks, links, attachment contents, ``javaScripts()``, page labels and sizes,
    ``version()`` and ``hasValidCrossReferenceTable()``) may come back incomplete without an error,
-   or fail like a damaged file. ``isLinearized()`` and ``trailerEnds()`` read the file's bytes
-   directly and throw :php:exc:`Pdfium\\FormatException` instead.
+   or fail like a damaged file. ``trailerEnds()`` and ``isLinearized()`` read the file's bytes
+   directly and throw :php:exc:`Pdfium\\FormatException` when their own read fails.
 
-   From then on, ``save()``, ``toString()``, ``extractPages()``, ``merge()`` and ``nUp()`` throw
-   :php:exc:`Pdfium\\FormatException` rather than produce an incomplete copy. ``insertPages()``
-   throws the same when either its source or target had a read failure; if only the source failed,
-   it first removes any pages already copied into the intact target. If the target failed, its page
-   order may be left undefined, as after a :ref:`failed edit <failed-edits>`.
-   ``PageXObject::fromPage()`` throws it when its source had a read failure.
+   After any read failure other than one in ``isLinearized()``, ``save()``, ``toString()``,
+   ``extractPages()``, ``merge()`` and ``nUp()`` throw :php:exc:`Pdfium\\FormatException` rather
+   than produce an incomplete copy (a failed ``isLinearized()`` read does not block later saves).
+   ``insertPages()`` throws the same when either its source or target had a read failure; if only
+   the source failed, it first removes any pages already copied into the intact target. If the
+   target failed, its page order may be left undefined, as after a
+   :ref:`failed edit <failed-edits>`. ``PageXObject::fromPage()`` throws it when its source had a
+   read failure.
 
 
 .. _fonts:
@@ -1405,7 +1411,9 @@ images nested inside form XObjects (up to 100 levels deep), in drawing order.
    ceiling. Because PDFium ``chromium/8125`` can return ``true`` on invalid JPEG input, the
    extension validates the JPEG header with ``libjpeg`` first and rejects sides above 65,500
    pixels. Data truncated or corrupted only after the SOS (start-of-scan) marker passes header
-   validation; if PDFium ignores it, ``Document::fromImages()`` throws ``FormatException``.
+   validation: if PDFium accepts the dimensions without decoding the scan data, the broken bytes
+   are embedded as stored; if PDFium fails to populate the image, ``Document::fromImages()`` throws
+   ``FormatException``.
 
 **Lifetime.**
    A ``PageImage`` keeps its page and document alive and stays usable after ``Page::drawText()``,
@@ -1579,9 +1587,11 @@ producer (see ``insertPages()`` in :doc:`php_api`).
 
    Once you delete the page, the ``Page`` and every ``TextPage``, ``Annotation``, ``FormField``,
    ``PageImage`` and annotation ``Attachment`` made from it throw ``PdfiumException`` ("The page
-   was deleted from its document") from every method, ``index()`` included. After a failed edit
-   that leaves the page order undefined (see below), they throw ``PdfiumException`` saying their
-   position is unknown instead (a page deleted before that still says it was deleted).
+   was deleted from its document") from every method, ``index()`` included (an annotation
+   ``Attachment``'s ``index()`` still throws "The file belongs to an annotation and has no index").
+   After a failed edit that leaves the page order undefined (see below), they throw
+   ``PdfiumException`` saying their position is unknown instead (a page deleted before that still
+   says it was deleted).
 
    The extension reads bookmarks, links and destinations from the document on each call. Most
    destinations follow their page and become ``null`` once you delete it, though in some files a
@@ -1735,8 +1745,8 @@ Rough memory needed:
    * - ``chars()``
      - About 600 bytes per character returned.
    * - ``search()``
-     - About 8 bytes per character on the page, 10 bytes per byte of the needle, and about 500
-       bytes per match.
+     - About 8 bytes per character on the page, 10 bytes per UTF-16 code unit of the needle, and
+       about 500 bytes per match.
    * - ``webLinks()``
      - About 500 bytes per result.
    * - ``permanentId()``, ``changingId()``
@@ -1782,7 +1792,7 @@ Rough memory needed:
      - The size of ``$fontFile`` when loading a new font file (cached on the document), plus 2
        bytes per UTF-16 code unit of ``$text`` for ``drawText()``.
    * - ``Page::images()``
-     - About 64 bytes per image handle.
+     - About 120 bytes per image handle.
    * - ``Page::fonts()``
      - About 250 bytes per font, plus the length of its names.
    * - ``PageImage::rawData()``
@@ -1797,7 +1807,7 @@ Rough memory needed:
    * - String setters: ``addAttachment()``, ``Annotation::setAttachment()``,
        ``Attachment::setDescription()``, ``Attachment::setStringValue()``,
        ``Annotation::setStringValue()``, ``setLanguage()``, ``FormField::setValue()``
-     - 2 bytes per character of the text, name or description.
+     - 2 bytes per UTF-16 code unit of the text, name or description.
    * - ``Bitmap::pixels()``, ``PageImage::bitmap()``, ``PageImage::renderedBitmap()``
      - ``stride() * height()`` bytes.
    * - ``Bitmap::fromPngString()``

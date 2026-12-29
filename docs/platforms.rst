@@ -5,7 +5,8 @@ Supported
 ---------
 
 CI builds and tests the extension on these platforms with PHP 8.2, 8.3, 8.4 and 8.5, NTS and ZTS.
-macOS runs on demand (the ``macOS`` workflow); Linux runs on every push and pull request.
+macOS runs on demand (the ``macOS`` workflow); Linux runs on every push to ``main`` and on pull
+requests.
 
 .. list-table::
    :header-rows: 1

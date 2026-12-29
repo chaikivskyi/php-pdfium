@@ -101,8 +101,8 @@ pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configur
 
 .. warning::
 
-   ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure`` again to
-   re-download it.
+   On Linux, ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure``
+   again to re-download it.
 
 
 Usage
@@ -484,6 +484,7 @@ runner directly, pass ``-d extension=parallel`` on ZTS PHP so the thread tests a
 .. code-block:: sh
 
    php run-tests.php -n -d extension=$PWD/modules/pdfium.so tests
+   php run-tests.php -n -d extension=$PWD/modules/pdfium.so -d extension=parallel tests   # ZTS PHP
 
 Generated files and CI
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -494,10 +495,12 @@ Generated files and CI
   ``TextPage::search()``. Do not edit it by hand; regenerate it with ``scripts/unicode-tables.py``,
   which pulls Unicode data from the Python running it and records ``PDFIUM_UNICODE_VERSION``.
 
-CI builds with ``-Wall -Wextra -Werror``, checks that ``pdfium_arginfo.h`` matches the stub, runs
-the tests on every supported platform and PHP version, and runs them again under Valgrind,
-AddressSanitizer and UndefinedBehaviorSanitizer. Linux jobs use prebuilt images from ``ci/docker/``
-published to ``ghcr.io`` by the ``CI images`` workflow.
+CI builds with ``-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Werror``, checks C
+formatting with ``clang-format``, checks that ``pdfium_arginfo.h`` matches the stub, runs the
+tests on every supported Linux platform and PHP version (macOS runs on demand), and runs them
+again under AddressSanitizer and UndefinedBehaviorSanitizer (NTS and ZTS) and Valgrind (NTS) on
+Linux x86_64 PHP 8.4. Linux jobs use prebuilt images from ``ci/docker/`` published to ``ghcr.io``
+by the ``CI images`` workflow.
 
 Updating PDFium
 ~~~~~~~~~~~~~~~
@@ -506,8 +509,8 @@ Updating PDFium
 both to the latest pdfium-binaries release (or pass a specific version as an argument).
 
 The ``PDFium update`` workflow runs this script on the first day of each month and opens a pull
-request using the ``PDFIUM_BOT_TOKEN`` secret (a fine-grained token with contents and pull request
-write access, so CI runs on the PR).
+request using the ``PDFIUM_BOT_TOKEN`` secret (falling back to ``github.token`` if unset; a
+fine-grained token with contents and pull request write access lets CI run on the PR).
 
 Documentation
 ~~~~~~~~~~~~~

@@ -26,7 +26,7 @@ Unreleased
   form type, and flatten annotations and form fields into page content; see :ref:`forms`.
 - List, read, add, edit and remove annotations (rectangle, flags, colours, font colour, border,
   quad points, vertices, lines, ink strokes, dictionary keys, linked annotations, links and
-  attachments), and clear normal appearances; see :ref:`annotations`.
+  attachments), and clear appearance streams; see :ref:`annotations`.
 - Create blank documents, add, delete, import and move pages, lay out several pages on one sheet
   (n-up), rotate pages, read or set media, crop, bleed, trim and art boxes, and build a PDF
   directly from bitmaps or JPEG/PNG files with ``Document::fromImages()``; see
@@ -52,10 +52,11 @@ Unreleased
 
 - ``Page::text()`` outputs a hyphen joined across a line break as ``-`` and omits characters
   PDFium cannot map to Unicode instead of outputting U+FFFE.
-- Held ``Page`` objects (and their ``Annotation`` and ``FormField`` objects) follow their page
-  across edits and throw ``PdfiumException`` (along with ``TextPage``) once the page is deleted,
-  flattened or lost after a failed edit. ``PageIterator::current()`` returns the page at ``key()``
-  after an edit.
+- Held ``Page`` objects (and their ``Annotation``, ``FormField`` and ``PageImage`` objects) follow
+  their page across edits and throw ``PdfiumException`` (along with ``TextPage``) once the page is
+  deleted or lost after a failed edit; flattening a page makes its ``Annotation``, ``FormField``
+  and ``PageImage`` objects (from that ``Page`` or one sharing its copy) throw ``PdfiumException``.
+  ``PageIterator::current()`` returns the page at ``key()`` after an edit.
 - While a lazy document reads a local file, ``Document::save()``, ``Bitmap::savePng()`` and
   ``saveJpeg()`` throw ``FileException`` instead of overwriting that file in place (atomic replace
   still works).

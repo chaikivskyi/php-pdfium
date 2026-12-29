@@ -36,7 +36,8 @@ You cannot create these classes with ``new``, except :php:class:`Rect`, :php:cla
    * - :php:class:`Bitmap`
      - Returned by :php:meth:`Page::render`, :php:meth:`PageImage::bitmap` or
        :php:meth:`PageImage::renderedBitmap`, or decoded with :php:meth:`Bitmap::fromPngString` or
-       :php:meth:`Bitmap::fromJpegString`. Draw one with :php:meth:`Page::drawImage`.
+       :php:meth:`Bitmap::fromJpegString`. Draw one with :php:meth:`Page::drawImage` or pass it to
+       :php:meth:`Document::fromImages`.
    * - :php:class:`Color`
      - Create it with ``new`` to pass to :php:meth:`Page::render`, :php:meth:`Page::drawText`,
        :php:meth:`Page::drawRect` or :php:meth:`Page::drawLine`,
@@ -285,7 +286,7 @@ Documents
       Returns whether the file is linearised ("fast web view"), judged from the bytes the document
       was opened from. A linearised file whose length changed afterwards, even by one byte added at
       its end, reads as ``false``. Edits since opening do not change the result. You get ``null``
-      for a document that was not read from a file or string.
+      when PDFium cannot tell, or for a document that was not read from a file or string.
 
       :rtype: ?bool
       :throws FormatException: The document was opened with ``lazy: true`` and this call could not
@@ -557,7 +558,8 @@ Documents
       non-XFA documents. See :ref:`forms`.
 
       :rtype: XfaPacket[]
-      :throws MemoryException: The packets would not fit under ``memory_limit``.
+      :throws MemoryException: The packets would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. rubric:: Pages
@@ -1098,9 +1100,9 @@ Pages
       :param float $dpi: Resolution, finite, greater than ``0`` and at most ``2400``.
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
-      :param bool $transparent: Render on transparent black instead of white. Ignored when
-         ``$background`` is given; with an opaque ``$format`` it is a ``ValueError`` (see
-         :ref:`rendering`).
+      :param bool $transparent: Render on transparent black instead of white. Ignored for the
+         background colour when ``$background`` is given; with an opaque ``$format`` it still throws
+         ``\ValueError`` (see :ref:`rendering`).
       :param bool $annotations: Draw non-widget annotations. When ``true`` (or when ``$forms`` is
          ``true``), PDFium can generate missing appearance streams stored in the document (and
          under ``/NeedAppearances true``, update Widget streams too); pass ``false`` without
@@ -1119,19 +1121,21 @@ Pages
          sets up form support and can generate or replace appearance streams stored in the document
          (including missing non-widget streams even when ``$annotations`` is ``false``).
       :param ?BitmapFormat $format: Explicit pixel layout (``Gray``, ``Bgr``, ``Bgrx`` or
-         ``Bgra``). ``null`` chooses ``Gray`` when opaque ``$grayscale``, ``Bgra`` when transparent
-         or ``$background`` has alpha below ``255``, or ``Bgrx`` otherwise. With ``$transparent``,
-         only ``Bgra`` is allowed.
+         ``Bgra``). ``null`` chooses ``Bgra`` when ``$background`` has alpha below ``255`` or
+         ``$transparent`` is ``true`` without ``$background``, ``Gray`` when ``$grayscale`` is
+         ``true`` on an opaque background, or ``Bgrx`` otherwise. With ``$transparent``, only
+         ``Bgra`` is allowed.
       :rtype: Bitmap
       :throws \\ValueError: The DPI is at or below ``0``, above ``2400``, or not finite,
          ``$rotation`` is not ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component
          unset or outside ``0..255``, a limit in :ref:`rendering` is exceeded, ``$region`` has no
          width or height, does not overlap the page, or has a side unset or one its constructor
          refuses, or ``$format`` is opaque with ``$transparent``.
-      :throws MemoryException: The render would not fit under ``memory_limit``: the check counts
-         about 7 bytes per pixel in ``Bgrx``, 8 in ``Bgra``, 6 in ``Bgr`` and 5 in ``Gray``.
-      :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
-         or progressive rendering fails.
+      :throws MemoryException: The render would not fit under ``memory_limit`` (the check counts
+         about 7 bytes per pixel in ``Bgrx``, 8 in ``Bgra``, 6 in ``Bgr`` and 5 in ``Gray``), or
+         PDFium cannot allocate or fill the bitmap wrapper.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed
+         edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: textPage() -> TextPage
@@ -1274,7 +1278,7 @@ Pages
       :param bool $under: Draw it below the existing content.
       :throws \\ValueError: ``$xObject`` belongs to another document, ``$x``, ``$y`` or
          ``$rotation`` is not finite or does not fit in a 32-bit float, or ``$scale`` is not
-         finite, not greater than ``0``, or rounds to ``0`` as a 32-bit float.
+         finite, not greater than ``0``, does not fit in a 32-bit float, or rounds to ``0`` as one.
       :throws FormatException: PDFium cannot read the page's object list.
       :throws MemoryException: PDFium cannot allocate the form object.
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
@@ -1389,14 +1393,17 @@ Pages
       :param ?string $fontFile: Path or stream URL to a TrueType or OpenType font file.
       :param float $rotation: Clockwise rotation in degrees; finite.
       :param bool $invisible: ``true`` draws invisible text (for searchable OCR layers on scans).
-      :throws \\ValueError: ``$text``, ``$font`` or ``$fontFile`` is empty, ``$text`` is not valid
-         UTF-8, a string contains a NUL byte, a coordinate or ``$rotation`` is not finite or does
-         not fit in a 32-bit float, ``$size`` is not finite, not greater than ``0``, or rounds to
-         ``0`` as a 32-bit float, or ``$color`` has unset or out-of-range components.
+      :throws \\ValueError: ``$text`` is empty, ``$fontFile`` is an empty path, ``$font`` is empty
+         when ``$fontFile`` is ``null``, ``$text`` is not valid UTF-8, a string contains a NUL byte,
+         a coordinate or ``$rotation`` is not finite or does not fit in a 32-bit float, ``$size``
+         is not finite, not greater than ``0``, does not fit in a 32-bit float, or rounds to ``0``
+         as one, or ``$color`` has unset or out-of-range components.
       :throws FileException: ``$fontFile`` cannot be read, is too long, or is outside
          ``open_basedir``.
-      :throws FormatException: ``$fontFile`` is empty, 4 GiB or more, or cannot be loaded.
-      :throws MemoryException: ``$text`` or ``$fontFile`` would not fit under ``memory_limit``.
+      :throws FormatException: The font file at ``$fontFile`` is empty, 4 GiB or more, or cannot be
+         loaded.
+      :throws MemoryException: ``$text`` or ``$fontFile`` would not fit under ``memory_limit``, or
+         PDFium cannot allocate the text object.
       :throws PdfiumException: The page was deleted, its position is unknown, another ``Page``
          refuses the edit, the standard font is unknown, or PDFium cannot draw the text.
       :throws BusyException: ZTS only: another thread is using PDFium.
@@ -1414,12 +1421,14 @@ Pages
       :param string $font: Standard PDF font name (ignored when ``$fontFile`` is set).
       :param ?string $fontFile: Path or stream URL to a TrueType or OpenType font file.
       :rtype: float
-      :throws \\ValueError: ``$font`` or ``$fontFile`` is empty, ``$text`` is not valid UTF-8, a
-         string contains a NUL byte, or ``$size`` is not finite, not greater than ``0``, or rounds
-         to ``0`` as a 32-bit float.
+      :throws \\ValueError: ``$fontFile`` is an empty path, ``$font`` is empty when ``$fontFile`` is
+         ``null``, ``$text`` is not valid UTF-8, a string contains a NUL byte, or ``$size`` is not
+         finite, not greater than ``0``, does not fit in a 32-bit float, or rounds to ``0`` as
+         one.
       :throws FileException: ``$fontFile`` cannot be read, is too long, or is outside
          ``open_basedir``.
-      :throws FormatException: ``$fontFile`` is empty, 4 GiB or more, or cannot be loaded.
+      :throws FormatException: The font file at ``$fontFile`` is empty, 4 GiB or more, or cannot be
+         loaded.
       :throws MemoryException: ``$fontFile`` would not fit under ``memory_limit``.
       :throws \\ArithmeticError: The summed width is not finite.
       :throws PdfiumException: The page was deleted, its position is unknown, or the standard font
@@ -1473,7 +1482,8 @@ Pages
          }
 
       :rtype: FormField[]
-      :throws MemoryException: The fields would not fit under ``memory_limit``.
+      :throws MemoryException: The fields would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1856,10 +1866,10 @@ Text
       :param bool $matchCase: Match upper and lower case exactly. Without it, the search ignores
          case for every alphabet in the Basic Multilingual Plane, one character for one: ``Σ``
          matches both ``σ`` and ``ς``, but ``ß`` does not match ``SS``.
-      :param bool $wholeWord: Only match whole words: a match that starts or ends with a letter or
-         digit of any alphabet must not have another one right before or after it. The characters
-         of scripts written without spaces between words, such as Chinese, Japanese and Thai, do
-         not count as letters, so there every match is a whole word.
+      :param bool $wholeWord: Only match whole words: a match that starts or ends with a letter,
+         combining mark or digit of any alphabet must not have another one right before or after
+         it. The characters of scripts written without spaces between words, such as Chinese,
+         Japanese and Thai, do not count as letters, so there every match is a whole word.
       :param bool $overlapping: Look for the next match from the second character of the last one,
          so ``aa`` matches twice in ``aaa``.
       :rtype: TextMatch[]
@@ -2892,7 +2902,8 @@ Forms
 
       :rtype: string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The name would not fit under ``memory_limit``.
+      :throws MemoryException: The name would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: alternateName() -> ?string
@@ -2901,7 +2912,8 @@ Forms
 
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws MemoryException: The text would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: type() -> FormFieldType
@@ -2919,7 +2931,8 @@ Forms
 
       :rtype: string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws MemoryException: The value would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: exportValue() -> ?string
@@ -2929,7 +2942,8 @@ Forms
 
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws MemoryException: The value would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: isChecked() -> bool
@@ -2974,7 +2988,8 @@ Forms
 
       :rtype: FormFieldOption[]
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The options would not fit under ``memory_limit``.
+      :throws MemoryException: The options would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: flags() -> FormFieldFlags
@@ -3019,7 +3034,8 @@ Forms
       :param FieldEvent $event: Which action event to read.
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The script would not fit under ``memory_limit``.
+      :throws MemoryException: The script would not fit under ``memory_limit``, or the system
+         allocator fails.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
    .. php:method:: setValue(string $value) -> void
@@ -3561,7 +3577,8 @@ Rendering
       for ``Gray`` (see :ref:`rendering`).
 
       :rtype: string
-      :throws MemoryException: The PNG would not fit under ``memory_limit``.
+      :throws MemoryException: The PNG would not fit under ``memory_limit``, or ``libpng`` fails to
+         allocate its writer.
       :throws PdfiumException: Encoding fails.
 
    .. php:method:: toJpeg(int $quality = 85) -> string
@@ -3583,7 +3600,8 @@ Rendering
       :throws \\ValueError: The path is empty or contains a NUL byte.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
-      :throws MemoryException: The PNG would not fit under ``memory_limit``.
+      :throws MemoryException: The PNG would not fit under ``memory_limit``, or ``libpng`` fails to
+         allocate its writer.
       :throws PdfiumException: Encoding fails.
 
    .. php:method:: saveJpeg(string $path, int $quality = 85) -> void
@@ -3843,7 +3861,7 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    - a page's object list (:php:meth:`Page::stamp`, :php:meth:`Page::drawImage`,
      :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`), or a :php:class:`PageImage`'s pixel
      size, metadata, filters, raw stream data, bitmap or rendered bitmap cannot be read;
-   - :php:meth:`Page::drawText` or :php:meth:`Page::measureText` gets a ``$fontFile`` that is empty,
+   - :php:meth:`Page::drawText` or :php:meth:`Page::measureText` reads a font file that is empty,
      4 GiB or more, or cannot be loaded as a font;
    - :php:meth:`Bitmap::fromPngString` or :php:meth:`Bitmap::fromJpegString` receives invalid data
      or dimensions outside ``Bitmap`` limits;
@@ -3876,16 +3894,18 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
 
    Also thrown when PDFium cannot create a document, a page, a text, image, path or form object, or
    a bitmap wrapper, when ``libpng`` fails to allocate its reader or writer, when a JPEG decode size
-   overflows, or when the system allocator fails in a :php:class:`FormField` method; raising
-   ``memory_limit`` does not help then.
+   overflows, or when the system allocator fails in :php:meth:`Document::xfaPackets`,
+   :php:meth:`Page::formFields` or a :php:class:`FormField` method; raising ``memory_limit`` does
+   not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
    :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
    :php:meth:`Document::insertPages` when it copies pages within one document,
-   :php:meth:`Page::render`, :php:meth:`Bitmap::toPng`, :php:meth:`Bitmap::savePng`,
-   :php:class:`FormField` methods, :php:meth:`Page::stamp`, :php:meth:`Page::drawText`,
-   :php:meth:`Page::drawImage`, :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`,
-   :php:meth:`Bitmap::fromPngString` and :php:meth:`Bitmap::fromJpegString`.
+   :php:meth:`Document::xfaPackets`, :php:meth:`Page::formFields`, :php:meth:`Page::render`,
+   :php:meth:`Bitmap::toPng`, :php:meth:`Bitmap::savePng`, :php:class:`FormField` methods,
+   :php:meth:`Page::stamp`, :php:meth:`Page::drawText`, :php:meth:`Page::drawImage`,
+   :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`, :php:meth:`Bitmap::fromPngString` and
+   :php:meth:`Bitmap::fromJpegString`.
 
 .. php:exception:: BusyException
 

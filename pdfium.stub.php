@@ -58,7 +58,7 @@ final class Document implements \Countable, \IteratorAggregate
      * opened this way.
      *
      * @param bool $lazy read the file on demand instead of loading it whole
-     * @throws \ValueError when $path is empty
+     * @throws \ValueError when $path is empty, or $path or $password contains a null byte
      * @throws FileException when the path cannot be read, is a local path of MAXPATHLEN or longer, or is outside open_basedir;
      *         the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the file would not fit under memory_limit
@@ -82,7 +82,7 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * The document keeps $bytes alive for its whole life.
      *
-     * @throws \ValueError when $bytes is empty
+     * @throws \ValueError when $bytes is empty, or $password contains a null byte
      * @throws FormatException when the bytes are not a PDF or are corrupted
      * @throws PasswordException when the password is missing or wrong
      * @throws UnsupportedException when the document uses a security handler PDFium does not support
@@ -188,8 +188,9 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * Whether the file is linearized ("fast web view"), judged from the bytes the document was
      * opened from: edits since then do not change the answer. False also for a linearized file
-     * whose length changed after it was linearized, as when a byte is added at its end. Null for
-     * documents from create(), fromImages(), extractPages(), merge() and nUp().
+     * whose length changed after it was linearized, as when a byte is added at its end. Null when
+     * PDFium cannot tell, or for documents from create(), fromImages(), extractPages(), merge()
+     * and nUp().
      *
      * @throws FormatException when the document was opened lazily and this call could not read its file in
      *         full; the document can still be saved
@@ -375,7 +376,8 @@ final class Document implements \Countable, \IteratorAggregate
      * duplicate packet names in an /XFA array. Returns an empty array for non-XFA documents.
      *
      * @return list<XfaPacket>
-     * @throws MemoryException when the packets would not fit under memory_limit
+     * @throws MemoryException when the packets would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function xfaPackets(): array {}
@@ -423,7 +425,7 @@ final class Document implements \Countable, \IteratorAggregate
      * after the last page). $indexes are int page indexes of $source in the order wanted, duplicates
      * kept; null means every page. $source may be this document; the copied pages are then held twice
      * in memory during the call. Pages held from before report their new index(). Bookmarks, attachments
-     * and viewer preferences are not copied, and copied form fields can no longer be filled in. A copy
+     * and viewer preferences are not copied. A copy
      * can take its rotation and crop box from where it lands in the page tree; see "Inherited page
      * attributes" in the behaviour documentation. It sets the producer to "PDFium" if the file has
      * document information (what metadata() reads), as most files do. Inserting inside foreach can
@@ -480,7 +482,8 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * A new document with the pages at these int indexes, in this order, duplicates kept, and this
      * document's viewer preferences. It is unencrypted, has no bookmarks or metadata beyond the
-     * creator, producer and creation date PDFium sets, and its form fields can no longer be filled in.
+     * creator, producer and creation date PDFium sets, and no /AcroForm (formType() is None,
+     * though PDFium still draws and fills copied form fields).
      * It does not keep this document alive.
      *
      * @param int[] $indexes
@@ -524,7 +527,8 @@ final class Document implements \Countable, \IteratorAggregate
     /**
      * A new document with every page of each Document in turn, duplicates kept, and the first one's
      * viewer preferences. It is unencrypted, has no bookmarks or metadata beyond the creator, producer
-     * and creation date PDFium sets, and its form fields can no longer be filled in. It does not keep
+     * and creation date PDFium sets, and no /AcroForm (formType() is None, though PDFium still
+     * draws and fills copied form fields). It does not keep
      * the given documents alive.
      *
      * @param Document[] $documents
@@ -581,8 +585,8 @@ final class Document implements \Countable, \IteratorAggregate
      *        original header unless it falls back to a full copy.
      * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
      *        was opened. Do not use it on a document with pages from extractPages(), merge(),
-     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
-     * @throws \ValueError when $path is empty or $version does not fit a 32-bit integer
+     *        nUp() or insertPages(): PDFium can damage their text
+     * @throws \ValueError when $path is empty or contains a null byte, or $version does not fit a 32-bit integer
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the serialised document would not fit under memory_limit
@@ -606,7 +610,7 @@ final class Document implements \Countable, \IteratorAggregate
      *        original header unless it falls back to a full copy.
      * @param bool $subsetFonts true embeds only the glyphs used from fonts loaded since the document
      *        was opened. Do not use it on a document with pages from extractPages(), merge(),
-     *        nUp() or insertPages(): PDFium can damage their text. Type 1 fonts stay whole
+     *        nUp() or insertPages(): PDFium can damage their text
      * @throws \ValueError when $version does not fit a 32-bit integer
      * @throws MemoryException when the serialised document would not fit under memory_limit
      * @throws FormatException when the document was opened lazily and its file could not be read in full
@@ -1084,7 +1088,7 @@ final readonly class NamedDestination
 }
 
 /**
- * What a bookmark, link or page event does.
+ * What a bookmark or link does.
  */
 final readonly class Action
 {
@@ -1329,15 +1333,17 @@ final class Page
      *        apply to the region image, not the whole page; the whole page itself must still be at
      *        most 4,194,304 pixels a side
      * @param bool $transparent render on transparent black (alpha 0) instead of white: PNG keeps the
-     *        alpha channel; JPEG has none, so it is drawn on white. Ignored when $background is
-     *        given; with an opaque $format layout (Gray, Bgr, Bgrx) it is a ValueError
+     *        alpha channel; JPEG has none, so it is drawn on white. Ignored for the background
+     *        colour when $background is given; with an opaque $format layout (Gray, Bgr, Bgrx) it
+     *        still throws ValueError
      * @param bool $annotations draw non-widget annotations. When true (or when $forms is true),
      *        annotations of most types without an appearance stream can get one stored in the
      *        document (and under /NeedAppearances true, Widget streams can be updated too); pass
      *        false without $forms true to leave them undrawn and unchanged
      * @param bool $grayscale render in grey via PDFium's FPDF_GRAYSCALE: Gray format (one channel in
      *        PNG and JPEG) when opaque, or Bgra with equal grey channels (RGBA PNG, RGB JPEG on white)
-     *        when transparent or $background has alpha below 255, unless $format overrides it
+     *        when $background has alpha below 255 or $transparent is true without $background,
+     *        unless $format overrides it
      * @param int $rotation extra clockwise rotation in degrees (0, 90, 180 or 270), added to the
      *        page's own rotation
      * @param Color|null $background background colour; alpha below 255 produces a Bgra bitmap with
@@ -1346,9 +1352,10 @@ final class Page
      * @param bool|null $forms draw form widgets; null follows $annotations. true sets up form support
      *        and can generate or replace appearance streams stored in the document (including missing
      *        non-widget streams even when $annotations is false)
-     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Gray when opaque
-     *        $grayscale, Bgra when transparent or $background alpha < 255, or Bgrx otherwise. With
-     *        $transparent, only Bgra is allowed
+     * @param BitmapFormat|null $format explicit output pixel layout; null chooses Bgra when
+     *        $background has alpha below 255 or $transparent is true without $background, Gray when
+     *        $grayscale is true on an opaque background, or Bgrx otherwise. With $transparent, only
+     *        Bgra is allowed
      *
      * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
      *         90, 180 or 270, $background has a component unset or outside 0..255, the image would
@@ -1356,11 +1363,12 @@ final class Page
      *         4,194,304 pixels a side with $region, $region has no width or height, does not overlap
      *         the page, or has a side unset or one its constructor refuses, or $format is opaque
      *         with $transparent
-     * @throws MemoryException when the render would not fit under memory_limit; the bitmap (4 bytes a
+     * @throws MemoryException when the render would not fit under memory_limit, or when PDFium
+     *         cannot allocate or fill the bitmap wrapper; the bitmap (4 bytes a
      *         pixel, 3 in Bgr, 1 in Gray) counts against memory_limit for as long as the Bitmap lives,
      *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray
-     * @throws PdfiumException when the page was deleted from its document, its position is unknown
-     *         after a failed edit, or progressive rendering fails
+     * @throws PdfiumException when the page was deleted from its document, or its position is
+     *         unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function render(
@@ -1441,7 +1449,8 @@ final class Page
      * @throws \ValueError when $type is not a type name type() gives, or is "Unknown", or a side of
      *         $rect is unset or one its constructor refuses, as in one made without it
      * @throws UnsupportedException when PDFium cannot create annotations of that type
-     * @throws PdfiumException when PDFium cannot add the annotation
+     * @throws PdfiumException when PDFium cannot add the annotation, or the page was deleted or its
+     *         position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function addAnnotation(string $type, Rect $rect): Annotation {}
@@ -1452,7 +1461,8 @@ final class Page
      * twice (see the behaviour notes). A Widget's form field stays in the document.
      *
      * @throws \ValueError when $index is outside 0..annotationCount()-1
-     * @throws PdfiumException when PDFium cannot remove the annotation
+     * @throws PdfiumException when PDFium cannot remove the annotation, or the page was deleted or
+     *         its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function removeAnnotation(int $index): void {}
@@ -1462,7 +1472,8 @@ final class Page
      * Like render(), this can add appearance streams that save() and toString() then include.
      *
      * @return FormField[]
-     * @throws MemoryException when the fields would not fit under memory_limit
+     * @throws MemoryException when the fields would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
@@ -1492,7 +1503,7 @@ final class Page
      *
      * @throws \ValueError when $xObject belongs to another document, $x, $y or $rotation is not
      *         finite or does not fit in a 32-bit float, or $scale is not finite, not greater than 0,
-     *         or rounds to 0 as a 32-bit float
+     *         does not fit in a 32-bit float, or rounds to 0 as one
      * @throws FormatException when the page's object list cannot be read
      * @throws MemoryException when PDFium cannot allocate the form object
      * @throws PdfiumException when the page was deleted from its document, its position is unknown
@@ -1516,13 +1527,15 @@ final class Page
      * Characters missing from the chosen font are not rejected: standard fonts encode them as
      * byte 0xFF (which reads back as U+00FF), and embedded fonts omit them.
      *
-     * @throws \ValueError when $text, $font or $fontFile is empty, $text is not valid UTF-8, a
-     *         string contains a null byte, a coordinate or $rotation is not finite or does not fit
-     *         in a 32-bit float, $size is not finite, not greater than 0, or rounds to 0 as a
-     *         32-bit float, or $color has unset or out-of-range components
+     * @throws \ValueError when $text is empty, $fontFile is an empty path, $font is empty when
+     *         $fontFile is null, $text is not valid UTF-8, a string contains a null byte, a
+     *         coordinate or $rotation is not finite or does not fit in a 32-bit float, $size is
+     *         not finite, not greater than 0, does not fit in a 32-bit float, or rounds to 0 as
+     *         one, or $color has unset or out-of-range components
      * @throws FileException when $fontFile cannot be read, is too long, or is outside open_basedir
-     * @throws FormatException when $fontFile is empty, 4 GiB or more, or cannot be loaded
-     * @throws MemoryException when $text or $fontFile would not fit under memory_limit
+     * @throws FormatException when the font file at $fontFile is empty, 4 GiB or more, or cannot be loaded
+     * @throws MemoryException when $text or $fontFile would not fit under memory_limit, or PDFium
+     *         cannot allocate the text object
      * @throws PdfiumException when the page was deleted, its position is unknown, another Page
      *         refuses the edit, the standard font is unknown, or PDFium cannot draw the text
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -1545,11 +1558,11 @@ final class Page
      * does not edit the page. Returns 0.0 for an empty string; characters missing from the font
      * contribute 0.0 (or their fallback width in standard fonts).
      *
-     * @throws \ValueError when $font or $fontFile is empty, $text is not valid UTF-8, a string
-     *         contains a null byte, or $size is not finite, not greater than 0, or rounds to 0 as a
-     *         32-bit float
+     * @throws \ValueError when $fontFile is an empty path, $font is empty when $fontFile is null,
+     *         $text is not valid UTF-8, a string contains a null byte, or $size is not finite, not
+     *         greater than 0, does not fit in a 32-bit float, or rounds to 0 as one
      * @throws FileException when $fontFile cannot be read, is too long, or is outside open_basedir
-     * @throws FormatException when $fontFile is empty, 4 GiB or more, or cannot be loaded
+     * @throws FormatException when the font file at $fontFile is empty, 4 GiB or more, or cannot be loaded
      * @throws MemoryException when $fontFile would not fit under memory_limit
      * @throws \ArithmeticError when the summed width is not finite
      * @throws PdfiumException when the page was deleted, its position is unknown, or the standard
@@ -2310,7 +2323,8 @@ final class FormField
      * The field's fully qualified name, as UTF-8, such as "parent.notes"; empty when it has none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws MemoryException when the name would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function name(): string {}
@@ -2319,7 +2333,8 @@ final class FormField
      * The field's tooltip (/TU), as UTF-8; null when it has none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws MemoryException when the text would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function alternateName(): ?string {}
@@ -2336,7 +2351,8 @@ final class FormField
      * checkbox or radio group the checked button's export value or "Off".
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws MemoryException when the value would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function value(): string {}
@@ -2346,7 +2362,8 @@ final class FormField
      * and when the button gives none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws MemoryException when the value would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function exportValue(): ?string {}
@@ -2391,7 +2408,8 @@ final class FormField
      *
      * @return FormFieldOption[]
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the options would not fit under memory_limit
+     * @throws MemoryException when the options would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function options(): array {}
@@ -2452,7 +2470,8 @@ final class FormField
      * script for that event or the script is empty.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the script would not fit under memory_limit
+     * @throws MemoryException when the script would not fit under memory_limit, or when the system
+     *         allocator fails
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function script(FieldEvent $event): ?string {}
@@ -2571,9 +2590,10 @@ final class TextPage
      *
      * @param bool $matchCase without it, case is ignored for every alphabet in the Basic Multilingual
      *        Plane, one character for one: "ß" does not match "SS"
-     * @param bool $wholeWord only matches that, where they start or end with a letter or digit, have no
-     *        other one right before or after them; the characters of scripts written without spaces
-     *        between words, such as Chinese, Japanese and Thai, do not count as letters
+     * @param bool $wholeWord only matches that, where they start or end with a letter, combining
+     *        mark or digit, have no other one right before or after them; the characters of scripts
+     *        written without spaces between words, such as Chinese, Japanese and Thai, do not count
+     *        as letters
      * @param bool $overlapping look for the next match from the second character of the last one,
      *        not from after its end
      * @return TextMatch[]
@@ -2738,7 +2758,8 @@ final class Bitmap
     /**
      * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
-     * @throws MemoryException when the PNG would not fit under memory_limit
+     * @throws MemoryException when the PNG would not fit under memory_limit, or libpng fails to
+     *         allocate its writer
      * @throws PdfiumException when encoding fails
      */
     public function toPng(): string {}
@@ -2755,10 +2776,11 @@ final class Bitmap
     /**
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
-     * @throws \ValueError when $path is empty
+     * @throws \ValueError when $path is empty or contains a null byte
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
-     * @throws MemoryException when the PNG would not fit under memory_limit
+     * @throws MemoryException when the PNG would not fit under memory_limit, or libpng fails to
+     *         allocate its writer
      * @throws PdfiumException when encoding fails
      */
     public function savePng(string $path): void {}
@@ -2766,7 +2788,7 @@ final class Bitmap
     /**
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
-     * @throws \ValueError when $path is empty or $quality is outside 1..100
+     * @throws \ValueError when $path is empty or contains a null byte, or $quality is outside 1..100
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why is its previous exception
      * @throws MemoryException when the JPEG would not fit under memory_limit
