@@ -542,7 +542,6 @@ static bool image_draw_size(unsigned int pw, unsigned int rows, bool no_width, b
 
 ZEND_METHOD(Pdfium_Page, drawImage)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	image_source src = {0};
 	double x, y, width = 0.0, height = 0.0, rotation = 0.0;
 	bool no_width = true, no_height = true, under = false;
@@ -557,6 +556,7 @@ ZEND_METHOD(Pdfium_Page, drawImage)
 	Z_PARAM_DOUBLE(rotation)
 	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	if ((src.path && !pdfium_c_string_arg(src.path, 1)) || !pdfium_float_arg(x, 2, false) ||
 		!pdfium_float_arg(y, 3, false) || (!no_width && !pdfium_float_arg(width, 4, true)) ||

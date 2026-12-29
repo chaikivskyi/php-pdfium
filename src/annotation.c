@@ -254,12 +254,12 @@ ZEND_METHOD(Pdfium_Page, annotations)
 
 ZEND_METHOD(Pdfium_Page, annotation)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();
@@ -328,7 +328,6 @@ static bool annotation_remove(pdfium_page_handle *ph, int index)
 
 ZEND_METHOD(Pdfium_Page, addAnnotation)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_string *name;
 	zval *zr;
 	FS_RECTF r;
@@ -337,6 +336,7 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 	Z_PARAM_STR(name)
 	Z_PARAM_OBJECT_OF_CLASS(zr, pdfium_ce_rect)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	FPDF_ANNOTATION_SUBTYPE subtype = type_of(name);
 
@@ -383,12 +383,12 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 
 ZEND_METHOD(Pdfium_Page, removeAnnotation)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_long index;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 	Z_PARAM_LONG(index)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	if (!pdfium_page_enter(ZEND_THIS)) {
 		RETURN_THROWS();

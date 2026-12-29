@@ -150,7 +150,6 @@ bool pdfium_page_insert(pdfium_page_handle *ph, FPDF_PAGEOBJECT obj, bool under,
 
 ZEND_METHOD(Pdfium_Page, stamp)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zval *zx;
 	double x = 0.0, y = 0.0, scale = 1.0, rotation = 0.0;
 	bool under = false;
@@ -164,6 +163,8 @@ ZEND_METHOD(Pdfium_Page, stamp)
 	Z_PARAM_DOUBLE(rotation)
 	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+
 	if (!pdfium_float_arg(x, 2, false) || !pdfium_float_arg(y, 3, false) || !pdfium_float_arg(scale, 4, true) ||
 		!pdfium_float_arg(rotation, 5, false)) {
 		RETURN_THROWS();
@@ -252,7 +253,6 @@ static void compose_draw_path(pdfium_page_handle *ph, FPDF_PAGEOBJECT path, cons
 
 ZEND_METHOD(Pdfium_Page, drawRect)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zval *zr, *zfill = NULL, *zstroke = NULL;
 	double width = 1.0;
 	float left, bottom, w, h;
@@ -267,6 +267,7 @@ ZEND_METHOD(Pdfium_Page, drawRect)
 	Z_PARAM_DOUBLE(width)
 	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	if (!zfill && !zstroke) {
 		zend_argument_value_error(2, "must not be null when argument #3 ($stroke) is null");
@@ -288,7 +289,6 @@ ZEND_METHOD(Pdfium_Page, drawRect)
 
 ZEND_METHOD(Pdfium_Page, drawLine)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	double x1, y1, x2, y2, width = 1.0;
 	zval *zcolor = NULL;
 	bool under = false;
@@ -304,6 +304,7 @@ ZEND_METHOD(Pdfium_Page, drawLine)
 	Z_PARAM_DOUBLE(width)
 	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
 	if (!pdfium_float_arg(x1, 1, false) || !pdfium_float_arg(y1, 2, false) || !pdfium_float_arg(x2, 3, false) ||
 		!pdfium_float_arg(y2, 4, false) || !pdfium_float_arg(width, 6, true) || !compose_color_arg(zcolor, 5, rgba) ||
@@ -339,14 +340,18 @@ static zend_string *font_cache_key(const zend_string *font_name, const zend_stri
 
 /*
  * Loads (or fetches from the document's font cache) the font selected by
- * font_name/font_file. On success, returns true with the PDFium lock held and
- * *out set; on failure, throws and returns false with the lock released.
+ * font_name/font_file. On success, returns the page's current handle with the
+ * PDFium lock held and *out set; on failure, throws and returns NULL with the
+ * lock released. Reading font_file can run a PHP stream wrapper that flattens
+ * the page, which frees any handle taken before this call.
  */
-static bool compose_load_font(pdfium_page_handle *ph, zend_string *font_name, zend_string *font_file, bool need_edit,
+static pdfium_page_handle *compose_load_font(zval *page, zend_string *font_name, zend_string *font_file, bool need_edit,
 	FPDF_FONT *out)
 {
+	pdfium_page_handle *ph = pdfium_this_page(page);
+
 	if (!pdfium_page_usable(ph)) {
-		return false;
+		return NULL;
 	}
 	zend_string *std_default = NULL;
 	zend_string *key = NULL;
@@ -373,7 +378,8 @@ static bool compose_load_font(pdfium_page_handle *ph, zend_string *font_name, ze
 			zend_throw_exception(pdfium_ce_format_exception, "Cannot load font file: file is 4 GiB or more", 0);
 			goto done;
 		}
-		/* A PHP stream wrapper may have deleted or moved the page while reading font_file. */
+		/* A PHP stream wrapper may have flattened, deleted or moved the page while reading font_file. */
+		ph = pdfium_this_page(page);
 		if (!pdfium_page_usable(ph)) {
 			goto done;
 		}
@@ -420,12 +426,11 @@ done:
 	if (std_default) {
 		zend_string_release(std_default);
 	}
-	return ok;
+	return ok ? ph : NULL;
 }
 
 ZEND_METHOD(Pdfium_Page, drawText)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_string *text, *font_name = NULL, *font_file = NULL;
 	double x, y, size = 12.0, rotation = 0.0;
 	zval *zcolor = NULL;
@@ -471,8 +476,9 @@ ZEND_METHOD(Pdfium_Page, drawText)
 		RETURN_THROWS();
 	}
 	FPDF_FONT fpdf_font;
+	pdfium_page_handle *ph = compose_load_font(ZEND_THIS, font_name, font_file, true, &fpdf_font);
 
-	if (!compose_load_font(ph, font_name, font_file, true, &fpdf_font)) {
+	if (!ph) {
 		efree(units);
 		RETURN_THROWS();
 	}
@@ -541,7 +547,6 @@ static bool compose_validate_utf8(const zend_string *text, uint32_t arg)
 
 ZEND_METHOD(Pdfium_Page, measureText)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_string *text, *font_name = NULL, *font_file = NULL;
 	double size = 12.0;
 
@@ -570,7 +575,7 @@ ZEND_METHOD(Pdfium_Page, measureText)
 	}
 	FPDF_FONT fpdf_font;
 
-	if (!compose_load_font(ph, font_name, font_file, false, &fpdf_font)) {
+	if (!compose_load_font(ZEND_THIS, font_name, font_file, false, &fpdf_font)) {
 		RETURN_THROWS();
 	}
 	float fsize = (float) size + 0.0f;

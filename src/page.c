@@ -205,12 +205,13 @@ static void page_box_set(INTERNAL_FUNCTION_PARAMETERS, const box_kind *kind)
 
 ZEND_METHOD(Pdfium_Page, setRotation)
 {
-	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 	zend_long degrees;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
 	Z_PARAM_LONG(degrees)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
+
 	if (!pdfium_page_usable(ph)) {
 		RETURN_THROWS();
 	}

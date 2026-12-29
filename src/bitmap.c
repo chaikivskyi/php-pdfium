@@ -450,7 +450,6 @@ static void render_surface_finish(zval *return_value, render_surface *s, int w, 
 
 ZEND_METHOD(Pdfium_Page, render)
 {
-	pdfium_page_handle *p = pdfium_this_page(ZEND_THIS);
 	double dpi = 150.0;
 	zval *region = NULL;
 	double sides[RECT_SLOTS];
@@ -474,6 +473,7 @@ ZEND_METHOD(Pdfium_Page, render)
 	Z_PARAM_BOOL_OR_NULL(forms, forms_is_null)
 	Z_PARAM_OBJ_OF_CLASS_OR_NULL(opts.format_obj, pdfium_ce_bitmap_format)
 	ZEND_PARSE_PARAMETERS_END();
+	pdfium_page_handle *p = pdfium_this_page(ZEND_THIS);
 
 	opts.target = render_target_of(target_obj);
 
