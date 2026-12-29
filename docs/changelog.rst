@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+v0.2.0 (2026-12-29)
+-------------------
 
 - Read a page's text once and query it repeatedly with ``TextPage``: inspect characters (bounds,
   origin, font, colours and angle), extract text inside rectangles, search text and list URLs and

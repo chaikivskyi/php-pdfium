@@ -7,7 +7,7 @@
 #include <fpdfview.h>
 #include <fpdf_formfill.h>
 
-#define PHP_PDFIUM_VERSION "0.1.0"
+#define PHP_PDFIUM_VERSION "0.2.0"
 #define PDFIUM_QUAD_BYTES 256
 
 extern zend_module_entry pdfium_module_entry;
