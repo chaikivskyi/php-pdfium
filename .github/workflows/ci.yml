@@ -174,7 +174,7 @@ jobs:
           ! grep -E 'SKIP.*\[tests/threads-' /tmp/tests.log
 
   valgrind:
-    name: valgrind (PHP 8.4)
+    name: valgrind (PHP 8.6)
     runs-on: ubuntu-26.04
     needs: images
     container:
@@ -192,6 +192,8 @@ jobs:
           # operator delete variants share one address and Valgrind reports a plain new/delete pair as mismatched.
           # The extension, libpng and libjpeg are C and never use new or delete.
           # TODO: drop the option once a pdfium-binaries release no longer folds operator delete.
+          # --trace-children-skip: not our bug. Every command of Ubuntu's coreutils, written in Rust, leaks at exit.
+          # --trace-children-skip-by-arg: save-hard-timeout.phpt has PHP kill this process, so it frees nothing.
           USE_ZEND_ALLOC=0 USE_TRACKED_ALLOC=1 \
-          VALGRIND_OPTS="--leak-check=full --show-mismatched-frees=no" \
-          scripts/test.sh -m -d report_memleaks=0 tests
+          VALGRIND_OPTS="--leak-check=full --show-mismatched-frees=no --trace-children-skip=*/ls,*/sleep,*/chmod,*/ln --trace-children-skip-by-arg=*/pdfium-hard-timeout-*" \
+          scripts/test.sh -m tests

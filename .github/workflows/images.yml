@@ -34,11 +34,13 @@ jobs:
         run: |
           images=$(
             for php in 8.2 8.3 8.4 8.5 8.6; do
-              jq -nc --arg n "$php-nts" --arg b "php:$php-cli-trixie" \
+              # From PHP 8.6 the cli images are ZTS and NTS has tags of its own
+              case $php in 8.[2-5]) nts=cli ;; *) nts=nts ;; esac
+              jq -nc --arg n "$php-nts" --arg b "php:$php-$nts-trixie" \
                 '{name: $n, file: "php", args: "BASE=\($b)", platforms: "linux/amd64,linux/arm64"}'
               jq -nc --arg n "$php-zts" --arg b "php:$php-zts-trixie" \
                 '{name: $n, file: "php", args: "BASE=\($b)\nPARALLEL_VERSION=1.2.16", platforms: "linux/amd64,linux/arm64"}'
-              jq -nc --arg n "$php-alpine" --arg b "php:$php-cli-alpine" \
+              jq -nc --arg n "$php-alpine" --arg b "php:$php-$nts-alpine" \
                 '{name: $n, file: "php", args: "BASE=\($b)", platforms: "linux/amd64,linux/arm64"}'
               jq -nc --arg n "$php-alpine-zts" --arg b "php:$php-zts-alpine" \
                 '{name: $n, file: "php", args: "BASE=\($b)\nPARALLEL_VERSION=1.2.16", platforms: "linux/amd64,linux/arm64"}'

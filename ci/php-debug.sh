@@ -9,16 +9,22 @@ prefix=${1:?$usage}
 tool=${2:?$usage}
 zts=${3:-}
 case "$tool" in
-  asan) tool_flags="--enable-address-sanitizer --enable-undefined-sanitizer" parallel_flags="-fsanitize=address" ;;
-  valgrind) tool_flags="--with-valgrind" parallel_flags= ;;
+  asan)
+    version=8.4.27
+    sha256=5bafed9994c1a49796b25b5f61c22c9183bfe046b6acc7b363842d03c77f972f
+    tool_flags="--enable-address-sanitizer --enable-undefined-sanitizer" parallel_flags="-fsanitize=address"
+    ;;
+  valgrind)
+    version=8.6.1
+    sha256=32684d9c10e9a412d7eec42697010f08eeef7fa225f28fef20fda95740c24018
+    tool_flags="--with-valgrind" parallel_flags=
+    ;;
   *) echo "$usage" >&2; exit 1 ;;
 esac
 case "$zts" in
   ''|zts) ;;
   *) echo "$usage" >&2; exit 1 ;;
 esac
-version=8.4.27
-sha256=5bafed9994c1a49796b25b5f61c22c9183bfe046b6acc7b363842d03c77f972f
 parallel_version=1.2.15
 parallel_sha256=27c4b2ca4bfa67efebe84541ac4d25547ba75b603139c8f0e136780d080fb924
 tmp=$(mktemp -d)

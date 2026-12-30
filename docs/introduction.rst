@@ -500,8 +500,8 @@ Generated files and CI
 CI builds with ``-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Werror``, checks C
 formatting with ``clang-format``, checks that ``pdfium_arginfo.h`` matches the stub, runs the
 tests on every supported Linux platform and PHP version (macOS runs on demand), and runs them
-again under AddressSanitizer and UndefinedBehaviorSanitizer (NTS and ZTS) and Valgrind (NTS) on
-Linux x86_64 PHP 8.4. Linux jobs use prebuilt images from ``ci/docker/`` published to ``ghcr.io``
+again on Linux x86_64 under AddressSanitizer and UndefinedBehaviorSanitizer (PHP 8.4, NTS and ZTS)
+and Valgrind (PHP 8.6, NTS). Linux jobs use prebuilt images from ``ci/docker/`` published to ``ghcr.io``
 by the ``CI images`` workflow.
 
 Updating PDFium
