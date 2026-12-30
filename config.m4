@@ -4,7 +4,7 @@ PHP_ARG_WITH([pdfium],
   [yes])
 
 if test "$PHP_PDFIUM" != "no"; then
-  PHP_NEW_EXTENSION([pdfium], [pdfium.c src/document.c src/page.c src/text.c src/text_runs.c src/unicode.c src/navigation.c src/attachment.c src/javascript.c src/signature.c src/annotation.c src/image.c src/font.c src/content.c src/compose.c src/form.c src/edit.c src/bitmap.c src/color.c src/io.c src/utf16.c src/guard.c src/info.c], [$ext_shared],, [-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1])
+  PHP_NEW_EXTENSION([pdfium], [pdfium.c src/document.c src/page.c src/text.c src/text_runs.c src/unicode.c src/navigation.c src/attachment.c src/javascript.c src/signature.c src/annotation.c src/image.c src/font.c src/content.c src/compose.c src/form.c src/edit.c src/bitmap.c src/color.c src/io.c src/io_errors.c src/lazy.c src/memory.c src/output.c src/replace.c src/utf16.c src/guard.c src/info.c], [$ext_shared],, [-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1])
   PHP_ADD_BUILD_DIR([$ext_builddir/src])
 
   pdfium_version=`cat "$ext_srcdir/PDFIUM_VERSION" 2>/dev/null | tr -d '\r\n'`
@@ -54,7 +54,7 @@ if test "$PHP_PDFIUM" != "no"; then
   PHP_EVAL_LIBLINE([$LIBPNG_LIBS $LIBJPEG_LIBS], [PDFIUM_SHARED_LIBADD])
 
   AC_CHECK_HEADERS([sys/xattr.h])
-  AC_CHECK_FUNCS([posix_fallocate mkostemp])
+  AC_CHECK_FUNCS([posix_fallocate])
 
   PHP_SUBST([PDFIUM_SHARED_LIBADD])
   PHP_SUBST([PDFIUM_LIB_DIR])

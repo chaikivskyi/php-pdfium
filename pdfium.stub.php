@@ -587,9 +587,9 @@ final class Document implements \Countable, \IteratorAggregate
      *        was opened. Do not use it on a document with pages from extractPages(), merge(),
      *        nUp() or insertPages(): PDFium can damage their text
      * @throws \ValueError when $path is empty or contains a null byte, or $version does not fit a 32-bit integer
-     * @throws FileException when $path cannot be written, or could only be overwritten in place while a
-     *         lazily opened document reads it; the PHP warning saying why is its previous exception
-     * @throws MemoryException when the serialised document would not fit under memory_limit
+     * @throws FileException when $path cannot be written, could only be overwritten in place while a
+     *         lazily opened document reads it, or a large output can neither go to a temporary file
+     *         nor fit under memory_limit; the PHP warning saying why, if there is one, is its previous exception
      * @throws FormatException when the document was opened lazily and its file could not be read in full
      * @throws UnsupportedException when an edited page cannot be written back
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
@@ -2454,7 +2454,7 @@ final class TextPage
      * @param bool $overlapping look for the next match from the second character of the last one,
      *        not from after its end
      * @return TextMatch[]
-     * @throws \ValueError when $needle is empty, not valid UTF-8 or contains a NUL byte
+     * @throws \ValueError when $needle is empty, not valid UTF-8 or contains a null byte
      * @throws MemoryException when the matches would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
      * @throws BusyException on ZTS PHP when another thread is using PDFium
@@ -2635,7 +2635,7 @@ final class Bitmap
      *
      * @throws \ValueError when $path is empty or contains a null byte
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
-     *         lazily opened document reads it; the PHP warning saying why is its previous exception
+     *         lazily opened document reads it; the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the PNG would not fit under memory_limit, or libpng fails to
      *         allocate its writer
      * @throws PdfiumException when encoding fails
@@ -2647,7 +2647,7 @@ final class Bitmap
      *
      * @throws \ValueError when $path is empty or contains a null byte, or $quality is outside 1..100
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
-     *         lazily opened document reads it; the PHP warning saying why is its previous exception
+     *         lazily opened document reads it; the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the JPEG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
      */

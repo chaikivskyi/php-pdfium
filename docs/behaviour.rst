@@ -426,12 +426,20 @@ against about 140 MB when loaded whole. Linearising the file ("fast web view") m
    ``memory_limit`` does not count PDFium's own memory, you can open and render files larger than
    ``memory_limit``.
 
-   ``save()`` and ``toString()`` still build the whole output in PHP memory (counted against
-   ``memory_limit``). A full save is roughly the file's size and an incremental save at least that,
-   so saving a file larger than ``memory_limit`` throws :php:exc:`Pdfium\\MemoryException`.
+   A full save is roughly the file's size and an incremental save at least that. ``toString()``
+   builds all of it in PHP memory and throws :php:exc:`Pdfium\\MemoryException` when it would not
+   fit under ``memory_limit``.
+
+   ``save()`` can write more than ``memory_limit``. It keeps up to 2 MB in PHP memory and puts
+   anything larger in a temporary file in PHP's ``sys_temp_dir`` before writing it to the target. If
+   it cannot write the temporary file, it continues in PHP memory and throws
+   :php:exc:`Pdfium\\FileException` when the output does not fit.
+
+   A target that lives in PHP memory still has to fit there: ``php://memory``, or ``php://output``
+   with output buffering on. If the output does not fit, PHP stops with a fatal error.
 
 **Saving over the open file.**
-   You can save over the file a lazy document reads: saving writes a new copy and renames it into
+   You can ``save()`` over the file a lazy document reads: it writes a new copy and renames it into
    place, while the document keeps reading the old one. When the save would have to overwrite the
    file in place instead (see :ref:`pdfium-defaults`), it throws :php:exc:`Pdfium\\FileException`
    and leaves the file alone.
@@ -1858,8 +1866,10 @@ Rough memory needed:
        appended.
    * - ``Page::drawImage()``
      - For a path, what one ``fromImages()`` file takes, until the image is on the page.
-   * - ``toPng()``, ``toJpeg()``, ``toString()``, ``save*()``
+   * - ``toPng()``, ``toJpeg()``, ``toString()``, ``savePng()``, ``saveJpeg()``
      - The size of the output.
+   * - ``Document::save()``
+     - About 2 MB; more when no temporary file can be written (see :ref:`large-files`).
 
 PDFium keeps some data in its own memory, outside ``memory_limit``:
 
@@ -1920,9 +1930,10 @@ Threads
 The extension supports NTS and ZTS PHP. PDFium is not thread-safe, so on ZTS only one thread per
 process can use it at a time.
 
-A call made while another thread is using PDFium throws :php:exc:`Pdfium\\BusyException` and does
-nothing, so you can safely retry. To render in parallel, use several processes, for example
-PHP-FPM workers.
+A call made while another thread is using PDFium throws :php:exc:`Pdfium\\BusyException` and changes
+nothing, so you can retry. Some calls have already read their input by then; see below.
+
+To render in parallel, use several processes, for example PHP-FPM workers.
 
 - ``Bitmap`` methods (including ``fromPngString()`` and ``fromJpegString()``) never throw
   ``BusyException``.
@@ -1934,6 +1945,8 @@ PHP-FPM workers.
   limits).
 - ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
   ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
+- A save keeps PDFium busy while it writes to disk, so saving a large file to a slow disk makes
+  other threads get ``BusyException`` for longer.
 - ``Page::drawText()`` and ``Page::measureText()`` read ``$fontFile`` through PHP streams before
   locking PDFium to embed it, and ``Page::drawImage()`` reads its file before locking.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field, page

@@ -371,7 +371,7 @@ PHP_RINIT_FUNCTION(pdfium)
 #ifdef ZTS
 	ZEND_TSRMLS_CACHE_UPDATE();
 #endif
-	pdfium_io_request_start();
+	pdfium_io_reset();
 	return SUCCESS;
 }
 

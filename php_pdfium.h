@@ -136,6 +136,10 @@ typedef struct {
 	bool oom;
 } pdfium_buf;
 
+typedef struct pdfium_output pdfium_output;
+
+typedef bool (*pdfium_producer)(void *ctx, pdfium_output *out);
+
 enum { PDFIUM_POINTS_KEPT = 256 };
 
 typedef struct {
@@ -484,7 +488,9 @@ zend_string *pdfium_read_file(const char *path);
 extern const char pdfium_read_failed_message[];
 bool pdfium_local_open(pdfium_local_file *f, const char *path);
 void pdfium_local_close(pdfium_local_file *f);
-void pdfium_io_request_start(void);
+void pdfium_io_reset(void);
+bool pdfium_output_write(pdfium_output *out, const void *data, size_t len);
+void pdfium_save_produced(const char *path, pdfium_producer produce, void *ctx);
 void pdfium_write_and_release(zend_string *data, const char *path);
 
 #define PDFIUM_UNMAPPED_MARK 0xFFFE
