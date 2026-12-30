@@ -644,24 +644,10 @@ final readonly class Metadata
 final readonly class AttachmentMetadata
 {
     public ?string $description;
-    /**
-     * The MIME type, such as "application/pdf".
-     */
     public ?string $subtype;
-    /**
-     * How the file relates to the document: "Source", "Data", "Alternative", "Supplement",
-     * "Unspecified" or another name.
-     */
     public ?string $afRelationship;
-    /**
-     * As stored in the PDF, such as "D:20261031120000Z", like the Metadata dates.
-     */
     public ?string $creationDate;
     public ?string $modDate;
-    /**
-     * The MD5 the PDF stores for the file, as 32 lowercase hex digits; null when missing, not stored
-     * as a hex string, or not 32 hex digits. It is not checked against contents().
-     */
     public ?string $checksum;
 
     private function __construct() {}
@@ -674,37 +660,12 @@ final readonly class AttachmentMetadata
  */
 final readonly class Signature
 {
-    /**
-     * The signature's bytes as stored, usually a DER-encoded PKCS#7 or PKCS#1 object, with any
-     * padding the signer left; null when missing or empty.
-     */
     public ?string $contents;
-    /**
-     * The signed parts of the file as [offset, length] pairs, counted in the file as it was
-     * opened, not in save() or toString() output. Unchecked; a number that does not fit in 32 bits
-     * comes back wrong.
-     *
-     * @var list<array{int, int}>
-     */
+    /** @var list<array{int, int}> */
     public array $byteRange;
-    /**
-     * The signature's format, such as "adbe.pkcs7.detached" or "ETSI.CAdES.detached"; raw bytes,
-     * not necessarily valid UTF-8.
-     */
     public ?string $subFilter;
-    /**
-     * The signer's stated reason, as UTF-8.
-     */
     public ?string $reason;
-    /**
-     * The signing time the file claims, such as "D:20261118120000+02'00'"; raw bytes, not
-     * necessarily valid UTF-8.
-     */
     public ?string $time;
-    /**
-     * The certification level the signature claims: 1 no changes, 2 form filling and signing,
-     * 3 also annotations; null for an ordinary signature.
-     */
     public ?int $docMdpPermission;
 
     private function __construct() {}
@@ -758,21 +719,9 @@ final readonly class FormFieldFlags
     public bool $readOnly;
     public bool $required;
     public bool $noExport;
-    /**
-     * Text fields only.
-     */
     public bool $multiline;
-    /**
-     * Text fields only.
-     */
     public bool $password;
-    /**
-     * Combo boxes only: the user can type a value that is not an option.
-     */
     public bool $editable;
-    /**
-     * List boxes only.
-     */
     public bool $multiSelect;
 
     private function __construct() {}
@@ -829,58 +778,20 @@ final readonly class Color
  */
 final readonly class Char
 {
-    /**
-     * The character as UTF-8; empty when PDFium cannot map it to Unicode, and for the second half of
-     * a character outside the Basic Multilingual Plane, which PDFium counts as two.
-     */
     public string $text;
-    /**
-     * The tight bounds of the glyph; zero-sized for a space.
-     */
     public Rect $box;
-    /**
-     * The bounds of the glyph's whole cell, from the font's ascent to its descent.
-     */
     public Rect $looseBox;
-    /**
-     * The x coordinate of the glyph origin.
-     */
     public float $x;
-    /**
-     * The y coordinate of the glyph origin, on the baseline.
-     */
     public float $y;
     public float $fontSize;
     public ?string $fontName;
     public ?int $fontWeight;
-    /**
-     * The PDF font descriptor flags (PDF 1.7, 9.8.2); 0 when unknown.
-     */
     public int $fontFlags;
-    /**
-     * The colour the glyph is filled with; null when PDFium cannot tell.
-     */
     public ?Color $fillColor;
-    /**
-     * The colour the glyph is outlined with; null when PDFium cannot tell.
-     */
     public ?Color $strokeColor;
-    /**
-     * Counter-clockwise rotation in degrees, from 0 up to 360, rounded to four decimal places.
-     */
     public float $angle;
-    /**
-     * Whether PDFium added the character, such as a space between words or a line break.
-     */
     public bool $generated;
-    /**
-     * Whether this is a hyphen that splits a word across two lines; PDFium joins the word and its
-     * text is "-".
-     */
     public bool $hyphen;
-    /**
-     * Whether the font maps this character to Unicode wrongly.
-     */
     public bool $unicodeMapError;
 
     private function __construct() {}
@@ -914,18 +825,10 @@ final readonly class TextRun
  */
 final readonly class TextMatch
 {
-    /**
-     * The index in TextPage::chars() of the first character.
-     */
     public int $index;
-    /**
-     * How many character indexes it covers.
-     */
     public int $length;
     public string $text;
-    /**
-     * @var Rect[] one per line the match covers
-     */
+    /** @var Rect[] */
     public array $rects;
 
     private function __construct() {}
@@ -937,17 +840,9 @@ final readonly class TextMatch
 final readonly class WebLink
 {
     public string $url;
-    /**
-     * The index in TextPage::chars() of the first character.
-     */
     public int $index;
-    /**
-     * How many character indexes it covers.
-     */
     public int $length;
-    /**
-     * @var Rect[] one per line the URL covers
-     */
+    /** @var Rect[] */
     public array $rects;
 
     private function __construct() {}
@@ -958,32 +853,14 @@ final readonly class WebLink
  */
 final readonly class Bookmark
 {
-    /**
-     * The title as UTF-8.
-     */
     public string $title;
-    /**
-     * Whether its children are shown by default.
-     */
     public bool $open;
-    /**
-     * The colour of the title; null when there is none (viewers then use black) or it is invalid.
-     */
     public ?Color $color;
     public bool $italic;
     public bool $bold;
-    /**
-     * Where the entry leads in this document; null when it leads elsewhere or nowhere.
-     */
     public ?Destination $destination;
-    /**
-     * What the entry does, when it has an action rather than a plain destination; null when it has
-     * none.
-     */
     public ?Action $action;
-    /**
-     * @var Bookmark[]
-     */
+    /** @var Bookmark[] */
     public array $children;
 
     private function __construct() {}
@@ -995,22 +872,10 @@ final readonly class Bookmark
  */
 final readonly class Link
 {
-    /**
-     * The annotation's rectangle.
-     */
     public Rect $rect;
-    /**
-     * @var Quad[] the areas that activate the link; empty when the annotation has none
-     */
+    /** @var Quad[] */
     public array $quadPoints;
-    /**
-     * Where the link leads in this document; null when it leads elsewhere or nowhere.
-     */
     public ?Destination $destination;
-    /**
-     * What the link does, when it has an action rather than a plain destination; null when it has
-     * none.
-     */
     public ?Action $action;
 
     private function __construct() {}
@@ -1067,30 +932,12 @@ final readonly class Border
  */
 final readonly class Destination
 {
-    /**
-     * The 0-based index of the target page.
-     */
     public int $pageIndex;
-    /**
-     * "XYZ", "Fit", "FitH", "FitV", "FitR", "FitB", "FitBH" or "FitBV"; null when PDFium cannot
-     * tell.
-     */
     public ?string $view;
-    /**
-     * @var float[] the view's numbers, at most 4; 0 for an absent XYZ value
-     */
+    /** @var float[] */
     public array $params;
-    /**
-     * The left edge to show, in points, for an XYZ view; null when absent or for another view.
-     */
     public ?float $x;
-    /**
-     * The top edge to show, in points, for an XYZ view; null when absent or for another view.
-     */
     public ?float $y;
-    /**
-     * The zoom factor, for an XYZ view; null when absent or for another view.
-     */
     public ?float $zoom;
 
     private function __construct() {}
@@ -1102,9 +949,6 @@ final readonly class Destination
 final readonly class NamedDestination
 {
     public string $name;
-    /**
-     * Where the name leads; null when its page is missing.
-     */
     public ?Destination $destination;
 
     private function __construct() {}
@@ -1115,25 +959,9 @@ final readonly class NamedDestination
  */
 final readonly class Action
 {
-    /**
-     * "GoTo", "GoToR", "URI", "Launch", "GoToE", or "Unsupported" for every type PDFium does not
-     * read.
-     */
     public string $type;
-    /**
-     * The URI, for a URI action: the bytes as written, which may not be UTF-8, with the document's
-     * base URI in front when it is relative and the document sets one; null when the action names
-     * none, and for every other type.
-     */
     public ?string $uri;
-    /**
-     * The file, as UTF-8, for a GoToR or Launch action, and for a GoToE action the PDF file that holds
-     * the embedded one; null when the action names none, and for every other type.
-     */
     public ?string $filePath;
-    /**
-     * Where a GoTo action leads; null for every other type.
-     */
     public ?Destination $destination;
 
     private function __construct() {}
@@ -1144,13 +972,7 @@ final readonly class Action
  */
 final readonly class JavaScript
 {
-    /**
-     * The name the document gives the script, as UTF-8.
-     */
     public string $name;
-    /**
-     * The source, as UTF-8.
-     */
     public string $script;
 
     private function __construct() {}
@@ -2876,29 +2698,10 @@ final readonly class ImageMetadata
  */
 final readonly class Font
 {
-    /**
-     * The font's name, usually its PostScript name, with any subset prefix such as "ABCDEF+"; empty
-     * when PDFium gives none.
-     */
     public string $baseName;
-    /**
-     * The family of the typeface PDFium draws with, which for a font that is not embedded is the
-     * substitute's; empty when PDFium gives none.
-     */
     public string $familyName;
-    /**
-     * Whether the document carries the font. PDFium draws a font that is not embedded with a
-     * substitute. A Type 3 font counts as embedded.
-     */
     public bool $embedded;
-    /**
-     * 400 is normal and 700 bold; 0 when PDFium does not know the weight, null when it cannot tell.
-     */
     public ?int $weight;
-    /**
-     * The font descriptor flags from the PDF specification (ISO 32000-1, 9.8.2); null when PDFium
-     * cannot tell.
-     */
     public ?int $flags;
 
     private function __construct() {}
