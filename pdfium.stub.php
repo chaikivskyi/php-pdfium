@@ -891,53 +891,19 @@ final readonly class Char
  */
 final readonly class TextRun
 {
-    /**
-     * The run as UTF-8, without control characters or characters PDFium cannot map to Unicode.
-     */
     public string $text;
-    /**
-     * The index in TextPage::chars() of the first character.
-     */
     public int $index;
-    /**
-     * How many characters it covers, counted as in TextPage::chars().
-     */
     public int $length;
-    /**
-     * The bounds of the ink of all its glyphs.
-     */
     public Rect $box;
-    /**
-     * The bounds of the whole cells of all its glyphs.
-     */
     public Rect $looseBox;
-    /**
-     * The x coordinate of the first glyph's origin.
-     */
     public float $x;
-    /**
-     * The y coordinate of the baseline at the first glyph.
-     */
     public float $y;
     public float $fontSize;
-    /**
-     * The font size as drawn, in points, after any scaling by the page content; rounded to four decimal
-     * places, 0 when the text is flattened to nothing.
-     */
     public float $renderedSize;
     public ?string $fontName;
     public ?int $fontWeight;
-    /**
-     * The PDF font descriptor flags (PDF 1.7, 9.8.2); 0 when unknown.
-     */
     public int $fontFlags;
-    /**
-     * The colour the glyphs are filled with; null when PDFium cannot tell.
-     */
     public ?Color $fillColor;
-    /**
-     * Counter-clockwise rotation in degrees, from 0 up to 360, rounded to four decimal places.
-     */
     public float $angle;
 
     private function __construct() {}
