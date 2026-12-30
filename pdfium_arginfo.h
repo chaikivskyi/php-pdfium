@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 9486086b90d85e2f21e9f3fa90cca966835907c9 */
+ * Stub hash: e75b950723c907b8f8649e1d7f0c0d4a2ab99101 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -199,6 +199,8 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Color___construct, 0, 0, 3)
 ZEND_END_ARG_INFO()
 
 #define arginfo_class_Pdfium_Char___construct arginfo_class_Pdfium_Document___construct
+
+#define arginfo_class_Pdfium_TextRun___construct arginfo_class_Pdfium_Document___construct
 
 #define arginfo_class_Pdfium_TextMatch___construct arginfo_class_Pdfium_Document___construct
 
@@ -588,6 +590,8 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_chars, 0, 
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, length, IS_LONG, 1, "null")
 ZEND_END_ARG_INFO()
 
+#define arginfo_class_Pdfium_TextPage_runs arginfo_class_Pdfium_Document_trailerEnds
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_Pdfium_TextPage_textIn, 0, 1, IS_STRING, 0)
 	ZEND_ARG_OBJ_INFO(0, rect, Pdfium\\Rect, 0)
 ZEND_END_ARG_INFO()
@@ -750,6 +754,7 @@ ZEND_METHOD(Pdfium_XfaPacket, __construct);
 ZEND_METHOD(Pdfium_Rect, __construct);
 ZEND_METHOD(Pdfium_Color, __construct);
 ZEND_METHOD(Pdfium_Char, __construct);
+ZEND_METHOD(Pdfium_TextRun, __construct);
 ZEND_METHOD(Pdfium_TextMatch, __construct);
 ZEND_METHOD(Pdfium_WebLink, __construct);
 ZEND_METHOD(Pdfium_Bookmark, __construct);
@@ -866,6 +871,7 @@ ZEND_METHOD(Pdfium_TextPage, __construct);
 ZEND_METHOD(Pdfium_TextPage, text);
 ZEND_METHOD(Pdfium_TextPage, charCount);
 ZEND_METHOD(Pdfium_TextPage, chars);
+ZEND_METHOD(Pdfium_TextPage, runs);
 ZEND_METHOD(Pdfium_TextPage, textIn);
 ZEND_METHOD(Pdfium_TextPage, textInEach);
 ZEND_METHOD(Pdfium_TextPage, search);
@@ -1014,6 +1020,11 @@ static const zend_function_entry class_Pdfium_Color_methods[] = {
 
 static const zend_function_entry class_Pdfium_Char_methods[] = {
 	ZEND_ME(Pdfium_Char, __construct, arginfo_class_Pdfium_Char___construct, ZEND_ACC_PRIVATE)
+	ZEND_FE_END
+};
+
+static const zend_function_entry class_Pdfium_TextRun_methods[] = {
+	ZEND_ME(Pdfium_TextRun, __construct, arginfo_class_Pdfium_TextRun___construct, ZEND_ACC_PRIVATE)
 	ZEND_FE_END
 };
 
@@ -1194,6 +1205,7 @@ static const zend_function_entry class_Pdfium_TextPage_methods[] = {
 	ZEND_ME(Pdfium_TextPage, text, arginfo_class_Pdfium_TextPage_text, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, charCount, arginfo_class_Pdfium_TextPage_charCount, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, chars, arginfo_class_Pdfium_TextPage_chars, ZEND_ACC_PUBLIC)
+	ZEND_ME(Pdfium_TextPage, runs, arginfo_class_Pdfium_TextPage_runs, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textIn, arginfo_class_Pdfium_TextPage_textIn, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, textInEach, arginfo_class_Pdfium_TextPage_textInEach, ZEND_ACC_PUBLIC)
 	ZEND_ME(Pdfium_TextPage, search, arginfo_class_Pdfium_TextPage_search, ZEND_ACC_PUBLIC)
@@ -1927,6 +1939,108 @@ static zend_class_entry *register_class_Pdfium_Char(void)
 	zend_string *property_unicodeMapError_name = zend_string_init("unicodeMapError", sizeof("unicodeMapError") - 1, 1);
 	zend_declare_typed_property(class_entry, property_unicodeMapError_name, &property_unicodeMapError_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_BOOL));
 	zend_string_release(property_unicodeMapError_name);
+
+	return class_entry;
+}
+
+static zend_class_entry *register_class_Pdfium_TextRun(void)
+{
+	zend_class_entry ce, *class_entry;
+
+	INIT_NS_CLASS_ENTRY(ce, "Pdfium", "TextRun", class_Pdfium_TextRun_methods);
+#if (PHP_VERSION_ID >= 80400)
+	class_entry = zend_register_internal_class_with_flags(&ce, NULL, ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS);
+#else
+	class_entry = zend_register_internal_class_ex(&ce, NULL);
+	class_entry->ce_flags |= ZEND_ACC_FINAL|ZEND_ACC_READONLY_CLASS;
+#endif
+
+	zval property_text_default_value;
+	ZVAL_UNDEF(&property_text_default_value);
+	zend_string *property_text_name = zend_string_init("text", sizeof("text") - 1, 1);
+	zend_declare_typed_property(class_entry, property_text_name, &property_text_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING));
+	zend_string_release(property_text_name);
+
+	zval property_index_default_value;
+	ZVAL_UNDEF(&property_index_default_value);
+	zend_string *property_index_name = zend_string_init("index", sizeof("index") - 1, 1);
+	zend_declare_typed_property(class_entry, property_index_name, &property_index_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
+	zend_string_release(property_index_name);
+
+	zval property_length_default_value;
+	ZVAL_UNDEF(&property_length_default_value);
+	zend_string *property_length_name = zend_string_init("length", sizeof("length") - 1, 1);
+	zend_declare_typed_property(class_entry, property_length_name, &property_length_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
+	zend_string_release(property_length_name);
+
+	zval property_box_default_value;
+	ZVAL_UNDEF(&property_box_default_value);
+	zend_string *property_box_name = zend_string_init("box", sizeof("box") - 1, 1);
+	zend_string *property_box_class_Pdfium_Rect = zend_string_init("Pdfium\\Rect", sizeof("Pdfium\\Rect")-1, 1);
+	zend_declare_typed_property(class_entry, property_box_name, &property_box_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_box_class_Pdfium_Rect, 0, 0));
+	zend_string_release(property_box_name);
+
+	zval property_looseBox_default_value;
+	ZVAL_UNDEF(&property_looseBox_default_value);
+	zend_string *property_looseBox_name = zend_string_init("looseBox", sizeof("looseBox") - 1, 1);
+	zend_string *property_looseBox_class_Pdfium_Rect = zend_string_init("Pdfium\\Rect", sizeof("Pdfium\\Rect")-1, 1);
+	zend_declare_typed_property(class_entry, property_looseBox_name, &property_looseBox_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_looseBox_class_Pdfium_Rect, 0, 0));
+	zend_string_release(property_looseBox_name);
+
+	zval property_x_default_value;
+	ZVAL_UNDEF(&property_x_default_value);
+	zend_string *property_x_name = zend_string_init("x", sizeof("x") - 1, 1);
+	zend_declare_typed_property(class_entry, property_x_name, &property_x_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_x_name);
+
+	zval property_y_default_value;
+	ZVAL_UNDEF(&property_y_default_value);
+	zend_string *property_y_name = zend_string_init("y", sizeof("y") - 1, 1);
+	zend_declare_typed_property(class_entry, property_y_name, &property_y_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_y_name);
+
+	zval property_fontSize_default_value;
+	ZVAL_UNDEF(&property_fontSize_default_value);
+	zend_string *property_fontSize_name = zend_string_init("fontSize", sizeof("fontSize") - 1, 1);
+	zend_declare_typed_property(class_entry, property_fontSize_name, &property_fontSize_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_fontSize_name);
+
+	zval property_renderedSize_default_value;
+	ZVAL_UNDEF(&property_renderedSize_default_value);
+	zend_string *property_renderedSize_name = zend_string_init("renderedSize", sizeof("renderedSize") - 1, 1);
+	zend_declare_typed_property(class_entry, property_renderedSize_name, &property_renderedSize_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_renderedSize_name);
+
+	zval property_fontName_default_value;
+	ZVAL_UNDEF(&property_fontName_default_value);
+	zend_string *property_fontName_name = zend_string_init("fontName", sizeof("fontName") - 1, 1);
+	zend_declare_typed_property(class_entry, property_fontName_name, &property_fontName_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_STRING|MAY_BE_NULL));
+	zend_string_release(property_fontName_name);
+
+	zval property_fontWeight_default_value;
+	ZVAL_UNDEF(&property_fontWeight_default_value);
+	zend_string *property_fontWeight_name = zend_string_init("fontWeight", sizeof("fontWeight") - 1, 1);
+	zend_declare_typed_property(class_entry, property_fontWeight_name, &property_fontWeight_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG|MAY_BE_NULL));
+	zend_string_release(property_fontWeight_name);
+
+	zval property_fontFlags_default_value;
+	ZVAL_UNDEF(&property_fontFlags_default_value);
+	zend_string *property_fontFlags_name = zend_string_init("fontFlags", sizeof("fontFlags") - 1, 1);
+	zend_declare_typed_property(class_entry, property_fontFlags_name, &property_fontFlags_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_LONG));
+	zend_string_release(property_fontFlags_name);
+
+	zval property_fillColor_default_value;
+	ZVAL_UNDEF(&property_fillColor_default_value);
+	zend_string *property_fillColor_name = zend_string_init("fillColor", sizeof("fillColor") - 1, 1);
+	zend_string *property_fillColor_class_Pdfium_Color = zend_string_init("Pdfium\\Color", sizeof("Pdfium\\Color")-1, 1);
+	zend_declare_typed_property(class_entry, property_fillColor_name, &property_fillColor_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_CLASS(property_fillColor_class_Pdfium_Color, 0, MAY_BE_NULL));
+	zend_string_release(property_fillColor_name);
+
+	zval property_angle_default_value;
+	ZVAL_UNDEF(&property_angle_default_value);
+	zend_string *property_angle_name = zend_string_init("angle", sizeof("angle") - 1, 1);
+	zend_declare_typed_property(class_entry, property_angle_name, &property_angle_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_angle_name);
 
 	return class_entry;
 }

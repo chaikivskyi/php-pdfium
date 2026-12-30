@@ -694,6 +694,38 @@ search matches leave it out. Joining every ``Char::$text`` usually gives the sam
 ``text()``, except that ``text()`` and ``textIn()`` drop control characters. ``search()`` searches
 what ``text()`` shows, so a match can span a character PDFium cannot map.
 
+``fontSize`` leaves out any scaling by the page content: text set at size 1 and scaled by 12 gives
+``1.0``. ``TextRun::$renderedSize`` includes that scaling and gives ``12.0``. ``angle`` counts a
+slant as rotation, so level text slanted to imitate italics can give about 346 degrees.
+
+**Text runs.**
+   ``runs()`` groups neighbouring characters drawn alike on one line, in the order of ``text()``. A
+   run is not a word, a paragraph or a table cell. In vertical text, a column counts as the line. A
+   new run starts at:
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 35 65
+
+      * - Boundary
+        - Details
+      * - A line break or tab
+        - A word hyphenated across two lines gives two runs, the first ending in ``"-"``.
+      * - A wide gap or a step back
+        - A gap wider than the font size as drawn, such as between table columns, or text placed
+          back over or before the previous character.
+      * - A different baseline
+        - Such as a superscript raised by more than about a third of the font size.
+      * - A change of style
+        - The font, its size, weight or flags, the fill colour or the angle.
+      * - A change of direction
+        - Such as a number or Latin word in right-to-left text. A single character joins a
+          neighbouring run instead.
+
+   Runs have no spaces at either end, and text made only of spaces gives no run. ``index`` and
+   ``length`` also count the characters missing from ``text``, so
+   ``chars($run->index, $run->length)`` returns all the characters of a run.
+
 
 .. _navigation:
 
@@ -1744,6 +1776,8 @@ Rough memory needed:
        rectangle.
    * - ``chars()``
      - About 600 bytes per character returned.
+   * - ``runs()``
+     - About 5 bytes per character on the page and 700 bytes per run.
    * - ``search()``
      - About 8 bytes per character on the page, 10 bytes per UTF-16 code unit of the needle, and
        about 500 bytes per match.

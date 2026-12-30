@@ -111,17 +111,14 @@ static const char *pdfium_utf8_to_utf16le(const zend_string *s, unsigned short *
 
 		invalid |= status != SUCCESS;
 		nul |= status == SUCCESS && !cp;
-		if (cp >= 0x10000) {
-			if (units) {
-				units[n] = (unsigned short) (0xD800 | ((cp - 0x10000) >> 10));
-			}
-			n++;
-			cp = 0xDC00 | ((cp - 0x10000) & 0x3FF);
-		}
+
+		unsigned short pair[2];
+		size_t size = pdfium_point_units(cp, pair);
+
 		if (units) {
-			units[n] = (unsigned short) cp;
+			memcpy(units + n, pair, size * sizeof(*pair));
 		}
-		n++;
+		n += size;
 	}
 	*count = n;
 	return nul ? "must not contain any null bytes" : invalid ? "must be valid UTF-8" : NULL;

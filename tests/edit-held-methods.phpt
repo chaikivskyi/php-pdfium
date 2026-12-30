@@ -58,6 +58,7 @@ function calls(Pdfium\Page $page, Pdfium\TextPage $text, Pdfium\PageImage $image
         'TextPage::text' => fn () => $text->text(),
         'TextPage::charCount' => fn () => $text->charCount(),
         'TextPage::chars' => fn () => $text->chars(),
+        'TextPage::runs' => fn () => $text->runs(),
         'TextPage::textIn' => fn () => $text->textIn($rect),
         'TextPage::textInEach' => fn () => $text->textInEach([$rect]),
         'TextPage::search' => fn () => $text->search('A'),

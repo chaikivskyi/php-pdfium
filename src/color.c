@@ -87,12 +87,30 @@ void pdfium_color_init(zval *zv, const zend_long *rgba)
 	}
 }
 
+unsigned int pdfium_color_channel(unsigned int channel)
+{
+	return channel > INT_MAX ? 0 : MIN(channel, 255);
+}
+
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba)
 {
 	zend_long channels[COLOR_SLOTS];
 
 	for (int i = 0; i < COLOR_SLOTS; i++) {
-		channels[i] = rgba[i] > INT_MAX ? 0 : MIN(rgba[i], 255);
+		channels[i] = pdfium_color_channel(rgba[i]);
 	}
 	pdfium_color_init(zv, channels);
+}
+
+void pdfium_color_init_cached(zval *zv, pdfium_color_cache *cache, bool known, const unsigned int *rgba)
+{
+	if (!known) {
+		ZVAL_NULL(zv);
+	} else if (cache->color && !memcmp(cache->rgba, rgba, sizeof(cache->rgba))) {
+		ZVAL_OBJ_COPY(zv, cache->color);
+	} else {
+		pdfium_color_init_clamped(zv, rgba);
+		memcpy(cache->rgba, rgba, sizeof(cache->rgba));
+		cache->color = Z_OBJ_P(zv);
+	}
 }

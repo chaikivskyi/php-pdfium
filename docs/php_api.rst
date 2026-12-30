@@ -61,12 +61,13 @@ Cloning and serialising:
        :php:class:`FormField`, :php:class:`PageImage` and :php:class:`PageXObject`
      - Not possible.
    * - The value classes: :php:class:`Metadata`, :php:class:`Permissions`, :php:class:`Size`,
-       :php:class:`Rect`, :php:class:`Char`, :php:class:`Color`, :php:class:`TextMatch`,
-       :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`, :php:class:`Quad`,
-       :php:class:`Destination`, :php:class:`NamedDestination`, :php:class:`Action`,
-       :php:class:`JavaScript`, :php:class:`AttachmentMetadata`, :php:class:`ImageMetadata`,
-       :php:class:`Font`, :php:class:`Border`, :php:class:`Signature`, :php:class:`Point`,
-       :php:class:`FormFieldOption`, :php:class:`FormFieldFlags` and :php:class:`XfaPacket`
+       :php:class:`Rect`, :php:class:`Char`, :php:class:`TextRun`, :php:class:`Color`,
+       :php:class:`TextMatch`, :php:class:`WebLink`, :php:class:`Bookmark`, :php:class:`Link`,
+       :php:class:`Quad`, :php:class:`Destination`, :php:class:`NamedDestination`,
+       :php:class:`Action`, :php:class:`JavaScript`, :php:class:`AttachmentMetadata`,
+       :php:class:`ImageMetadata`, :php:class:`Font`, :php:class:`Border`,
+       :php:class:`Signature`, :php:class:`Point`, :php:class:`FormFieldOption`,
+       :php:class:`FormFieldFlags` and :php:class:`XfaPacket`
      - Possible. These classes are read-only.
 
 
@@ -1780,7 +1781,7 @@ Text
       See :ref:`text-positions`.
 
       Without arguments it returns all of them, and the array index is the character index that
-      :php:meth:`search` and :php:meth:`webLinks` use.
+      :php:meth:`runs`, :php:meth:`search` and :php:meth:`webLinks` use.
 
       With arguments it builds only the characters asked for, which costs far less on a long page.
 
@@ -1797,6 +1798,22 @@ Text
       :returns: A list that starts at 0 for the character at ``$start``.
       :throws \\ValueError: ``$start`` is outside ``0..charCount()``, or ``$length`` is negative.
       :throws MemoryException: The characters would not fit under ``memory_limit``.
+      :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
+      :throws BusyException: ZTS only: another thread is using PDFium.
+
+   .. php:method:: runs() -> array
+
+      Returns the text in runs: neighbouring characters drawn alike on one line, such as a
+      one-line heading or an amount in a table. See :ref:`text-positions` for where a run ends.
+
+      .. code-block:: php
+
+         foreach ($page->textPage()->runs() as $run) {
+             echo $run->text, ' at ', $run->x, ',', $run->y, "\n";
+         }
+
+      :rtype: TextRun[]
+      :throws MemoryException: The runs would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
       :throws BusyException: ZTS only: another thread is using PDFium.
 
@@ -1939,7 +1956,7 @@ Text
 
    .. php:attr:: fontSize
 
-      ``float``: in points.
+      ``float``: in points, before any scaling by the page content. See :ref:`text-positions`.
 
    .. php:attr:: fontName
 
@@ -1972,7 +1989,7 @@ Text
    .. php:attr:: angle
 
       ``float``: rotation in degrees, counter-clockwise, from 0 up to but not including 360,
-      rounded to four decimal places.
+      rounded to four decimal places. See :ref:`text-positions` for slanted text.
 
    .. php:attr:: generated
 
@@ -1998,6 +2015,73 @@ Text
 
    Adjacent characters with the same colour share one :php:class:`Color` object, so ``===`` on two
    of them depends on where the characters are. Compare them with ``==``.
+
+
+.. php:class:: TextRun
+
+   One run from :php:meth:`TextPage::runs`: a final, read-only value.
+
+   .. php:attr:: text
+
+      ``string``: the run as UTF-8, without control characters or characters PDFium cannot map to
+      Unicode.
+
+   .. php:attr:: index
+
+      ``int``: the index in :php:meth:`TextPage::chars` of the first character.
+
+   .. php:attr:: length
+
+      ``int``: how many characters it covers, counted as in :php:meth:`TextPage::chars`. See
+      :ref:`text-positions`.
+
+   .. php:attr:: box
+
+      :php:class:`Rect`: the bounds of the ink of all its glyphs.
+
+   .. php:attr:: looseBox
+
+      :php:class:`Rect`: the bounds of the whole cells of all its glyphs. Use this one to highlight
+      the run.
+
+   .. php:attr:: x
+
+      ``float``: the x of the first glyph's origin, in points.
+
+   .. php:attr:: y
+
+      ``float``: the y of the baseline at the first glyph, in points.
+
+   .. php:attr:: fontSize
+
+      ``float``: see :php:attr:`Char::fontSize <Char::$fontSize>`. Use :php:attr:`renderedSize` to
+      compare sizes across a page.
+
+   .. php:attr:: renderedSize
+
+      ``float``: the font size as drawn, in points, after any scaling by the page content. Use this
+      one to tell a heading from body text. Rounded to four decimal places; ``0.0`` when the text is
+      flattened to nothing.
+
+   .. php:attr:: fontName
+
+      ``?string``: see :php:attr:`Char::fontName <Char::$fontName>`.
+
+   .. php:attr:: fontWeight
+
+      ``?int``: see :php:attr:`Char::fontWeight <Char::$fontWeight>`.
+
+   .. php:attr:: fontFlags
+
+      ``int``: see :php:attr:`Char::fontFlags <Char::$fontFlags>`.
+
+   .. php:attr:: fillColor
+
+      ``?Color``: see :php:attr:`Char::fillColor <Char::$fillColor>`. Compare two with ``==``.
+
+   .. php:attr:: angle
+
+      ``float``: see :php:attr:`Char::angle <Char::$angle>`.
 
 
 .. php:class:: TextMatch
@@ -3660,10 +3744,10 @@ Geometry and colour
    A rectangle in points, with ``y`` growing upwards: a final, read-only value. See
    :ref:`text-positions`.
 
-   :php:meth:`TextPage::chars`, :php:meth:`TextPage::search`, :php:meth:`TextPage::webLinks`,
-   :php:meth:`Annotation::rect`, :php:meth:`FormField::rect`, :php:attr:`Link::rect <Link::$rect>`,
-   :php:meth:`Page::boundingBox`, :php:meth:`PageImage::bounds` and the box getters such as
-   :php:meth:`Page::cropBox` return them.
+   :php:meth:`TextPage::chars`, :php:meth:`TextPage::runs`, :php:meth:`TextPage::search`,
+   :php:meth:`TextPage::webLinks`, :php:meth:`Annotation::rect`, :php:meth:`FormField::rect`,
+   :php:attr:`Link::rect <Link::$rect>`, :php:meth:`Page::boundingBox`,
+   :php:meth:`PageImage::bounds` and the box getters such as :php:meth:`Page::cropBox` return them.
 
    Create one to pass to :php:meth:`TextPage::textIn`, :php:meth:`TextPage::textInEach`,
    :php:meth:`Page::render`, :php:meth:`Page::drawRect`, :php:meth:`Page::addAnnotation`,
@@ -3742,6 +3826,7 @@ Geometry and colour
    An RGB colour with alpha, each component from 0 to 255: a final, read-only value.
    :php:attr:`Char::fillColor <Char::$fillColor>`,
    :php:attr:`Char::strokeColor <Char::$strokeColor>`,
+   :php:attr:`TextRun::fillColor <TextRun::$fillColor>`,
    :php:attr:`Bookmark::color <Bookmark::$color>`, :php:meth:`Annotation::color`,
    :php:meth:`Annotation::interiorColor`, :php:meth:`Annotation::fontColor` and
    :php:meth:`FormField::fontColor` return it; create one with ``new`` to pass to

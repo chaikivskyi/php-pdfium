@@ -887,6 +887,29 @@ final readonly class Char
 }
 
 /**
+ * Neighbouring characters drawn alike on one line, as TextPage::runs() returns them.
+ */
+final readonly class TextRun
+{
+    public string $text;
+    public int $index;
+    public int $length;
+    public Rect $box;
+    public Rect $looseBox;
+    public float $x;
+    public float $y;
+    public float $fontSize;
+    public float $renderedSize;
+    public ?string $fontName;
+    public ?int $fontWeight;
+    public int $fontFlags;
+    public ?Color $fillColor;
+    public float $angle;
+
+    private function __construct() {}
+}
+
+/**
  * One match of TextPage::search().
  */
 final readonly class TextMatch
@@ -2546,7 +2569,7 @@ final class TextPage
     /**
      * The characters of text(), in the same order: all of them, or $length of them from the character
      * index $start, fewer when the text ends first; a null $length means every character from $start.
-     * The character index is the one search() and webLinks() use; the returned list
+     * The character index is the one runs(), search() and webLinks() use; the returned list
      * starts at 0 for the character at $start. PDFium counts a character outside the Basic Multilingual
      * Plane as two; the second one's text is empty.
      *
@@ -2557,6 +2580,18 @@ final class TextPage
      * @throws BusyException on ZTS PHP when another thread is using PDFium
      */
     public function chars(int $start = 0, ?int $length = null): array {}
+
+    /**
+     * The characters of text() in runs: neighbouring characters drawn alike on one line, in the same
+     * order. A run ends at a line break, a tab, a wide gap, a step back, or a change of baseline, style
+     * or direction.
+     *
+     * @return TextRun[]
+     * @throws MemoryException when the runs would not fit under memory_limit
+     * @throws PdfiumException when the page was deleted, or its position is unknown after a failed edit
+     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     */
+    public function runs(): array {}
 
 
 

@@ -12,7 +12,7 @@ What it does
 - Read bookmarks, link annotations and named destinations, and where they lead.
 - List the scripts in the document's JavaScript name tree, without running them.
 - Find text on a page: search it, read the text inside a rectangle, list the URLs written in it,
-  and get every character with its position, font and colour.
+  and get every character, or whole runs of text drawn alike, with position, font and colour.
 - Render pages or part of a page to PNG, JPEG or raw pixels at fractional DPI up to 2400, in colour
   or grey, on any background or transparent, and map between pixel and page coordinates.
 - Decode PNG and JPEG bytes into bitmaps.
@@ -178,9 +178,10 @@ Find text on a page
 
    $text->textIn(new Rect(left: 400, bottom: 90, right: 560, top: 110));   // '1 240.00'
    $text->chars()[0]->fontName;   // 'Helvetica'
+   $text->runs()[0]->text;        // 'Invoice 2024', drawn alike on one line
    $text->webLinks()[0]->url;     // 'https://example.com'
 
-See :ref:`text-positions` for the coordinates and how characters are counted.
+See :ref:`text-positions` for the coordinates, how characters are counted and where runs end.
 
 Render pages
 ~~~~~~~~~~~~
@@ -491,9 +492,10 @@ Generated files and CI
 
 - ``pdfium.stub.php`` defines the public API. PHP's ``build/gen_stub.php`` generates
   ``pdfium_arginfo.h`` from it.
-- ``src/unicode_tables.h`` holds the case-folding and word-character tables for
-  ``TextPage::search()``. Do not edit it by hand; regenerate it with ``scripts/unicode-tables.py``,
-  which pulls Unicode data from the Python running it and records ``PDFIUM_UNICODE_VERSION``.
+- ``src/unicode_tables.h`` holds the case-folding, word-character and combining-mark tables for
+  ``TextPage::search()`` and ``TextPage::runs()``. Do not edit it by hand; regenerate it with
+  ``scripts/unicode-tables.py``, which pulls Unicode data from the Python running it and records
+  ``PDFIUM_UNICODE_VERSION``.
 
 CI builds with ``-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Werror``, checks C
 formatting with ``clang-format``, checks that ``pdfium_arginfo.h`` matches the stub, runs the

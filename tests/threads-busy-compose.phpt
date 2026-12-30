@@ -22,7 +22,7 @@ $open = static function () use ($source): array {
         $doc = Document::fromString(page_pdf(100, 100, 'q 10 0 0 10 0 0 cm /Im Do Q', '/XObject << /Im 6 0 R >>', [image_xobject()]));
         $page = $doc->page(0);
         $black = $source->page(0)->render(72, region: new Rect(0, 0, 10, 10));
-        return [$doc, $page, PageXObject::fromPage($doc, $source, 0), $page->images()[0], $black];
+        return [$doc, $page, PageXObject::fromPage($doc, $source, 0), $page->images()[0], $black, $page->textPage()];
     });
 };
 $state = static function (array $parts): string {
@@ -45,6 +45,7 @@ $ops = [
     'Page::drawLine()' => fn(array $p) => $p[1]->drawLine(10, 90, 90, 90),
     'Page::drawImage()' => fn(array $p) => $p[1]->drawImage($p[4], x: 20, y: 60),
     'Page::fonts()' => fn(array $p) => $p[1]->fonts(),
+    'TextPage::runs()' => fn(array $p) => $p[5]->runs(),
     'Document::namedDestinations()' => fn(array $p) => $p[0]->namedDestinations(),
     'Document::namedDestination()' => fn(array $p) => $p[0]->namedDestination('intro'),
 ];
@@ -92,5 +93,6 @@ busy Page::drawRect() changed nothing: yes
 busy Page::drawLine() changed nothing: yes
 busy Page::drawImage() changed nothing: yes
 busy Page::fonts() changed nothing: yes
+busy TextPage::runs() changed nothing: yes
 busy Document::namedDestinations() changed nothing: yes
 busy Document::namedDestination() changed nothing: yes

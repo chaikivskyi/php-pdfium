@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+.. rubric:: Features
+
+- Get a page's text as whole runs drawn alike on one line, each with its position, font, size as drawn
+  and colour; see :ref:`text-positions`.
+
 v0.2.0 (2026-12-29)
 -------------------
 
