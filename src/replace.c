@@ -212,47 +212,34 @@ static int make_sibling(const char *target)
 	return fd;
 }
 
-static int open_sibling(const char *target, const zend_stat_t *st)
+static bool open_sibling(const char *target, const zend_stat_t *st, pdfium_output *out, int *fd)
 {
-	int fd = may_replace(target, st) ? make_sibling(target) : -1;
-
-	if (fd >= 0 && !copy_attributes(target, st, fd)) {
-		close(fd);
-		pdfium_drop_pending_tmp();
-		return -1;
-	}
-	return fd;
-}
-
-static bool write_sibling(int fd, const char *path, pdfium_output *out)
-{
-	php_stream *file = open_fd(fd);
-
-	errno = 0;
-
-	bool ok = synced(file, pdfium_output_each(out, write_file_chunk, file), path);
-
-	php_stream_close(file);
-	return ok;
-}
-
-bool pdfium_replace_file(const char *target, const zend_stat_t *st, const char *path, pdfium_producer produce,
-	void *ctx, pdfium_output *out)
-{
-	zend_stat_t now;
-
-	if (!pdfium_output_produce(produce, ctx, path, out)) {
+	if (!may_replace(target, st)) {
 		return false;
 	}
-	/* The target may have changed while PDFium wrote the document */
-	if (VCWD_STAT(target, &now) == 0) {
-		st = &now;
+	*fd = make_sibling(target);
+	if (*fd < 0) {
+		return false;
 	}
+	if (!copy_attributes(target, st, *fd)) {
+		close(*fd);
+		pdfium_drop_pending_tmp();
+		return false;
+	}
+	out->file = open_fd(*fd);
+	out->sibling = true;
+	out->failure = "Write failed";
+	return true;
+}
 
-	int fd = open_sibling(target, st);
+static bool replace_by_rename(const char *target, const char *path, pdfium_output *out, int fd)
+{
+	zend_stat_t st;
+	bool exists = VCWD_STAT(target, &st) == 0;
 
-	if (fd >= 0) {
-		if (!write_sibling(fd, path, out)) {
+	/* The target may have changed while PDFium wrote the document */
+	if (!exists || (may_replace(target, &st) && copy_attributes(target, &st, fd))) {
+		if (!synced(out->file, true, path)) {
 			pdfium_drop_pending_tmp();
 			return false;
 		}
@@ -261,7 +248,23 @@ bool pdfium_replace_file(const char *target, const zend_stat_t *st, const char *
 			sync_dir(target, strrchr(target, '/'));
 			return true;
 		}
-		pdfium_drop_pending_tmp();
 	}
-	return !pdfium_refuse_lazy_target(st, path) && write_in_place(target, path, out);
+	pdfium_drop_pending_tmp();
+	return !(exists && pdfium_refuse_lazy_target(&st, path)) && write_in_place(target, path, out);
+}
+
+bool pdfium_replace_file(const char *target, const zend_stat_t *st, const char *path, pdfium_producer produce,
+	void *ctx, pdfium_output *out)
+{
+	int fd;
+
+	if (!open_sibling(target, st, out, &fd)) {
+		return !pdfium_refuse_lazy_target(st, path) && pdfium_output_produce(produce, ctx, path, out) &&
+			write_in_place(target, path, out);
+	}
+	if (!pdfium_output_produce(produce, ctx, path, out)) {
+		pdfium_drop_pending_tmp();
+		return false;
+	}
+	return replace_by_rename(target, path, out, fd);
 }

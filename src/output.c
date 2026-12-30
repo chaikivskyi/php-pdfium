@@ -102,7 +102,7 @@ bool pdfium_output_write(pdfium_output *out, const void *data, size_t len)
 	if ((!out->file && !output_spill(out)) || !pdfium_file_write(out->file, data, len)) {
 		int error = errno ? errno : EIO;
 
-		if (!output_unspill(out, len)) {
+		if (out->sibling || !output_unspill(out, len)) {
 			pdfium_memory_forget_denied();
 			out->error = error;
 			return false;
@@ -116,6 +116,9 @@ bool pdfium_output_write(pdfium_output *out, const void *data, size_t len)
 
 bool pdfium_output_write_string(pdfium_output *out, zend_string *data)
 {
+	if (out->file) {
+		return pdfium_output_write(out, ZSTR_VAL(data), ZSTR_LEN(data));
+	}
 	out->mem.s.s = zend_string_copy(data);
 	out->len = ZSTR_LEN(data);
 	return true;

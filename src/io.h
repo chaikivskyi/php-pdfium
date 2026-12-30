@@ -10,6 +10,7 @@ struct pdfium_output {
 	int error;
 	int tmp_error;
 	const char *failure;
+	bool sibling;
 	bool refused;
 };
 

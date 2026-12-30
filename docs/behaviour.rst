@@ -129,6 +129,10 @@ The extension follows PDFium and adds few rules of its own:
    - the extended attributes or ACLs cannot be copied;
    - the extension was built without extended-attribute support (``sys/xattr.h``).
 
+   A process killed during a save can leave a partial file whose name starts with ``.pdfium-`` next
+   to the target. You can delete it. When it is PHP's hard timeout (``hard_timeout``) or hard memory
+   limit that ends the process, PHP deletes the file itself (from 8.2.37, 8.3.38, 8.4.29 and 8.5.14).
+
    Where the filesystem can reserve the space first, a full disk leaves the file untouched;
    elsewhere (macOS, ZFS, NFS, copy-on-write filesystems) a failed write can leave it damaged. A
    failed write deletes the half-written file if the save created it. Through stream wrappers
@@ -437,6 +441,9 @@ against about 140 MB when loaded whole. Linearising the file ("fast web view") m
 
    A target that lives in PHP memory still has to fit there: ``php://memory``, or ``php://output``
    with output buffering on. If the output does not fit, PHP stops with a fatal error.
+
+   When ``save()`` replaces a local file by renaming (see :ref:`pdfium-defaults`), it writes the new
+   file next to the old one and does not use ``sys_temp_dir``.
 
 **Saving over the open file.**
    You can ``save()`` over the file a lazy document reads: it writes a new copy and renames it into
