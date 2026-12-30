@@ -35,10 +35,10 @@ bool(false)
 bool(true)
 String Name Number Boolean Array Reference Reference Unknown
 Pdfium\Annotation::hasKey(): Argument #1 ($key) must not be empty
-Pdfium\Annotation::hasKey(): Argument #1 ($key) must not contain a null byte
+Pdfium\Annotation::hasKey(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Annotation::valueType(): Argument #1 ($key) must not be empty
-Pdfium\Annotation::valueType(): Argument #1 ($key) must not contain a null byte
+Pdfium\Annotation::valueType(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Annotation::stringValue(): Argument #1 ($key) must not be empty
-Pdfium\Annotation::stringValue(): Argument #1 ($key) must not contain a null byte
+Pdfium\Annotation::stringValue(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Annotation::numberValue(): Argument #1 ($key) must not be empty
-Pdfium\Annotation::numberValue(): Argument #1 ($key) must not contain a null byte
+Pdfium\Annotation::numberValue(): Argument #1 ($key) must not contain any null bytes

@@ -256,11 +256,7 @@ static void char_text(zval *zv, unsigned int cp)
 	}
 	size_t len = pdfium_utf8_encode(cp, buf);
 
-	if (len == 1) {
-		ZVAL_INTERNED_STR(zv, ZSTR_CHAR((unsigned char) buf[0]));
-	} else {
-		ZVAL_STRINGL(zv, buf, len);
-	}
+	ZVAL_STRINGL_FAST(zv, buf, len);
 }
 
 static zend_string *units_to_utf8(unsigned short *units, size_t count)
@@ -454,8 +450,8 @@ bool pdfium_c_string_arg(const zend_string *s, uint32_t arg)
 		zend_argument_value_error(arg, "must not be empty");
 		return false;
 	}
-	if (memchr(ZSTR_VAL(s), '\0', ZSTR_LEN(s))) {
-		zend_argument_value_error(arg, "must not contain a null byte");
+	if (zend_str_has_nul_byte(s)) {
+		zend_argument_value_error(arg, "must not contain any null bytes");
 		return false;
 	}
 	return true;
@@ -464,10 +460,10 @@ bool pdfium_c_string_arg(const zend_string *s, uint32_t arg)
 bool pdfium_parse_key(INTERNAL_FUNCTION_PARAMETERS, zend_string **key)
 {
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-	Z_PARAM_STR(*key)
+	Z_PARAM_PATH_STR(*key)
 	ZEND_PARSE_PARAMETERS_END_EX(return false);
 
-	return pdfium_c_string_arg(*key, 1);
+	return pdfium_first_arg_given(ZSTR_LEN(*key));
 }
 
 static const char *const value_type_names[] = {

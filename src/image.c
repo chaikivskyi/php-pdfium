@@ -346,8 +346,8 @@ static bool snapshot_image_sources(HashTable *ht, image_source **out, size_t *ou
 				zend_argument_value_error(1, "must not contain an empty path");
 				goto fail;
 			}
-			if (memchr(Z_STRVAL_P(zv), '\0', Z_STRLEN_P(zv))) {
-				zend_argument_value_error(1, "must not contain a null byte");
+			if (zend_str_has_nul_byte(Z_STR_P(zv))) {
+				zend_argument_value_error(1, "must not contain any null bytes");
 				goto fail;
 			}
 			sources[n].bitmap = NULL;

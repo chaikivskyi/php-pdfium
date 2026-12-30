@@ -117,7 +117,7 @@ ValueError: Pdfium\Annotation::addQuadPoints(): Argument #1 ($quad) must have ev
 ValueError: Pdfium\Annotation::setQuadPoints(): Argument #2 ($quad) must have every coordinate set
 ValueError: Pdfium\Annotation::addQuadPoints(): Argument #1 ($quad) must have finite coordinates
 ValueError: Pdfium\Annotation::setStringValue(): Argument #1 ($key) must not be empty
-ValueError: Pdfium\Annotation::setStringValue(): Argument #1 ($key) must not contain a null byte
+ValueError: Pdfium\Annotation::setStringValue(): Argument #1 ($key) must not contain any null bytes
 ValueError: Pdfium\Annotation::setStringValue(): Argument #2 ($value) must be valid UTF-8
 ValueError: Pdfium\Annotation::setStringValue(): Argument #2 ($value) must not contain any null bytes
 ValueError: Pdfium\Annotation::setRect(): Argument #1 ($rect) must have every side set

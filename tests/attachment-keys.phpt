@@ -88,13 +88,13 @@ Pdfium\PdfiumException: Cannot set the attachment's value: it has no embedded fi
 bool(false)
 Cannot set the attachment's value: it has no embedded file, or the file has no /Params dictionary
 Pdfium\Attachment::hasKey(): Argument #1 ($key) must not be empty
-Pdfium\Attachment::hasKey(): Argument #1 ($key) must not contain a null byte
+Pdfium\Attachment::hasKey(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Attachment::valueType(): Argument #1 ($key) must not be empty
-Pdfium\Attachment::valueType(): Argument #1 ($key) must not contain a null byte
+Pdfium\Attachment::valueType(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Attachment::stringValue(): Argument #1 ($key) must not be empty
-Pdfium\Attachment::stringValue(): Argument #1 ($key) must not contain a null byte
+Pdfium\Attachment::stringValue(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Attachment::setStringValue(): Argument #1 ($key) must not be empty
-Pdfium\Attachment::setStringValue(): Argument #1 ($key) must not contain a null byte
+Pdfium\Attachment::setStringValue(): Argument #1 ($key) must not contain any null bytes
 Pdfium\Attachment::setStringValue(): Argument #2 ($value) must be valid UTF-8
 Pdfium\Attachment::setStringValue(): Argument #2 ($value) must not contain any null bytes
 D:20260202000000 Number true

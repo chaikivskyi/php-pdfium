@@ -475,15 +475,14 @@ void pdfium_out_of_memory_throwf(const char *format, ...) ZEND_ATTRIBUTE_FORMAT(
 bool pdfium_fits_or_throw(size_t bytes, const char *what);
 static inline bool pdfium_string_fits(size_t len)
 {
-	return len <= SIZE_MAX - sizeof(zend_string) && pdfium_memory_fits(sizeof(zend_string) + len);
+	return len <= ZSTR_MAX_LEN && pdfium_memory_fits(_ZSTR_STRUCT_SIZE(len));
 }
 
-#define PDFIUM_HASH_SLOT_BYTES (sizeof(Bucket) + 2 * sizeof(uint32_t))
-size_t pdfium_array_bytes(int count, bool packed);
+#define PDFIUM_HASH_SLOT_BYTES HT_SIZE_EX(1, HT_SIZE_TO_MASK(1))
 bool pdfium_packed_array_bytes(int count, size_t *out);
 
 bool pdfium_buf_append(pdfium_buf *b, const void *data, size_t len);
-bool pdfium_path_given(size_t len);
+bool pdfium_first_arg_given(size_t len);
 zend_string *pdfium_read_file(const char *path);
 extern const char pdfium_read_failed_message[];
 bool pdfium_local_open(pdfium_local_file *f, const char *path);

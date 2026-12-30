@@ -75,7 +75,7 @@ The annotation was removed from its page
 NULL
 int(0)
 Pdfium\Annotation::linkedAnnotation(): Argument #1 ($key) must not be empty
-Pdfium\Annotation::linkedAnnotation(): Argument #1 ($key) must not contain a null byte
+Pdfium\Annotation::linkedAnnotation(): Argument #1 ($key) must not contain any null bytes
 NULL
 int(2)
 NULL

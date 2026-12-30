@@ -109,12 +109,13 @@ static bool sync_xattrs(const char *from, int fd)
 #endif
 }
 
-static void sync_dir(const char *target, const char *slash)
+static void sync_dir(const char *target)
 {
 	char dir[MAXPATHLEN];
 	int fd;
 
-	snprintf(dir, sizeof(dir), "%.*s", slash == target ? 1 : (int) (slash - target), target);
+	strlcpy(dir, target, sizeof(dir));
+	zend_dirname(dir, strlen(dir));
 	fd = open(dir, O_RDONLY | O_CLOEXEC);
 	if (fd >= 0) {
 		fsync(fd);
@@ -191,7 +192,8 @@ static int make_sibling(const char *target)
 	char dir[MAXPATHLEN];
 	size_t len = strrchr(target, '/') - target;
 
-	snprintf(dir, sizeof(dir), "%.*s", len ? (int) len : 1, target);
+	strlcpy(dir, target, sizeof(dir));
+	zend_dirname(dir, strlen(dir));
 	if (VCWD_ACCESS(dir, W_OK | X_OK) != 0) {
 		return -1;
 	}
@@ -245,7 +247,7 @@ static bool replace_by_rename(const char *target, const char *path, pdfium_outpu
 		}
 		if (VCWD_RENAME(ZSTR_VAL(pending_tmp), target) == 0) {
 			forget_pending_tmp();
-			sync_dir(target, strrchr(target, '/'));
+			sync_dir(target);
 			return true;
 		}
 	}

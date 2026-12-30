@@ -81,7 +81,7 @@ bool(true)
 string(25) "https://example.com/a?b=c"
 string(24) "https://example.com/dest"
 Pdfium\Annotation::setUri(): Argument #1 ($uri) must not be empty
-Pdfium\Annotation::setUri(): Argument #1 ($uri) must not contain a null byte
+Pdfium\Annotation::setUri(): Argument #1 ($uri) must not contain any null bytes
 Pdfium\PdfiumException: Cannot set the URI of a Square annotation
 Pdfium\PdfiumException: Cannot set the URI of a Text annotation
 bool(false)

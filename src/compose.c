@@ -330,12 +330,8 @@ ZEND_METHOD(Pdfium_Page, drawLine)
 static zend_string *font_cache_key(const zend_string *font_name, const zend_string *font_file)
 {
 	const zend_string *src = font_file ? font_file : font_name;
-	zend_string *key = zend_string_alloc(2 + ZSTR_LEN(src), 0);
 
-	ZSTR_VAL(key)[0] = font_file ? 'F' : 'S';
-	ZSTR_VAL(key)[1] = ':';
-	memcpy(ZSTR_VAL(key) + 2, ZSTR_VAL(src), ZSTR_LEN(src) + 1);
-	return key;
+	return zend_string_concat2(font_file ? "F:" : "S:", 2, ZSTR_VAL(src), ZSTR_LEN(src));
 }
 
 static pdfium_page_handle *compose_font_enter(zval *page, zend_string *font_name, zend_string *font_file,
@@ -518,8 +514,8 @@ fail:
 
 static bool compose_validate_utf8(const zend_string *text, uint32_t arg)
 {
-	if (memchr(ZSTR_VAL(text), '\0', ZSTR_LEN(text))) {
-		zend_argument_value_error(arg, "must not contain a null byte");
+	if (zend_str_has_nul_byte(text)) {
+		zend_argument_value_error(arg, "must not contain any null bytes");
 		return false;
 	}
 	size_t pos = 0;

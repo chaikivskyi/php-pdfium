@@ -593,11 +593,6 @@ ZEND_METHOD(Pdfium_Bitmap, pixels)
 	RETURN_STRINGL((const char *) img->pixels, len);
 }
 
-static bool fits_long(double v)
-{
-	return v >= (double) ZEND_LONG_MIN && v < -(double) ZEND_LONG_MIN;
-}
-
 static void bitmap_map(INTERNAL_FUNCTION_PARAMETERS, bool to_pixel)
 {
 	double v[2], out[POINT_SLOTS];
@@ -628,7 +623,7 @@ static void bitmap_map(INTERNAL_FUNCTION_PARAMETERS, bool to_pixel)
 	double rx = round(out[POINT_X]);
 	double ry = round(out[POINT_Y]);
 
-	if (!fits_long(rx) || !fits_long(ry)) {
+	if (!ZEND_DOUBLE_FITS_LONG(rx) || !ZEND_DOUBLE_FITS_LONG(ry)) {
 		zend_throw_error(zend_ce_arithmetic_error, "Result does not fit in an integer");
 		RETURN_THROWS();
 	}
@@ -1371,7 +1366,7 @@ ZEND_METHOD(Pdfium_Bitmap, savePng)
 	Z_PARAM_PATH(path, path_len)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len)) {
+	if (!pdfium_first_arg_given(path_len)) {
 		RETURN_THROWS();
 	}
 	pdfium_write_and_release(encode_png(this_bitmap(ZEND_THIS)), path);
@@ -1389,7 +1384,7 @@ ZEND_METHOD(Pdfium_Bitmap, saveJpeg)
 	Z_PARAM_LONG(quality)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len) || !quality_ok(quality, 2)) {
+	if (!pdfium_first_arg_given(path_len) || !quality_ok(quality, 2)) {
 		RETURN_THROWS();
 	}
 	pdfium_write_and_release(encode_jpeg(this_bitmap(ZEND_THIS), (int) quality), path);

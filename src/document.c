@@ -176,7 +176,7 @@ ZEND_METHOD(Pdfium_Document, fromFile)
 	Z_PARAM_BOOL(lazy)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len)) {
+	if (!pdfium_first_arg_given(path_len)) {
 		RETURN_THROWS();
 	}
 	if (lazy) {
@@ -983,7 +983,7 @@ ZEND_METHOD(Pdfium_Document, save)
 	Z_PARAM_BOOL(o.subset_fonts)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_path_given(path_len) || !pdfium_int_arg(o.version, 4)) {
+	if (!pdfium_first_arg_given(path_len) || !pdfium_int_arg(o.version, 4)) {
 		RETURN_THROWS();
 	}
 	document_save save = {.h = pdfium_this_document(ZEND_THIS), .options = &o};

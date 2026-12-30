@@ -12,7 +12,7 @@
 #include <fcntl.h>
 #include <limits.h>
 
-bool pdfium_path_given(size_t len)
+bool pdfium_first_arg_given(size_t len)
 {
 	if (!len) {
 		zend_argument_value_error(1, "must not be empty");

@@ -1039,11 +1039,11 @@ ZEND_METHOD(Pdfium_Annotation, setStringValue)
 	zend_string *key, *value;
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
-	Z_PARAM_STR(key)
+	Z_PARAM_PATH_STR(key)
 	Z_PARAM_STR(value)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_c_string_arg(key, 1)) {
+	if (!pdfium_first_arg_given(ZSTR_LEN(key))) {
 		RETURN_THROWS();
 	}
 	unsigned short *wvalue = pdfium_utf16_arg(value, 2, "converting the annotation value");
@@ -1083,10 +1083,10 @@ ZEND_METHOD(Pdfium_Annotation, setUri)
 	zend_string *uri;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
-	Z_PARAM_STR(uri)
+	Z_PARAM_PATH_STR(uri)
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_c_string_arg(uri, 1)) {
+	if (!pdfium_first_arg_given(ZSTR_LEN(uri))) {
 		RETURN_THROWS();
 	}
 	FPDF_ANNOTATION_SUBTYPE before;

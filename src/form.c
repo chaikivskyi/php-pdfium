@@ -413,10 +413,8 @@ ZEND_METHOD(Pdfium_Document, xfaPackets)
 		zval zv;
 
 		object_init_ex(&zv, pdfium_ce_xfa_packet);
-		ZVAL_STR(pdfium_slot(Z_OBJ(zv), 0),
-			items[i].name_len ? zend_string_init(items[i].name, items[i].name_len, 0) : ZSTR_EMPTY_ALLOC());
-		ZVAL_STR(pdfium_slot(Z_OBJ(zv), 1),
-			items[i].content_len ? zend_string_init(items[i].content, items[i].content_len, 0) : ZSTR_EMPTY_ALLOC());
+		ZVAL_STRINGL_FAST(pdfium_slot(Z_OBJ(zv), 0), items[i].name, items[i].name_len);
+		ZVAL_STRINGL_FAST(pdfium_slot(Z_OBJ(zv), 1), items[i].content, items[i].content_len);
 		free(items[i].name);
 		free(items[i].content);
 		add_next_index_zval(return_value, &zv);

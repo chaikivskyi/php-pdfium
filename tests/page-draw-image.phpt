@@ -255,7 +255,7 @@ ValueError: Pdfium\Page::drawImage(): Argument #5 ($height) gives a width that d
 ValueError: Pdfium\Page::drawImage(): Argument #4 ($width) gives a height that does not fit in a 32-bit float or rounds to 0
 ValueError: Pdfium\Page::drawImage(): Argument #5 ($height) gives a width that does not fit in a 32-bit float or rounds to 0
 ValueError: Pdfium\Page::drawImage(): Argument #1 ($image) must not be empty
-ValueError: Pdfium\Page::drawImage(): Argument #1 ($image) must not contain a null byte
+ValueError: Pdfium\Page::drawImage(): Argument #1 ($image) must not contain any null bytes
 TypeError: Pdfium\Page::drawImage(): Argument #1 ($image) must be of type Pdfium\Bitmap|string, stdClass given
 int(0)
 -- rejected alpha bitmap leaves saved pdf unchanged

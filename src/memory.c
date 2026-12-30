@@ -124,18 +124,15 @@ bool pdfium_buf_append(pdfium_buf *b, const void *data, size_t len)
 	return true;
 }
 
-size_t pdfium_array_bytes(int count, bool packed)
-{
-	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
-
-	return sizeof(HashTable) + slots * (packed ? sizeof(zval) : PDFIUM_HASH_SLOT_BYTES);
-}
-
 bool pdfium_packed_array_bytes(int count, size_t *out)
 {
-	if (count < 0 || (size_t) count > (SIZE_MAX - sizeof(HashTable)) / (2 * sizeof(zval))) {
+	size_t fixed = sizeof(HashTable) + HT_HASH_SIZE(HT_MIN_MASK);
+
+	if (count < 0 || (size_t) count > (SIZE_MAX - fixed) / (2 * sizeof(zval))) {
 		return false;
 	}
-	*out = pdfium_array_bytes(count, true);
+	size_t slots = count < HT_MIN_SIZE ? HT_MIN_SIZE : (size_t) count * 2;
+
+	*out = sizeof(HashTable) + HT_PACKED_SIZE_EX(slots, HT_MIN_MASK);
 	return true;
 }
