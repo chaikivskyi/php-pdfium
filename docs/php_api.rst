@@ -789,8 +789,9 @@ Documents
 
    .. php:method:: save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false) -> void
 
-      Writes :php:meth:`toString` to a file, replacing it if it exists. Stream wrappers and
-      ``open_basedir`` work here.
+      Writes the document to a file, as :php:meth:`toString` would return it, replacing the file if
+      it exists. The output can be larger than ``memory_limit``; see :ref:`large-files`. Stream
+      wrappers and ``open_basedir`` work here.
 
       If writing a new file fails, the extension deletes the half-written file. It replaces an
       existing file by renaming a complete copy over it where possible; see :ref:`pdfium-defaults`.
@@ -802,9 +803,9 @@ Documents
       :param bool $subsetFonts: Same as :php:meth:`toString`; see :ref:`font-subsetting`.
       :throws \\ValueError: The path is empty or contains a NUL byte, or ``$version`` does not fit
          a 32-bit integer.
-      :throws FileException: The file cannot be written, or it could only be overwritten in place
-         while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
-      :throws MemoryException: The result would not fit under ``memory_limit``.
+      :throws FileException: The file cannot be written, it could only be overwritten in place
+         while a document opened with ``lazy: true`` reads it, or a large output can neither go to
+         a temporary file nor fit under ``memory_limit``; see :ref:`large-files`.
       :throws FormatException: The document was opened with ``lazy: true`` and its file could not
          be read in full; see :ref:`large-files`.
       :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
@@ -3923,12 +3924,13 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    - the file cannot be read or written;
    - the path is too long;
    - ``open_basedir`` blocks it;
-   - a save would have to overwrite a file in place while a document opened with ``lazy: true``
-     reads it.
+   - a save would overwrite in place a file that a ``lazy: true`` document reads;
+   - a large save can neither use a temporary file nor fit its output under ``memory_limit``; see
+     :ref:`large-files`.
 
-   When opening or saving fails, the extension attaches the PHP warning that says why (for example
-   ``No such file or directory``) as the previous exception (``$e->getPrevious()``). It neither
-   shows nor logs the warning.
+   When opening or saving fails, the extension attaches the reason, if PHP gave one, as the previous
+   exception (``$e->getPrevious()``): the PHP warning (for example ``No such file or directory``) or
+   the exception a stream wrapper threw. It neither shows nor logs the warning.
 
    Through stream wrappers the call behaves like ``@fopen()``: your error handler, if you set one,
    still sees the wrapper's warnings, and PHP shows fatal errors as usual.
@@ -3994,11 +3996,8 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
 
 .. php:exception:: BusyException
 
-   ZTS PHP only. Another thread is using PDFium, and the call did nothing. Retrying is safe, except
-   that :php:meth:`Document::fromFile` has already read the file, :php:meth:`Page::drawText` and
-   :php:meth:`Page::measureText` may already have read ``$fontFile``,
-   :php:meth:`Page::drawImage` may already have read ``$image``, and
-   :php:meth:`Document::fromImages` may already have read one or more streams. See :ref:`threads`.
+   ZTS PHP only. Another thread is using PDFium. The call changed nothing, but it may already have
+   read its input file; see :ref:`threads` before you retry.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
    :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`,

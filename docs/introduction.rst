@@ -34,8 +34,8 @@ What it does
   crop, bleed, trim and art).
 - Stamp a page of any PDF over or under others, as a letterhead, watermark or overlay.
 - Split, merge and create documents (including from images), lay out several pages on one sheet,
-  and save (full or incremental).
-- Open large local files without loading them whole into memory.
+  and save to a file or a string (full or incremental).
+- Open and save large files without holding them whole in PHP memory.
 
 Requirements:
 

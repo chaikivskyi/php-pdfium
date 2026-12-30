@@ -1,5 +1,5 @@
 --TEST--
-An incremental save throws MemoryException, not a fatal error, when the output would pass memory_limit
+An incremental toString() throws MemoryException, not a fatal error, when the output would pass memory_limit, and an incremental save() writes the file
 --EXTENSIONS--
 pdfium
 --INI--
@@ -23,6 +23,6 @@ array_map('unlink', glob(sys_get_temp_dir() . '/pdfium-save-incremental-memory-*
 ?>
 --EXPECT--
 Pdfium\MemoryException
-Pdfium\MemoryException
-bool(false)
+serialised
+bool(true)
 bool(true)

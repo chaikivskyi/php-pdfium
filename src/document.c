@@ -909,41 +909,63 @@ typedef struct {
 	zend_long version;
 } save_options;
 
-static zend_string *serialise(pdfium_doc_handle *h, const save_options *o)
+static bool write_document(pdfium_doc_handle *h, const save_options *o, FPDF_FILEWRITE *fw, const bool *failed)
 {
-	string_writer w = {.fw = {.version = 1, .WriteBlock = string_writer_write}};
 	FPDF_DWORD flags = (o->incremental ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL) |
 		(o->remove_security ? FPDF_REMOVE_SECURITY : 0) | (o->subset_fonts ? FPDF_SUBSET_NEW_FONTS : 0);
 
 	if (!pdfium_enter()) {
-		return NULL;
+		return false;
 	}
 	bool written = pdfium_doc_write_back(h, NULL, 0);
 	bool saved = written &&
-		(o->version_is_null ? FPDF_SaveAsCopy(h->doc, &w.fw, flags)
-							: FPDF_SaveWithVersion(h->doc, &w.fw, flags, (int) o->version));
+		(o->version_is_null ? FPDF_SaveAsCopy(h->doc, fw, flags)
+							: FPDF_SaveWithVersion(h->doc, fw, flags, (int) o->version));
 
 	pdfium_leave();
 	if (!written) {
 		pdfium_write_back_fail(h, "");
-		return NULL;
+		return false;
 	}
 	pdfium_doc_drop_holds(h, false);
-	if (!w.out.oom && h->file.read_failed) {
-		smart_str_free(&w.out.s);
+	if (*failed) {
+		return false;
+	}
+	if (h->file.read_failed) {
 		zend_throw_exception(pdfium_ce_format_exception, pdfium_read_failed_message, 0);
-		return NULL;
+		return false;
 	}
-	if (!saved || w.out.oom) {
-		smart_str_free(&w.out.s);
-		if (w.out.oom) {
-			pdfium_memory_throw("serialising the document");
-		} else {
-			zend_throw_exception(pdfium_ce_exception, "Cannot serialise the document", 0);
-		}
-		return NULL;
+	if (!saved) {
+		zend_throw_exception(pdfium_ce_exception, "Cannot serialise the document", 0);
 	}
-	return smart_str_extract(&w.out.s);
+	return saved;
+}
+
+typedef struct {
+	FPDF_FILEWRITE fw;
+	pdfium_output *out;
+	bool failed;
+} output_writer;
+
+static int output_writer_write(FPDF_FILEWRITE *self, const void *data, unsigned long size)
+{
+	output_writer *w = (output_writer *) self;
+
+	w->failed = !pdfium_output_write(w->out, data, size);
+	return !w->failed;
+}
+
+typedef struct {
+	pdfium_doc_handle *h;
+	const save_options *options;
+} document_save;
+
+static bool produce_document(void *ctx, pdfium_output *out)
+{
+	const document_save *save = ctx;
+	output_writer w = {.fw = {.version = 1, .WriteBlock = output_writer_write}, .out = out};
+
+	return write_document(save->h, save->options, &w.fw, &w.failed);
 }
 
 ZEND_METHOD(Pdfium_Document, save)
@@ -964,7 +986,9 @@ ZEND_METHOD(Pdfium_Document, save)
 	if (!pdfium_path_given(path_len) || !pdfium_int_arg(o.version, 4)) {
 		RETURN_THROWS();
 	}
-	pdfium_write_and_release(serialise(pdfium_this_document(ZEND_THIS), &o), path);
+	document_save save = {.h = pdfium_this_document(ZEND_THIS), .options = &o};
+
+	pdfium_save_produced(path, produce_document, &save);
 }
 
 ZEND_METHOD(Pdfium_Document, toString)
@@ -982,12 +1006,16 @@ ZEND_METHOD(Pdfium_Document, toString)
 	if (!pdfium_int_arg(o.version, 3)) {
 		RETURN_THROWS();
 	}
-	zend_string *bytes = serialise(pdfium_this_document(ZEND_THIS), &o);
+	string_writer w = {.fw = {.version = 1, .WriteBlock = string_writer_write}};
 
-	if (!bytes) {
+	if (!write_document(pdfium_this_document(ZEND_THIS), &o, &w.fw, &w.out.oom)) {
+		smart_str_free(&w.out.s);
+		if (w.out.oom) {
+			pdfium_memory_throw("serialising the document");
+		}
 		RETURN_THROWS();
 	}
-	RETURN_STR(bytes);
+	RETURN_STR(smart_str_extract(&w.out.s));
 }
 
 void pdfium_document_free_obj(zend_object *obj)
