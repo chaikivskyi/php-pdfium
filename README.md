@@ -6,7 +6,7 @@ text, lines, rectangles and pictures, stamp pages, extract images, list fonts an
 destinations, put several pages on one sheet or start a new document. Pages load on demand, so long
 documents stay cheap.
 
-PHP 8.2 to 8.5, NTS and ZTS, on Linux x86_64 and arm64 and macOS arm64.
+PHP 8.2 to 8.6, NTS and ZTS, on Linux x86_64 and arm64 and macOS arm64.
 
 **Documentation: <https://php-pdfium.readthedocs.io/>**
 

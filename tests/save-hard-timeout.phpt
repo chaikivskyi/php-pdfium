@@ -5,7 +5,7 @@ pdfium
 --SKIPIF--
 <?php
 if (PHP_OS_FAMILY !== 'Linux' || PHP_ZTS) die('skip needs the hard timeout signal of NTS PHP on Linux');
-$since = [80200 => 80237, 80300 => 80338, 80400 => 80429, 80500 => 80514][intdiv(PHP_VERSION_ID, 100) * 100] ?? 0;
+$since = [80200 => 80237, 80300 => 80338, 80400 => 80429, 80500 => 80514, 80600 => 80601][intdiv(PHP_VERSION_ID, 100) * 100] ?? 0;
 if (PHP_VERSION_ID < $since) die('skip this PHP does not track temporary files');
 ?>
 --FILE--

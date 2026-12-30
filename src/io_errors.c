@@ -40,16 +40,21 @@ char *pdfium_shown_path(const char *path)
 
 void pdfium_warn_path(const char *path, const char *format, ...)
 {
-	char *shown = pdfium_shown_path(path);
 	char *message;
 	va_list args;
 
 	va_start(args, format);
 	vspprintf(&message, 0, format, args);
 	va_end(args);
+#if PHP_VERSION_ID >= 80600
+	php_error_docref(NULL, E_WARNING, "%s", message);
+#else
+	char *shown = pdfium_shown_path(path);
+
 	php_error_docref1(NULL, shown, E_WARNING, "%s", message);
-	efree(message);
 	efree(shown);
+#endif
+	efree(message);
 }
 
 void pdfium_throw_path(zend_class_entry *ce, const char *before, const char *path, const char *after)

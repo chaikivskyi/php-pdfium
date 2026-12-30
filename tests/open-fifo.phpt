@@ -12,4 +12,4 @@ try { Pdfium\Document::fromFile($fifo); } catch (Pdfium\FileException $e) { echo
 unlink($fifo);
 ?>
 --EXPECTF--
-Pdfium\Document::fromFile(%spdfium-fifo-%d): Failed to open stream: Not a regular file
+Pdfium\Document::fromFile(%S): Failed to open stream: Not a regular file

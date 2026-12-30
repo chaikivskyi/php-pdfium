@@ -14,6 +14,6 @@ foreach ([fn() => $img->savePng($path), fn() => $img->saveJpeg($path), fn() => $
 }
 ?>
 --EXPECTF--
-Pdfium\FileException: Pdfium\Bitmap::savePng(%sno-such-dir/out): Failed to open stream: No such file or directory
-Pdfium\FileException: Pdfium\Bitmap::saveJpeg(%sno-such-dir/out): Failed to open stream: No such file or directory
-Pdfium\FileException: Pdfium\Document::save(%sno-such-dir/out): Failed to open stream: No such file or directory
+Pdfium\FileException: Pdfium\Bitmap::savePng(%S): Failed to open stream: No such file or directory
+Pdfium\FileException: Pdfium\Bitmap::saveJpeg(%S): Failed to open stream: No such file or directory
+Pdfium\FileException: Pdfium\Document::save(%S): Failed to open stream: No such file or directory

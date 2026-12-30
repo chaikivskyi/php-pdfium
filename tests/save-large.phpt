@@ -17,6 +17,7 @@ class Appending {
         self::$largest = max(self::$largest, strlen($data));
         return fwrite($this->out, $data);
     }
+    public function stream_flush() { return fflush($this->out); }
     public function stream_close() { fclose($this->out); }
 }
 stream_wrapper_register('appending', Appending::class);

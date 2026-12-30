@@ -31,6 +31,7 @@ class Collecting {
         self::$data .= $data;
         return strlen($data);
     }
+    public function stream_flush() { return true; }
 }
 stream_wrapper_register('collecting', Collecting::class);
 $doc = Pdfium\Document::fromFile(__DIR__ . '/source.pdf', lazy: true);
@@ -86,19 +87,19 @@ foreach (glob(sys_get_temp_dir() . '/pdfium-no-temporary-*', GLOB_ONLYDIR) as $d
     rmdir($dir);
 }
 ?>
---EXPECT--
+--EXPECTF--
 -- no directory, enough memory
 path: saved
 new file: saved
 hard link: saved
 bool(true)
 -- no directory, too little memory
-path: Cannot write collecting://a <- Pdfium\Document::save(collecting://a): Cannot create a temporary file: No such file or directory, wrote 0
+path: Cannot write collecting://a <- Pdfium\Document::save(%S): Cannot create a temporary file: No such file or directory, wrote 0
 bool(true)
 -- full disk, enough memory
 path: saved
 bool(true)
 -- full disk, too little memory
-path: Cannot write collecting://a <- Pdfium\Document::save(collecting://a): Cannot write the temporary file: File too large, wrote 0
+path: Cannot write collecting://a <- Pdfium\Document::save(%S): Cannot write the temporary file: File too large, wrote 0
 bool(true)
 child.php source.pdf

@@ -12,6 +12,7 @@ class Fatal {
     public $context;
     public function stream_open($p, $m, $o, &$x) { return true; }
     public function stream_write($d) { return strlen($d); }
+    public function stream_flush() { return true; }
     public function stream_close() {}
     public function url_stat($p, $f) { return false; }
 }

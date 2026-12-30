@@ -197,7 +197,7 @@ PHP_MINIT_FUNCTION(pdfium)
 #endif
 	ZEND_TSRMLS_CACHE_UPDATE();
 	REGISTER_INI_ENTRIES();
-	font_paths = font_paths_parse(INI_STR("pdfium.font_paths"));
+	font_paths = font_paths_parse(zend_ini_string("pdfium.font_paths", strlen("pdfium.font_paths"), false));
 	config.m_pUserFontPaths = (const char **) font_paths;
 	FPDF_InitLibraryWithConfig(&config);
 	pdfium_guard_startup();
@@ -234,19 +234,19 @@ PHP_MINIT_FUNCTION(pdfium)
 
 	/* Before Document: its getIterator() return type narrows IteratorAggregate's
 	 * to PageIterator. */
-	init_handlers(&page_iterator_handlers, XtOffsetOf(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
+	init_handlers(&page_iterator_handlers, offsetof(pdfium_page_iterator, std), pdfium_page_iterator_free_obj);
 	pdfium_ce_page_iterator = register_class_Pdfium_PageIterator(zend_ce_iterator);
 	pdfium_ce_page_iterator->create_object = page_iterator_create;
 
-	init_handlers(&document_handlers, XtOffsetOf(pdfium_document, std), pdfium_document_free_obj);
+	init_handlers(&document_handlers, offsetof(pdfium_document, std), pdfium_document_free_obj);
 	pdfium_ce_document = register_class_Pdfium_Document(zend_ce_countable, zend_ce_aggregate);
 	pdfium_ce_document->create_object = document_create;
 
-	init_handlers(&page_handlers, XtOffsetOf(pdfium_page, std), pdfium_page_free_obj);
+	init_handlers(&page_handlers, offsetof(pdfium_page, std), pdfium_page_free_obj);
 	pdfium_ce_page = register_class_Pdfium_Page();
 	pdfium_ce_page->create_object = page_create;
 
-	init_handlers(&text_page_handlers, XtOffsetOf(pdfium_text_page, std), pdfium_text_page_free_obj);
+	init_handlers(&text_page_handlers, offsetof(pdfium_text_page, std), pdfium_text_page_free_obj);
 	pdfium_ce_text_page = register_class_Pdfium_TextPage();
 	pdfium_ce_text_page->create_object = text_page_create;
 
@@ -254,22 +254,22 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_color_space = register_class_Pdfium_ColorSpace();
 	pdfium_ce_image_metadata = register_class_Pdfium_ImageMetadata();
 	pdfium_ce_font = register_class_Pdfium_Font();
-	init_handlers(&bitmap_handlers, XtOffsetOf(pdfium_bitmap, std), pdfium_bitmap_free_obj);
+	init_handlers(&bitmap_handlers, offsetof(pdfium_bitmap, std), pdfium_bitmap_free_obj);
 	pdfium_ce_bitmap = register_class_Pdfium_Bitmap();
 	pdfium_ce_bitmap->create_object = bitmap_create;
 
-	init_handlers(&attachment_handlers, XtOffsetOf(pdfium_attachment, std), pdfium_attachment_free_obj);
+	init_handlers(&attachment_handlers, offsetof(pdfium_attachment, std), pdfium_attachment_free_obj);
 	pdfium_ce_attachment = register_class_Pdfium_Attachment();
 	pdfium_ce_attachment->create_object = attachment_create;
 
-	init_handlers(&annotation_handlers, XtOffsetOf(pdfium_annotation, std), pdfium_annotation_free_obj);
+	init_handlers(&annotation_handlers, offsetof(pdfium_annotation, std), pdfium_annotation_free_obj);
 	pdfium_ce_annotation = register_class_Pdfium_Annotation();
 	pdfium_ce_annotation->create_object = annotation_create;
 
-	init_handlers(&page_xobject_handlers, XtOffsetOf(pdfium_page_xobject, std), pdfium_page_xobject_free_obj);
+	init_handlers(&page_xobject_handlers, offsetof(pdfium_page_xobject, std), pdfium_page_xobject_free_obj);
 	pdfium_ce_page_x_object = register_class_Pdfium_PageXObject();
 	pdfium_ce_page_x_object->create_object = page_xobject_create;
-	init_handlers(&page_image_handlers, XtOffsetOf(pdfium_page_image, std), pdfium_page_image_free_obj);
+	init_handlers(&page_image_handlers, offsetof(pdfium_page_image, std), pdfium_page_image_free_obj);
 	pdfium_ce_page_image = register_class_Pdfium_PageImage();
 	pdfium_ce_page_image->create_object = page_image_create;
 
@@ -279,7 +279,7 @@ PHP_MINIT_FUNCTION(pdfium)
 	pdfium_ce_form_field_option = register_class_Pdfium_FormFieldOption();
 	pdfium_ce_form_field_flags = register_class_Pdfium_FormFieldFlags();
 	pdfium_ce_xfa_packet = register_class_Pdfium_XfaPacket();
-	init_handlers(&form_field_handlers, XtOffsetOf(pdfium_form_field, std), pdfium_form_field_free_obj);
+	init_handlers(&form_field_handlers, offsetof(pdfium_form_field, std), pdfium_form_field_free_obj);
 	pdfium_ce_form_field = register_class_Pdfium_FormField();
 	pdfium_ce_form_field->create_object = form_field_create;
 

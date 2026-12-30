@@ -48,9 +48,9 @@ rmdir("$dir/locked");
 var_dump(scandir($dir));
 rmdir($dir);
 ?>
---EXPECT--
+--EXPECTF--
 hard link: 3 pages, same inode
-read-only: Pdfium\Document::save(DIR/ro.pdf): Failed to open stream: Permission denied
+read-only: Pdfium\Document::save(%S): Failed to open stream: Permission denied
 read-only file still has 1 page
 dangling symlink: still a link, target has 3 pages
 long name: 3 pages

@@ -131,12 +131,15 @@ The extension follows PDFium and adds few rules of its own:
 
    A process killed during a save can leave a partial file whose name starts with ``.pdfium-`` next
    to the target. You can delete it. When it is PHP's hard timeout (``hard_timeout``) or hard memory
-   limit that ends the process, PHP deletes the file itself (from 8.2.37, 8.3.38, 8.4.29 and 8.5.14).
+   limit that ends the process, PHP deletes the file itself (from 8.2.37, 8.3.38, 8.4.29, 8.5.14
+   and 8.6.1).
 
    Where the filesystem can reserve the space first, a full disk leaves the file untouched;
    elsewhere (macOS, ZFS, NFS, copy-on-write filesystems) a failed write can leave it damaged. A
    failed write deletes the half-written file if the save created it. Through stream wrappers
    (``ftp://``, ``s3://``, your own), a failed write deletes nothing; cleanup is up to the wrapper.
+   From PHP 8.6, a save also fails, as ``file_put_contents()`` does, when the wrapper has no
+   ``stream_flush()`` or it does not return ``true``; earlier versions ignore it.
 
 **Incremental saves.**
    ``incremental: true`` writes the original file as it was, from its ``%PDF`` header on (dropping

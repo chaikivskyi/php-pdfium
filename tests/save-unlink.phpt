@@ -17,6 +17,7 @@ class FailingWritesNoUnlink {
 }
 class Writes extends FailingWrites {
     public function stream_write($data) { return strlen($data); }
+    public function stream_flush() { return true; }
 }
 stream_wrapper_register('failing', FailingWrites::class);
 stream_wrapper_register('nounlink', FailingWritesNoUnlink::class);

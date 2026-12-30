@@ -241,7 +241,7 @@ static inline void pdfium_guard_startup(void)
 
 static inline pdfium_document *pdfium_document_from_obj(zend_object *obj)
 {
-	return (pdfium_document *) ((char *) obj - XtOffsetOf(pdfium_document, std));
+	return (pdfium_document *) ((char *) obj - offsetof(pdfium_document, std));
 }
 
 static inline pdfium_doc_handle *pdfium_this_document(zval *self)
@@ -251,7 +251,7 @@ static inline pdfium_doc_handle *pdfium_this_document(zval *self)
 
 static inline pdfium_page *pdfium_page_from_obj(zend_object *obj)
 {
-	return (pdfium_page *) ((char *) obj - XtOffsetOf(pdfium_page, std));
+	return (pdfium_page *) ((char *) obj - offsetof(pdfium_page, std));
 }
 
 static inline pdfium_page_handle *pdfium_this_page(zval *self)
@@ -261,42 +261,42 @@ static inline pdfium_page_handle *pdfium_this_page(zval *self)
 
 static inline pdfium_page_iterator *pdfium_page_iterator_from_obj(zend_object *obj)
 {
-	return (pdfium_page_iterator *) ((char *) obj - XtOffsetOf(pdfium_page_iterator, std));
+	return (pdfium_page_iterator *) ((char *) obj - offsetof(pdfium_page_iterator, std));
 }
 
 static inline pdfium_text_page *pdfium_text_page_from_obj(zend_object *obj)
 {
-	return (pdfium_text_page *) ((char *) obj - XtOffsetOf(pdfium_text_page, std));
+	return (pdfium_text_page *) ((char *) obj - offsetof(pdfium_text_page, std));
 }
 
 static inline pdfium_bitmap *pdfium_bitmap_from_obj(zend_object *obj)
 {
-	return (pdfium_bitmap *) ((char *) obj - XtOffsetOf(pdfium_bitmap, std));
+	return (pdfium_bitmap *) ((char *) obj - offsetof(pdfium_bitmap, std));
 }
 
 static inline pdfium_attachment *pdfium_attachment_from_obj(zend_object *obj)
 {
-	return (pdfium_attachment *) ((char *) obj - XtOffsetOf(pdfium_attachment, std));
+	return (pdfium_attachment *) ((char *) obj - offsetof(pdfium_attachment, std));
 }
 
 static inline pdfium_annotation *pdfium_annotation_from_obj(zend_object *obj)
 {
-	return (pdfium_annotation *) ((char *) obj - XtOffsetOf(pdfium_annotation, std));
+	return (pdfium_annotation *) ((char *) obj - offsetof(pdfium_annotation, std));
 }
 
 static inline pdfium_page_xobject *pdfium_page_xobject_from_obj(zend_object *obj)
 {
-	return (pdfium_page_xobject *) ((char *) obj - XtOffsetOf(pdfium_page_xobject, std));
+	return (pdfium_page_xobject *) ((char *) obj - offsetof(pdfium_page_xobject, std));
 }
 
 static inline pdfium_page_image *pdfium_page_image_from_obj(zend_object *obj)
 {
-	return (pdfium_page_image *) ((char *) obj - XtOffsetOf(pdfium_page_image, std));
+	return (pdfium_page_image *) ((char *) obj - offsetof(pdfium_page_image, std));
 }
 
 static inline pdfium_form_field *pdfium_form_field_from_obj(zend_object *obj)
 {
-	return (pdfium_form_field *) ((char *) obj - XtOffsetOf(pdfium_form_field, std));
+	return (pdfium_form_field *) ((char *) obj - offsetof(pdfium_form_field, std));
 }
 
 pdfium_doc_handle *pdfium_doc_handle_create(zend_string *buffer);

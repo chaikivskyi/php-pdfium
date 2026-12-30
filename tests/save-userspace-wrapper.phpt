@@ -12,6 +12,7 @@ class NoisyWrites {
         trigger_error('noisy', E_USER_WARNING);
         return strlen($data);
     }
+    public function stream_flush() { return true; }
 }
 stream_wrapper_register('noisy', NoisyWrites::class);
 error_reporting(E_ALL);
@@ -34,7 +35,7 @@ $doc->save('php://filter/write=string.rot13/resource=/tmp/pdfium-file-override.p
 stream_wrapper_restore('file');
 echo "saved through an overridden file wrapper\n";
 restore_error_handler();
-class Quiet { public $context; public function stream_open($p, $m, $o, &$x) { return true; } public function stream_write($d) { return strlen($d); } }
+class Quiet { public $context; public function stream_open($p, $m, $o, &$x) { return true; } public function stream_write($d) { return strlen($d); } public function stream_flush() { return true; } }
 stream_wrapper_register('quiet', Quiet::class);
 $doc->save('quiet://' . str_repeat('a', 5000) . '.pdf');
 echo "saved long URL\n";

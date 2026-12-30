@@ -125,7 +125,7 @@ static zend_object *field_new(pdfium_page *p, FPDF_ANNOTATION annot)
 
 static FPDF_PAGE fill_get_page(FPDF_FORMFILLINFO *info, FPDF_DOCUMENT doc, int index)
 {
-	pdfium_doc_handle *h = (pdfium_doc_handle *) ((char *) info - XtOffsetOf(pdfium_doc_handle, form_info));
+	pdfium_doc_handle *h = (pdfium_doc_handle *) ((char *) info - offsetof(pdfium_doc_handle, form_info));
 	pdfium_fill *fill = &h->fill;
 
 	if (index == fill->page_index) {

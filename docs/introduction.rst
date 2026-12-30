@@ -40,7 +40,7 @@ What it does
 Requirements:
 
 =====================  ==========================================================================
-PHP                    8.2 to 8.5, NTS or ZTS. No FFI.
+PHP                    8.2 to 8.6, NTS or ZTS. No FFI.
 Platforms              See :doc:`platforms`.
 ``pdfium.font_paths``  Optional, the only ini setting. Tells PDFium where to find fonts; see
                        :ref:`fonts`.

@@ -482,11 +482,12 @@ ZEND_METHOD(Pdfium_Document, fromImages)
 		pdfium_out_of_memory_throw("creating a new document");
 		goto fail;
 	}
+	volatile double page_dpi = dpi;
 	volatile bool ok = false;
 
 	zend_try
 	{
-		ok = append_image_sources(doc, sources, n, dpi);
+		ok = append_image_sources(doc, sources, n, page_dpi);
 	}
 	zend_catch
 	{

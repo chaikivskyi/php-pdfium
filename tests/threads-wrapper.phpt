@@ -51,6 +51,11 @@ class ProbingWrapper
         return strlen($data);
     }
 
+    public function stream_flush(): bool
+    {
+        return true;
+    }
+
     private function probe(string $during): void
     {
         if (!$this->probed) {

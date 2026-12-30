@@ -46,6 +46,7 @@ class ContextSeen extends Minimal {
         return parent::stream_open($path, $mode, $options, $opened);
     }
     public function stream_write($d) { return strlen($d); }
+    public function stream_flush() { return true; }
 }
 stream_wrapper_register('ctx', ContextSeen::class);
 stream_context_set_default(['ctx' => ['mark' => 'default']]);
@@ -81,6 +82,6 @@ Pdfium\FileException <- Pdfium\FileException
 bool(true)
 int(3)
 int(1)
-Pdfium\FileException <- %s(/dev/zero): Failed to open stream: Not a regular file
+Pdfium\FileException <- %s(%S): Failed to open stream: Not a regular file
 Pdfium\FileException 0
 Pdfium\MemoryException

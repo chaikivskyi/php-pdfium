@@ -48,14 +48,14 @@ foreach (glob('/tmp/pdfium-direct-*', GLOB_ONLYDIR) as $dir) {
     rmdir($dir);
 }
 ?>
---EXPECT--
+--EXPECTF--
 bool(true)
 saved
 640
 int(1)
 bool(true)
 a.pdf
-Pdfium\FileException: Pdfium\Document::save(DIR/src.pdf): A lazily opened document reads from this file, and it can only be overwritten in place
+Pdfium\FileException: Pdfium\Document::save(%S): A lazily opened document reads from this file, and it can only be overwritten in place
 bool(true)
 Pdfium\FormatException: The document's file could not be read in full: a read failed, or the file changed or was truncated after the document was opened
 bool(true)

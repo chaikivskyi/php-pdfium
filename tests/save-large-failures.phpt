@@ -79,10 +79,10 @@ foreach (glob('/tmp/pdfium-large-failures-*', GLOB_ONLYDIR) as $dir) {
     rmdir($dir);
 }
 ?>
---EXPECT--
-Cannot write DIR/new.pdf <- Pdfium\Document::save(DIR/new.pdf): Cannot create a temporary file: No such file or directory
+--EXPECTF--
+Cannot write DIR/new.pdf <- Pdfium\Document::save(%S): Cannot create a temporary file: No such file or directory
 bool(false)
-Cannot write DIR/a.pdf <- Pdfium\Document::save(DIR/a.pdf): Cannot create a temporary file: No such file or directory
+Cannot write DIR/a.pdf <- Pdfium\Document::save(%S): Cannot create a temporary file: No such file or directory
 bool(true)
 bool(true)
 int(1)
