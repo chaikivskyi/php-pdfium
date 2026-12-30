@@ -11,7 +11,6 @@ use Pdfium\Color;
 use Pdfium\Document;
 use Pdfium\Rect;
 
-/** Prints the pixels of the live page, then of the saved and reopened one. */
 function show(Document $doc, array $points): void
 {
     foreach (['live' => $doc, 'saved' => reopen($doc)] as $label => $d) {

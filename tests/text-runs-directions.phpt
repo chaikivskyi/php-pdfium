@@ -6,7 +6,6 @@ pdfium
 <?php
 require __DIR__ . '/pdf.inc';
 
-// 1. Rotated LTR at 0, 45, 90, 180, 270 degrees
 foreach ([
     ['0', '1 0 0 1 100 500 Tm'],
     ['45', '0.70710678 0.70710678 -0.70710678 0.70710678 200 200 Tm'],
@@ -17,10 +16,8 @@ foreach ([
     show_runs("rot$deg", page_pdf(612, 792, "BT /F1 12 Tf $tm (Hi there) Tj ET"), 'angle');
 }
 
-// Rotated 90 deg: wide reading-axis gap and shifted parallel baseline split
 show_runs('rot90_split', page_pdf(612, 792, 'BT /F1 12 Tf 0 1 -1 0 300 300 Tm (AA) Tj 60 0 Td (BB) Tj -60 20 Td (CC) Tj ET'), 'angle');
 
-// 2. RTL logical-order Hebrew text placed right-to-left
 $rtlSingle = cmap_pdf(
     'BT /F2 12 Tf 200 700 Td (A) Tj -8 0 Td (B) Tj -8 0 Td (C) Tj ET',
     '<41> <05E9>', '<42> <05DC>', '<43> <05D5>'
@@ -44,17 +41,14 @@ show_runs('rtl_gap', $rtlGap, 'angle');
 $ltrBack = page_pdf(612, 792, 'BT /F1 12 Tf 200 700 Td [(Total) 4000 (10)] TJ ET');
 show_runs('ltr_back', $ltrBack, 'angle');
 
-// 3. Vertical CJK (WMode 1 / Identity-V)
 $cjk = bfchars('<0001> <65E5>', '<0002> <672C>', '<0003> <8A9E>', '<0004> <3099>');
 show_runs('vert_0', vertical_pdf('BT /FV 12 Tf 300 700 Td <000100020003> Tj ET', $cjk), 'angle');
 show_runs('vert_90', vertical_pdf('BT /FV 12 Tf 0 1 -1 0 300 300 Tm <000100020003> Tj ET', $cjk), 'angle');
 show_runs('vert_split', vertical_pdf('BT /FV 12 Tf 300 700 Td <00010002> Tj 0 -48 Td <00030001> Tj -30 48 Td <00020003> Tj ET', $cjk), 'angle');
 
-// Stacked 1-character horizontal table rows must NOT merge vertically
 show_runs('stack_12', page_pdf(612, 792, 'BT /F1 12 Tf 72 700 Td (1) Tj 0 -12 Td (2) Tj 0 -12 Td (3) Tj ET'), 'angle');
 show_runs('stack_18', page_pdf(612, 792, 'BT /F1 12 Tf 72 700 Td (1) Tj 0 -18 Td (2) Tj 0 -18 Td (3) Tj ET'), 'angle');
 
-// 4. Zero-advance combining mark on wide base glyph M at run start and mid-run
 $combStart = cmap_pdf(
     'BT /F2 12 Tf 72 700 Td (M) Tj 0 0 Td (A) Tj 10 0 Td (x) Tj ET',
     '<41> <0301>'

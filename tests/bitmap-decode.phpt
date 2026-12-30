@@ -88,7 +88,6 @@ $writeTmp = static function (string $name, string $bytes) use ($dir, &$tmpFiles)
 };
 
 try {
-    // 1. PNG round-trips for Gray, Bgr, Bgrx (-> Bgr), and Bgra (straight alpha preserved)
     $graySrc = Pdfium\Bitmap::fromPngString(png_build(2, 2, 8, 0, "\x00\x00\x40\x00\x80\xff"));
     $grayPng = $graySrc->toPng();
     $grayDec = Pdfium\Bitmap::fromPngString($grayPng);
@@ -128,7 +127,6 @@ try {
         $bgraDec->toPixel(0, 0) === null,
     );
 
-    // 2. Hand-crafted PNGs covering 1/2/4/16-bit gray, 16-bit RGB, palette, tRNS, Gray+Alpha, Adam7
     $g1 = Pdfium\Bitmap::fromPngString(png_build(2, 1, 1, 0, "\x00\x40"));
     $g2 = Pdfium\Bitmap::fromPngString(png_build(4, 1, 2, 0, "\x00\x1B"));
     $g4 = Pdfium\Bitmap::fromPngString(png_build(2, 1, 4, 0, "\x00\x5A"));
@@ -217,7 +215,6 @@ try {
     }
     var_dump($adam7Ok);
 
-    // 3. JPEG round-trips for Gray and Bgr, plus Adobe and non-Adobe CMYK
     $jpgGraySrc = Pdfium\Document::create()->addPage(8, 8)->render(dpi: 72, background: new Pdfium\Color(200, 200, 200), format: Pdfium\BitmapFormat::Gray);
     $jpgGrayBytes = $jpgGraySrc->toJpeg(100);
     $jpgGrayDec = Pdfium\Bitmap::fromJpegString($jpgGrayBytes);
@@ -266,7 +263,6 @@ try {
     $exifDec = Pdfium\Bitmap::fromJpegString("\xFF\xD8\xFF\xE1" . pack('n', strlen($app1) + 2) . $app1 . substr($exifBase, 2));
     var_dump($exifDec->width() === 2, $exifDec->height() === 1);
 
-    // 4. Argument validation and format errors
     foreach (['fromPngString', 'fromJpegString'] as $method) {
         expect_throws($method, ValueError::class, fn() => Pdfium\Bitmap::$method(''), 'must not be empty');
     }
@@ -279,13 +275,11 @@ try {
         expect_throws("jpg bad $i", Pdfium\FormatException::class, fn() => Pdfium\Bitmap::fromJpegString($bad));
     }
 
-    // 5. Oversized header bombs rejected before allocation
     expect_throws('png 65501x1', Pdfium\FormatException::class, fn() => Pdfium\Bitmap::fromPngString(png_build(65501, 1, 8, 2, '')), '65501x1 pixels, above the 65500-pixel limit per side');
     expect_throws('png 10001x10001', Pdfium\FormatException::class, fn() => Pdfium\Bitmap::fromPngString(png_build(10001, 10001, 8, 2, '')), '10001x10001 pixels, above the 100000000-pixel ceiling');
     expect_throws('jpg 65501x1', Pdfium\FormatException::class, fn() => Pdfium\Bitmap::fromJpegString(make_jpeg_header(65501, 1)), 'Maximum supported image dimension is 65500 pixels');
     expect_throws('jpg 10001x10001', Pdfium\FormatException::class, fn() => Pdfium\Bitmap::fromJpegString(make_jpeg_header(10001, 10001)), '10001x10001 pixels, above the 100000000-pixel ceiling');
 
-    // 6. Tight memory_limit throws MemoryException
     $large = Pdfium\Document::create()->addPage(1500, 1500)->render(dpi: 72, format: Pdfium\BitmapFormat::Bgr);
     $largePng = $large->toPng();
     $largeJpg = $large->toJpeg(90);

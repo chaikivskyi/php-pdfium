@@ -106,7 +106,6 @@ try {
         echo "p$i: {$sz->width}x{$sz->height}\n";
     }
 
-    // Check rendered pixels (including alpha over blue background)
     $blueBg = new Color(0, 0, 255);
     echo 'gray px: ', pixel_rgba($mixed->page(0)->render(72), 5, 3), "\n";
     echo 'bgr px: ', pixel_rgba($mixed->page(1)->render(72), 6, 4), "\n";
@@ -119,11 +118,9 @@ try {
     echo 'png alpha over blue: ', is_half_red_over_blue($pngAlphaPx) ? 'ok' : implode(',', $pngAlphaPx), "\n";
     echo 'bgrx px: ', pixel_rgba($mixed->page(6)->render(72), 1, 1), "\n";
 
-    // JPEG passthrough without re-encoding
     $jObj = $mixed->page(3)->images()[0];
     var_dump($jObj->filters(), $jObj->rawData() === $jpegBytes);
 
-    // Round-trip through toString() + reopen
     $re = Document::fromString($mixed->toString());
     var_dump($re->pageCount());
     $reJ = $re->page(3)->images()[0];

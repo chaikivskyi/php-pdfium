@@ -338,15 +338,8 @@ static zend_string *font_cache_key(const zend_string *font_name, const zend_stri
 	return key;
 }
 
-/*
- * Loads (or fetches from the document's font cache) the font selected by
- * font_name/font_file. On success, returns the page's current handle with the
- * PDFium lock held and *out set; on failure, throws and returns NULL with the
- * lock released. Reading font_file can run a PHP stream wrapper that flattens
- * the page, which frees any handle taken before this call.
- */
-static pdfium_page_handle *compose_load_font(zval *page, zend_string *font_name, zend_string *font_file, bool need_edit,
-	FPDF_FONT *out)
+static pdfium_page_handle *compose_font_enter(zval *page, zend_string *font_name, zend_string *font_file,
+	bool need_edit, FPDF_FONT *out)
 {
 	pdfium_page_handle *ph = pdfium_this_page(page);
 
@@ -476,7 +469,7 @@ ZEND_METHOD(Pdfium_Page, drawText)
 		RETURN_THROWS();
 	}
 	FPDF_FONT fpdf_font;
-	pdfium_page_handle *ph = compose_load_font(ZEND_THIS, font_name, font_file, true, &fpdf_font);
+	pdfium_page_handle *ph = compose_font_enter(ZEND_THIS, font_name, font_file, true, &fpdf_font);
 
 	if (!ph) {
 		efree(units);
@@ -575,7 +568,7 @@ ZEND_METHOD(Pdfium_Page, measureText)
 	}
 	FPDF_FONT fpdf_font;
 
-	if (!compose_load_font(ZEND_THIS, font_name, font_file, false, &fpdf_font)) {
+	if (!compose_font_enter(ZEND_THIS, font_name, font_file, false, &fpdf_font)) {
 		RETURN_THROWS();
 	}
 	float fsize = (float) size + 0.0f;
