@@ -695,7 +695,7 @@ search matches leave it out. Joining every ``Char::$text`` usually gives the sam
 what ``text()`` shows, so a match can span a character PDFium cannot map.
 
 ``fontSize`` leaves out any scaling by the page content: text set at size 1 and scaled by 12 gives
-``1.0``. ``angle`` counts a slant as rotation, so level text slanted to imitate italics can give
+``1.0``. ``TextRun::$renderedSize`` includes that scaling and gives ``12.0``. ``angle`` counts a slant as rotation, so level text slanted to imitate italics can give
 about 346 degrees.
 
 **Text runs.**

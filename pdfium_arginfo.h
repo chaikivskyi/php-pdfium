@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: e4d14a069b0d6a4a5ab7d619b5d759e9b5bd9488 */
+ * Stub hash: 71ed99bc09397fe97d18b316962457183e78aab7 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -2004,6 +2004,12 @@ static zend_class_entry *register_class_Pdfium_TextRun(void)
 	zend_string *property_fontSize_name = zend_string_init("fontSize", sizeof("fontSize") - 1, 1);
 	zend_declare_typed_property(class_entry, property_fontSize_name, &property_fontSize_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
 	zend_string_release(property_fontSize_name);
+
+	zval property_renderedSize_default_value;
+	ZVAL_UNDEF(&property_renderedSize_default_value);
+	zend_string *property_renderedSize_name = zend_string_init("renderedSize", sizeof("renderedSize") - 1, 1);
+	zend_declare_typed_property(class_entry, property_renderedSize_name, &property_renderedSize_default_value, ZEND_ACC_PUBLIC|ZEND_ACC_READONLY, NULL, (zend_type) ZEND_TYPE_INIT_MASK(MAY_BE_DOUBLE));
+	zend_string_release(property_renderedSize_name);
 
 	zval property_fontName_default_value;
 	ZVAL_UNDEF(&property_fontName_default_value);

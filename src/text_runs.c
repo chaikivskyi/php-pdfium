@@ -22,6 +22,7 @@
 #define MAX_CELL 4.0
 #define MIN_CELL 0.25
 #define MIN_DETERMINANT 1e-9
+#define SIZE_STEPS 1e4
 #define MARK_REACH 0.5
 #define MARK_STEP 1.0
 #define MARK_RISE 1.0
@@ -36,6 +37,7 @@ enum {
 	RUN_X,
 	RUN_Y,
 	RUN_FONT_SIZE,
+	RUN_RENDERED_SIZE,
 	RUN_FONT_NAME,
 	RUN_FONT_WEIGHT,
 	RUN_FONT_FLAGS,
@@ -52,6 +54,7 @@ typedef struct {
 	double det;
 	double height;
 	double cell;
+	bool flat;
 } em_matrix;
 
 typedef struct {
@@ -106,7 +109,7 @@ typedef struct {
 	int start, stop;
 	size_t units, spaces;
 	run_style style;
-	double angle, height;
+	double angle, height, rendered_size;
 	position origin, line, end, base_end;
 	run_anchor base, last;
 	extent shared;
@@ -139,8 +142,8 @@ ZEND_METHOD(Pdfium_TextRun, __construct)
 bool pdfium_text_run_slots_match(void)
 {
 	return pdfium_slots_named(pdfium_ce_text_run,
-		"text index length box looseBox x y fontSize fontName "
-		"fontWeight fontFlags fillColor angle");
+		"text index length box looseBox x y fontSize renderedSize "
+		"fontName fontWeight fontFlags fillColor angle");
 }
 
 static bool break_point(unsigned int point)
@@ -349,6 +352,7 @@ static em_matrix char_em(FPDF_TEXTPAGE tp, int i, FPDF_PAGEOBJECT tobj, double s
 		double theta = angle * M_PI / 180.0;
 
 		em = em_of(cos(theta), sin(theta), -sin(theta), cos(theta), DEFAULT_CELL);
+		em.flat = true;
 	}
 	return em;
 }
@@ -702,6 +706,7 @@ static void run_start(run_scan *s, const run_glyph *g)
 		.style = g->style,
 		.angle = g->style.angle,
 		.height = em->height,
+		.rendered_size = em->flat ? 0 : round(em->height * SIZE_STEPS) / SIZE_STEPS,
 		.origin = at,
 		.line = at,
 		.end = end,
@@ -806,6 +811,7 @@ static bool run_flush(run_scan *s)
 	ZVAL_DOUBLE(pdfium_slot(obj, RUN_X), pdfium_points_cached(&s->points, (float) run->origin.x));
 	ZVAL_DOUBLE(pdfium_slot(obj, RUN_Y), pdfium_points_cached(&s->points, (float) run->origin.y));
 	ZVAL_DOUBLE(pdfium_slot(obj, RUN_FONT_SIZE), run->style.font_size);
+	ZVAL_DOUBLE(pdfium_slot(obj, RUN_RENDERED_SIZE), run->rendered_size);
 	pdfium_char_font_init(pdfium_slot(obj, RUN_FONT_NAME), pdfium_slot(obj, RUN_FONT_WEIGHT),
 		pdfium_slot(obj, RUN_FONT_FLAGS), &run->style.font);
 	pdfium_color_init_cached(pdfium_slot(obj, RUN_FILL_COLOR), &s->fill, run->style.has_fill, run->style.fill);

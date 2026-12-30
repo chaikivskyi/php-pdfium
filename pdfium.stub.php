@@ -920,6 +920,11 @@ final readonly class TextRun
      */
     public float $y;
     public float $fontSize;
+    /**
+     * The font size as drawn, in points, after any scaling by the page content; rounded to four decimal
+     * places, 0 when the text is flattened to nothing.
+     */
+    public float $renderedSize;
     public ?string $fontName;
     public ?int $fontWeight;
     /**

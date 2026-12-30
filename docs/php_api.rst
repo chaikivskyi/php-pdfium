@@ -2054,7 +2054,14 @@ Text
 
    .. php:attr:: fontSize
 
-      ``float``: see :php:attr:`Char::fontSize <Char::$fontSize>`.
+      ``float``: see :php:attr:`Char::fontSize <Char::$fontSize>`. Use :php:attr:`renderedSize` to
+      compare sizes across a page.
+
+   .. php:attr:: renderedSize
+
+      ``float``: the font size as drawn, in points, after any scaling by the page content. Use this
+      one to tell a heading from body text. Rounded to four decimal places; ``0.0`` when the text is
+      flattened to nothing.
 
    .. php:attr:: fontName
 
