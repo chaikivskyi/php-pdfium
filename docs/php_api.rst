@@ -1145,11 +1145,12 @@ Pages
       :throws BusyException: ZTS only: another thread used PDFium for longer than
          ``pdfium.lock_timeout``.
 
-   .. php:method:: render(float $dpi = 150.0, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, RenderTarget $target = RenderTarget::Screen, ?bool $forms = null, ?BitmapFormat $format = null) -> Bitmap
+   .. php:method:: render(?float $dpi = null, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, RenderTarget $target = RenderTarget::Screen, ?bool $forms = null, ?BitmapFormat $format = null, ?int $maxWidth = null, ?int $maxHeight = null) -> Bitmap
 
       Renders the page to a bitmap. See :ref:`rendering`.
 
-      :param float $dpi: Resolution, finite, greater than ``0`` and at most ``2400``.
+      :param ?float $dpi: Resolution, finite, greater than ``0`` and at most ``2400``. ``null``
+         means 150, or whatever fits ``$maxWidth`` and ``$maxHeight`` when one of them is given.
       :param ?Rect $region: Render only this area, in points, as for
          :ref:`text positions <text-positions>`.
       :param bool $transparent: Render on transparent black instead of white. Ignored for the
@@ -1177,8 +1178,13 @@ Pages
          ``$transparent`` is ``true`` without ``$background``, ``Gray`` when ``$grayscale`` is
          ``true`` on an opaque background, or ``Bgrx`` otherwise. With ``$transparent``, only
          ``Bgra`` is allowed.
+      :param ?int $maxWidth: Scale the image to be at most this many pixels wide, from ``1`` to
+         ``65500``; see :ref:`rendering`.
+      :param ?int $maxHeight: Scale the image to be at most this many pixels high, from ``1`` to
+         ``65500``.
       :rtype: Bitmap
-      :throws \\ValueError: The DPI is at or below ``0``, above ``2400``, or not finite,
+      :throws \\ValueError: The DPI is at or below ``0``, above ``2400``, not finite, or given
+         together with ``$maxWidth`` or ``$maxHeight``, one of those two is outside ``1..65500``,
          ``$rotation`` is not ``0``, ``90``, ``180`` or ``270``, ``$background`` has a component
          unset or outside ``0..255``, a limit in :ref:`rendering` is exceeded, ``$region`` has no
          width or height, does not overlap the page, or has a side unset or one its constructor

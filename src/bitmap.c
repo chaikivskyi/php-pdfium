@@ -30,6 +30,16 @@ static int pixels_for(double points, double dpi)
 	return !(px >= 1) ? 1 : px > INT_MAX ? INT_MAX : (int) px;
 }
 
+static double dpi_to_fit(double w, double h, zend_long max_w, zend_long max_h, bool *by_height)
+{
+	double across = max_w && w > 0 ? (double) max_w * 72.0 / w : ZEND_INFINITY;
+	double down = max_h && h > 0 ? (double) max_h * 72.0 / h : ZEND_INFINITY;
+	double dpi = MIN(across, down);
+
+	*by_height = !max_w || down < across;
+	return zend_finite(dpi) ? dpi : 150.0;
+}
+
 static int format_bpp(int format)
 {
 	return format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : 4;
@@ -446,6 +456,8 @@ static void render_surface_finish(zval *return_value, render_surface *s, int w, 
 ZEND_METHOD(Pdfium_Page, render)
 {
 	double dpi = 150.0;
+	bool dpi_is_null = true, max_w_is_null = true, max_h_is_null = true;
+	zend_long max_w = 0, max_h = 0;
 	zval *region = NULL;
 	double sides[RECT_SLOTS];
 	zend_long rotation = 0;
@@ -455,9 +467,9 @@ ZEND_METHOD(Pdfium_Page, render)
 	bool forms_is_null = true;
 	render_opts opts = render_opts_default();
 
-	ZEND_PARSE_PARAMETERS_START(0, 10)
+	ZEND_PARSE_PARAMETERS_START(0, 12)
 	Z_PARAM_OPTIONAL
-	Z_PARAM_DOUBLE(dpi)
+	Z_PARAM_DOUBLE_OR_NULL(dpi, dpi_is_null)
 	Z_PARAM_OBJECT_OF_CLASS_OR_NULL(region, pdfium_ce_rect)
 	Z_PARAM_BOOL(opts.transparent)
 	Z_PARAM_BOOL(opts.annotations)
@@ -467,6 +479,8 @@ ZEND_METHOD(Pdfium_Page, render)
 	Z_PARAM_OBJ_OF_CLASS(target_obj, pdfium_ce_render_target)
 	Z_PARAM_BOOL_OR_NULL(forms, forms_is_null)
 	Z_PARAM_OBJ_OF_CLASS_OR_NULL(opts.format_obj, pdfium_ce_bitmap_format)
+	Z_PARAM_LONG_OR_NULL(max_w, max_w_is_null)
+	Z_PARAM_LONG_OR_NULL(max_h, max_h_is_null)
 	ZEND_PARSE_PARAMETERS_END();
 	pdfium_page_handle *p = pdfium_this_page(ZEND_THIS);
 
@@ -475,8 +489,24 @@ ZEND_METHOD(Pdfium_Page, render)
 	if (!pdfium_page_live(p)) {
 		RETURN_THROWS();
 	}
+	bool fit = !max_w_is_null || !max_h_is_null;
+
+	if (dpi_is_null) {
+		dpi = 150.0;
+	} else if (fit) {
+		zend_argument_value_error(1, "must be null when $maxWidth or $maxHeight is given");
+		RETURN_THROWS();
+	}
 	if (!zend_finite(dpi) || dpi <= 0.0 || dpi > 2400.0) {
 		zend_argument_value_error(1, "must be finite, greater than 0 and at most 2400");
+		RETURN_THROWS();
+	}
+	if (!max_w_is_null && (max_w < 1 || max_w > JPEG_MAX_DIMENSION)) {
+		zend_argument_value_error(11, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+		RETURN_THROWS();
+	}
+	if (!max_h_is_null && (max_h < 1 || max_h > JPEG_MAX_DIMENSION)) {
+		zend_argument_value_error(12, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
 		RETURN_THROWS();
 	}
 	const char *fault = region ? pdfium_rect_fault(region, sides) : NULL;
@@ -506,10 +536,20 @@ ZEND_METHOD(Pdfium_Page, render)
 	}
 	float page_wf = FPDF_GetPageWidthF(p->page);
 	float page_hf = FPDF_GetPageHeightF(p->page);
+	uint32_t size_arg = region ? 2 : 1;
+
+	if (fit) {
+		double fit_w = region ? sides[RECT_RIGHT] - sides[RECT_LEFT] : page_wf;
+		double fit_h = region ? sides[RECT_TOP] - sides[RECT_BOTTOM] : page_hf;
+		bool swap = (region ? pdfium_page_rotation(p->page) + rot : rot) & 1;
+		bool by_height;
+
+		dpi = dpi_to_fit(swap ? fit_h : fit_w, swap ? fit_w : fit_h, max_w, max_h, &by_height);
+		size_arg = by_height ? 12 : 11;
+	}
 	int page_w = pixels_for((rot & 1) ? page_hf : page_wf, dpi);
 	int page_h = pixels_for((rot & 1) ? page_wf : page_hf, dpi);
 	int w = page_w, h = page_h, x0 = 0, y0 = 0;
-	uint32_t size_arg = region ? 2 : 1;
 
 	if (region) {
 		if (page_w > PDFIUM_MAX_PAGE_SIDE || page_h > PDFIUM_MAX_PAGE_SIDE) {
