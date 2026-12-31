@@ -35,6 +35,17 @@ $region = new Pdfium\Rect(0, 80, 40, 100);
 echo $size($page->render(region: $region, maxWidth: 100)), ' ', $size($page->render(region: $region, rotation: 90, maxWidth: 100)), "\n";
 echo $size($turned->render(region: new Pdfium\Rect(50, 100, 150, 150), maxHeight: 100)), "\n";
 
+echo "-- page with a side of 0: that side's limit is ignored\n";
+$flat = fn($crop) => Pdfium\Document::fromString(str_replace('/MediaBox', "/CropBox [$crop] /MediaBox", page_pdf(200, 100, "")))->page(0);
+foreach (['200 0 300 100', '0 100 200 200'] as $crop) {
+    $p = $flat($crop);
+    echo $p->width(), 'x', $p->height(), ':';
+    foreach ([[], ['maxWidth' => 400], ['maxHeight' => 400], ['maxWidth' => 400, 'maxHeight' => 400], ['rotation' => 90, 'maxWidth' => 400], ['rotation' => 90, 'maxHeight' => 400]] as $args) {
+        echo ' ', $size($p->render(...$args));
+    }
+    echo "\n";
+}
+
 echo "-- pixels\n";
 $full = $page->render(maxWidth: 400);
 $png = png_decode($full->toPng());
@@ -98,6 +109,9 @@ foreach ([
 -- region
 100x50 100x200
 50x100
+-- page with a side of 0: that side's limit is ignored
+0x100: 1x208 1x208 1x400 1x400 400x1 208x1
+200x0: 417x1 400x1 417x1 400x1 1x417 1x400
 -- pixels
 bool(true)
 bool(true)

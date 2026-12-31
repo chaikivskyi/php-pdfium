@@ -291,8 +291,9 @@ For a thumbnail or preview, give the size in pixels instead of ``dpi``:
 
 The image is as large as fits inside both limits, or inside the one you give, and keeps the page's
 proportions to the nearest pixel. A small page is scaled up. The limits apply to the finished image,
-after rotation, and with ``region`` to the region's image. ``dpi`` together with either of them
-throws ``\ValueError``.
+after rotation, and with ``region`` to the region's image. On a page whose width or height is 0, the
+limit for that side is ignored; if no other is given, the image is sized at 150 DPI. ``dpi`` together
+with either of them throws ``\ValueError``.
 
 The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
 :ref:`text positions <text-positions>`, so you can crop a search match directly:

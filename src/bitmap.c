@@ -32,11 +32,12 @@ static int pixels_for(double points, double dpi)
 
 static double dpi_to_fit(double w, double h, zend_long max_w, zend_long max_h, bool *by_height)
 {
-	double across = max_w ? (double) max_w * 72.0 / w : ZEND_INFINITY;
-	double down = max_h ? (double) max_h * 72.0 / h : ZEND_INFINITY;
+	double across = max_w && w > 0 ? (double) max_w * 72.0 / w : ZEND_INFINITY;
+	double down = max_h && h > 0 ? (double) max_h * 72.0 / h : ZEND_INFINITY;
+	double dpi = MIN(across, down);
 
-	*by_height = down < across;
-	return *by_height ? down : across;
+	*by_height = !max_w || down < across;
+	return zend_finite(dpi) ? dpi : 150.0;
 }
 
 static int format_bpp(int format)
