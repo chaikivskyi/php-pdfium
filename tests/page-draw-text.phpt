@@ -123,6 +123,13 @@ foreach ([$doc, reopen($doc)] as $d) {
     echo 'mark first: ', strpos($text, 'Mark') < strpos($text, 'Body') ? 'yes' : 'no', "\n";
 }
 
+[$doc, $page] = blank_page(200, 100);
+$page->drawText('Body', 10, 50);
+$page->drawText('Mark', 60, 50, under: true);
+foreach ([$doc, reopen($doc)] as $d) {
+    echo 'same line: ', trim($d->page(0)->text()), "\n";
+}
+
 [$doc, $page] = blank_page();
 $page->drawText('Hidden', 10, 40, invisible: true, under: true);
 $saved = reopen($doc);
@@ -207,6 +214,8 @@ opaque background live: 255,0,0,255 | 255,0,0,255 | "I"
 opaque background saved: 255,0,0,255 | 255,0,0,255 | "I"
 mark first: yes
 mark first: yes
+same line: Body Mark
+same line: Body Mark
 invisible under: 0 Hidden
 rotation unchanged: yes
 -- validation errors

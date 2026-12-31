@@ -613,7 +613,10 @@ to another font.
 
 **Text under a page.**
    With ``under: true``, a page that paints its whole background first, or a full-page scan, hides
-   the text. A later call goes below earlier ones. The text comes first in ``text()``.
+   the text. A later call goes below earlier ones. The text usually comes first in ``text()``, but
+   PDFium orders text on or near the same line by position: text drawn there can come later or
+   change the order of the page's own lines, and large text reaches further. Read ``text()`` before
+   drawing a watermark when the order matters.
 
 **Fonts with the same name.**
    PDFium tells the fonts of a page apart by name and type only. Drawing with ``'Helvetica'`` on a
