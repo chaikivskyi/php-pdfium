@@ -418,10 +418,10 @@ ZEND_METHOD(Pdfium_Page, drawText)
 	zend_string *text, *font_name = NULL, *font_file = NULL;
 	double x, y, size = 12.0, rotation = 0.0;
 	zval *zcolor = NULL;
-	bool invisible = false;
+	bool invisible = false, under = false;
 	unsigned char rgba[COLOR_SLOTS] = {0, 0, 0, 255};
 
-	ZEND_PARSE_PARAMETERS_START(3, 9)
+	ZEND_PARSE_PARAMETERS_START(3, 10)
 	Z_PARAM_STR(text)
 	Z_PARAM_DOUBLE(x)
 	Z_PARAM_DOUBLE(y)
@@ -432,6 +432,7 @@ ZEND_METHOD(Pdfium_Page, drawText)
 	Z_PARAM_PATH_STR_OR_NULL(font_file)
 	Z_PARAM_DOUBLE(rotation)
 	Z_PARAM_BOOL(invisible)
+	Z_PARAM_BOOL(under)
 	ZEND_PARSE_PARAMETERS_END();
 
 	if (!ZSTR_LEN(text)) {
@@ -495,13 +496,9 @@ ZEND_METHOD(Pdfium_Page, drawText)
 
 	pdfium_clockwise_matrix(rotation, 1.0, x, y, &m);
 	FPDFPageObj_TransformF(obj, &m);
-	if (!FPDFPage_InsertObject(ph->page, obj)) {
+	if (pdfium_page_insert(ph, obj, under, "the text object")) {
 		pdfium_leave();
-		zend_throw_exception(pdfium_ce_exception, "Cannot insert the text object", 0);
-		goto fail;
 	}
-	pdfium_page_mark_dirty(ph);
-	pdfium_leave();
 
 fail:
 	efree(units);

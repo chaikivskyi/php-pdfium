@@ -562,6 +562,9 @@ to another font.
    // Searchable OCR layer over a scan:
    $page->drawText('Invoice 1042', x: 72, y: 700, size: 12, fontFile: '/tmp/DejaVuSans.ttf', invisible: true);
 
+   // Watermark behind the page's content:
+   $page->drawText('DRAFT', x: 150, y: 300, size: 96, color: new Pdfium\Color(220, 220, 220), rotation: -45, under: true);
+
 **Fonts and caching.**
    - Without ``$fontFile``, ``$font`` picks one of the 14 standard PDF fonts (default
      ``'Helvetica'``). They are not embedded and cover Windows-1252 (Western European) only, except
@@ -607,6 +610,10 @@ to another font.
           default => [$box->left + $vx, $box->bottom + $vy, 0.0],
       };
       $page->drawText('Page 1', $x, $y, size: 9, rotation: $textRot);
+
+**Text under a page.**
+   With ``under: true``, a page that paints its whole background first, or a full-page scan, hides
+   the text. A later call goes below earlier ones. The text comes first in ``text()``.
 
 **Fonts with the same name.**
    PDFium tells the fonts of a page apart by name and type only. Drawing with ``'Helvetica'`` on a
