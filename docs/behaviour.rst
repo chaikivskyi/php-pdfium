@@ -1482,14 +1482,14 @@ images nested inside form XObjects (up to 100 levels deep), in drawing order.
    - Inline images (``BI`` … ``EI``) support the same ``PageImage`` getters as image XObjects.
 
 **JPEG validation in Document::fromImages().**
-   JPEG paths passed to :php:meth:`Document::fromImages <Pdfium\\Document::fromImages>` embed
-   bytes as ``/DCTDecode`` without re-encoding and without ``Bitmap``'s 100,000,000-pixel
-   ceiling. Because PDFium ``chromium/8125`` can return ``true`` on invalid JPEG input, the
-   extension validates the JPEG header with ``libjpeg`` first and rejects sides above 65,500
-   pixels. Data truncated or corrupted only after the SOS (start-of-scan) marker passes header
-   validation: if PDFium accepts the dimensions without decoding the scan data, the broken bytes
-   are embedded as stored; if PDFium fails to populate the image, ``Document::fromImages()`` throws
-   ``FormatException``.
+   JPEG paths passed to :php:meth:`Document::fromImages <Pdfium\\Document::fromImages>` embed bytes
+   as ``/DCTDecode`` without re-encoding and without ``Bitmap``'s 100,000,000-pixel ceiling, also
+   in builds without JPEG support. PDFium reads the JPEG header; a file it cannot read, or one with
+   a side above 65,500 pixels, throws ``FormatException``. Lossless JPEG files are embedded too,
+   although some PDF viewers may not show them. Data truncated or corrupted only after the SOS
+   (start-of-scan) marker passes header validation: if PDFium accepts the dimensions without
+   decoding the scan data, the broken bytes are embedded as stored; if PDFium fails to populate the
+   image, ``Document::fromImages()`` throws ``FormatException``.
 
 **Lifetime.**
    A ``PageImage`` keeps its page and document alive and stays usable after ``Page::drawText()``,

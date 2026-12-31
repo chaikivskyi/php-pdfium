@@ -51,9 +51,9 @@ Platforms                See :doc:`platforms`.
 Installation
 ------------
 
-You need libpng, libjpeg, and a prebuilt PDFium from
-`pdfium-binaries <https://github.com/bblanchon/pdfium-binaries>`_ (version |pdfium_version|). The
-build downloads PDFium for you.
+You need libpng and libjpeg, unless you build :ref:`without PNG or JPEG <without-codecs>`, and a
+prebuilt PDFium from `pdfium-binaries <https://github.com/bblanchon/pdfium-binaries>`_ (version
+|pdfium_version|). The build downloads PDFium for you.
 
 1. Install libpng and libjpeg:
 
@@ -104,6 +104,29 @@ pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configur
 
    On Linux, ``make clean`` also deletes ``src/libpdfium/lib/libpdfium.so``. Run ``./configure``
    again to re-download it.
+
+.. _without-codecs:
+
+Without PNG or JPEG
+~~~~~~~~~~~~~~~~~~~
+
+If you do not need PNG or JPEG, skip step 1 above and turn off either one or both:
+
+.. code-block:: sh
+
+   pie install chaikivskyi/php-pdfium --without-png --without-jpeg
+   ./configure --without-png --without-jpeg   # from a checkout
+
+Everything else works the same, including :php:meth:`Page::render() <Pdfium\\Page::render>` with
+:php:meth:`Bitmap::pixels() <Pdfium\\Bitmap::pixels>` and embedding JPEG files in a document. What
+needs a missing library throws :php:exc:`UnsupportedException <Pdfium\\UnsupportedException>`:
+
+- without PNG, the PNG methods of ``Bitmap``, and PNG files given to ``Document::fromImages()`` or
+  ``Page::drawImage()``;
+- without JPEG, the JPEG methods of ``Bitmap``.
+
+``php --ri pdfium`` shows what a build has, and code can check ``Pdfium\PNG_SUPPORT`` and
+``Pdfium\JPEG_SUPPORT``.
 
 
 Usage
@@ -481,6 +504,12 @@ Or run them in Docker, with all tools installed:
    scripts/dev.sh scripts/test.sh
    PDFIUM_ZTS=1 scripts/dev.sh scripts/test.sh   # ZTS PHP, with the thread tests
 
+``CONFIGURE_ARGS`` passes options to ``./configure``; the script rebuilds when they change:
+
+.. code-block:: sh
+
+   CONFIGURE_ARGS="--without-png --without-jpeg" scripts/test.sh
+
 The thread tests need the ``parallel`` extension; ``scripts/test.sh`` loads it. To run PHP's test
 runner directly, pass ``-d extension=parallel`` on ZTS PHP so the thread tests are not skipped:
 
@@ -503,8 +532,9 @@ CI builds with ``-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Werror``
 formatting with ``clang-format``, checks that ``pdfium_arginfo.h`` matches the stub, runs the
 tests on every supported Linux platform and PHP version (macOS runs on demand), and runs them
 again on Linux x86_64 under AddressSanitizer and UndefinedBehaviorSanitizer (PHP 8.4, NTS and ZTS)
-and Valgrind (PHP 8.6, NTS). Linux jobs use prebuilt images from ``ci/docker/`` published to ``ghcr.io``
-by the ``CI images`` workflow.
+and Valgrind (PHP 8.6, NTS). It also tests builds without PNG, without JPEG and without both. Most
+Linux jobs use prebuilt images from ``ci/docker/`` published to ``ghcr.io`` by the ``CI images``
+workflow.
 
 Updating PDFium
 ~~~~~~~~~~~~~~~

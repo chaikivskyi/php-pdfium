@@ -13,12 +13,17 @@ Unreleased
   :ref:`rendering`.
 - Save PDFs larger than PHP's ``memory_limit``; see :ref:`large-files`.
 - Support PHP 8.6.
+- Build without libpng, libjpeg or both with ``--without-png`` and ``--without-jpeg``.
+  ``Pdfium\PNG_SUPPORT`` and ``Pdfium\JPEG_SUPPORT`` tell what a build has; see
+  :ref:`without-codecs`.
 
 .. rubric:: Changes
 
 - On ZTS PHP, a call made while another thread is using PDFium waits for it instead of throwing
   ``BusyException`` at once. The new ini setting ``pdfium.lock_timeout`` limits the wait; ``0``
   brings the old behaviour back. See :ref:`threads`.
+- ``Document::fromImages()`` and ``Page::drawImage()`` embed lossless JPEG files instead of
+  rejecting them.
 
 .. rubric:: Fixes
 
