@@ -8,14 +8,9 @@
 #include "zend_exceptions.h"
 #include <math.h>
 #include <float.h>
-#include <setjmp.h>
 #include <stdio.h>
-#include <png.h>
-#include <jpeglib.h>
-#include <jerror.h>
 
 #define PDFIUM_MAX_PIXELS 100000000
-#define PDFIUM_JPEG_CHUNK 16384
 #define PDFIUM_MAX_PAGE_SIDE (1 << 22)
 
 static pdfium_bitmap *this_bitmap(zval *self)
@@ -40,12 +35,12 @@ static double dpi_to_fit(double w, double h, zend_long max_w, zend_long max_h, b
 	return zend_finite(dpi) ? dpi : 150.0;
 }
 
-static int format_bpp(int format)
+int pdfium_format_bpp(int format)
 {
 	return format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : 4;
 }
 
-static int out_channels(int format, bool keep_alpha)
+int pdfium_out_channels(int format, bool keep_alpha)
 {
 	if (format == FPDFBitmap_Gray) {
 		return 1;
@@ -83,7 +78,7 @@ typedef enum { DIMS_OK, DIMS_SIDE, DIMS_TOTAL } dims_status;
 
 static dims_status dims_check(int w, int h)
 {
-	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+	if (w > PDFIUM_MAX_BITMAP_SIDE || h > PDFIUM_MAX_BITMAP_SIDE) {
 		return DIMS_SIDE;
 	}
 	if ((double) w * (double) h > PDFIUM_MAX_PIXELS) {
@@ -98,7 +93,7 @@ static bool render_size_ok(int w, int h, uint32_t arg, const char *what)
 
 	if (status == DIMS_SIDE) {
 		zend_argument_value_error(arg, "renders %s at %dx%d pixels, above the %d-pixel limit per side", what, w, h,
-			(int) JPEG_MAX_DIMENSION);
+			PDFIUM_MAX_BITMAP_SIDE);
 		return false;
 	}
 	if (status == DIMS_TOTAL) {
@@ -207,7 +202,7 @@ void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *wh
 	bool valid_fmt = fmt == FPDFBitmap_Gray || fmt == FPDFBitmap_BGR || fmt == FPDFBitmap_BGRx ||
 		fmt == FPDFBitmap_BGRA || fmt == FPDFBitmap_BGRA_Premul;
 	int out_fmt = fmt == FPDFBitmap_BGRA_Premul ? FPDFBitmap_BGRA : fmt;
-	int bpp = format_bpp(out_fmt);
+	int bpp = pdfium_format_bpp(out_fmt);
 	bool bad_dims = w <= 0 || h <= 0 || src_stride <= 0 || !buf || !valid_fmt || w > INT_MAX / bpp;
 	int out_stride = bad_dims ? 0 : w * bpp;
 
@@ -400,10 +395,10 @@ static bool render_surface_open(render_surface *s, int w, int h, int out_format,
 	bool grayscale)
 {
 	int render_format = (out_format == FPDFBitmap_BGRA || out_format == FPDFBitmap_BGR) ? out_format : FPDFBitmap_BGRx;
-	int render_bpp = format_bpp(render_format);
+	int render_bpp = pdfium_format_bpp(render_format);
 	size_t count = (size_t) w * (size_t) h;
 
-	if (!pdfium_memory_fits(count * (size_t) (render_bpp + out_channels(out_format, true)))) {
+	if (!pdfium_memory_fits(count * (size_t) (render_bpp + pdfium_out_channels(out_format, true)))) {
 		pdfium_memory_throwf("rendering %dx%d pixels", w, h);
 		return false;
 	}
@@ -442,9 +437,10 @@ static void render_surface_finish(zval *return_value, render_surface *s, int w, 
 	if (s->out_format == FPDFBitmap_Gray) {
 		pixels = compact_gray(pixels, count);
 	} else if (s->grayscale) {
-		desaturate(pixels, count, format_bpp(s->out_format));
+		desaturate(pixels, count, pdfium_format_bpp(s->out_format));
 	}
-	pdfium_bitmap *img = bitmap_init_obj(return_value, pixels, w, h, w * format_bpp(s->out_format), s->out_format);
+	pdfium_bitmap *img =
+		bitmap_init_obj(return_value, pixels, w, h, w * pdfium_format_bpp(s->out_format), s->out_format);
 
 	if (has_transform) {
 		img->has_transform = true;
@@ -501,12 +497,12 @@ ZEND_METHOD(Pdfium_Page, render)
 		zend_argument_value_error(1, "must be finite, greater than 0 and at most 2400");
 		RETURN_THROWS();
 	}
-	if (!max_w_is_null && (max_w < 1 || max_w > JPEG_MAX_DIMENSION)) {
-		zend_argument_value_error(11, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+	if (!max_w_is_null && (max_w < 1 || max_w > PDFIUM_MAX_BITMAP_SIDE)) {
+		zend_argument_value_error(11, "must be between 1 and %d", PDFIUM_MAX_BITMAP_SIDE);
 		RETURN_THROWS();
 	}
-	if (!max_h_is_null && (max_h < 1 || max_h > JPEG_MAX_DIMENSION)) {
-		zend_argument_value_error(12, "must be between 1 and %d", (int) JPEG_MAX_DIMENSION);
+	if (!max_h_is_null && (max_h < 1 || max_h > PDFIUM_MAX_BITMAP_SIDE)) {
+		zend_argument_value_error(12, "must be between 1 and %d", PDFIUM_MAX_BITMAP_SIDE);
 		RETURN_THROWS();
 	}
 	const char *fault = region ? pdfium_rect_fault(region, sides) : NULL;
@@ -681,9 +677,9 @@ static unsigned char on_white(unsigned char c, unsigned char a)
 	return (unsigned char) ((c * a + 255 * (255 - a) + 127) / 255);
 }
 
-static void row_out(const pdfium_bitmap *img, int y, unsigned char *out, bool keep_alpha)
+void pdfium_bitmap_row_out(const pdfium_bitmap *img, int y, unsigned char *out, bool keep_alpha)
 {
-	int step = format_bpp(img->format);
+	int step = pdfium_format_bpp(img->format);
 	const unsigned char *src = img->pixels + (size_t) y * (size_t) img->stride;
 	bool has_alpha = img->format == FPDFBitmap_BGRA;
 	bool composite = has_alpha && !keep_alpha;
@@ -704,203 +700,6 @@ static void row_out(const pdfium_bitmap *img, int y, unsigned char *out, bool ke
 	}
 }
 
-#define PDFIUM_PNG_MSG 200
-
-static void png_on_error(png_structp png, png_const_charp msg)
-{
-	snprintf(png_get_error_ptr(png), PDFIUM_PNG_MSG, "%s", msg);
-	png_longjmp(png, 1);
-}
-
-static void png_on_warning(png_structp png, png_const_charp msg)
-{
-}
-
-static void png_on_write(png_structp png, png_bytep data, size_t len)
-{
-	if (!pdfium_buf_append(png_get_io_ptr(png), data, len)) {
-		png_error(png, "memory_limit reached");
-	}
-}
-
-static void png_on_flush(png_structp png)
-{
-}
-
-static bool png_write(png_structp png, png_infop info, const pdfium_bitmap *img, pdfium_buf *out, unsigned char *row)
-{
-	if (setjmp(png_jmpbuf(png))) {
-		return false;
-	}
-	png_set_write_fn(png, out, png_on_write, png_on_flush);
-	int color_type = img->format == FPDFBitmap_Gray ? PNG_COLOR_TYPE_GRAY
-		: img->format == FPDFBitmap_BGRA            ? PNG_COLOR_TYPE_RGBA
-													: PNG_COLOR_TYPE_RGB;
-
-	png_set_IHDR(png, info, img->width, img->height, 8, color_type, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
-		PNG_FILTER_TYPE_DEFAULT);
-	png_write_info(png, info);
-	for (int y = 0, h = img->height; y < h; y++) {
-		row_out(img, y, row, true);
-		png_write_row(png, row);
-	}
-	png_write_end(png, info);
-	return true;
-}
-
-static zend_string *encode_png(const pdfium_bitmap *img)
-{
-	if (!pdfium_fits_or_throw((size_t) img->width * (size_t) out_channels(img->format, true), "encoding the PNG")) {
-		return NULL;
-	}
-	char message[PDFIUM_PNG_MSG] = "out of memory";
-	png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, message, png_on_error, png_on_warning);
-	png_infop info = png ? png_create_info_struct(png) : NULL;
-	pdfium_buf out = {0};
-	bool created = info != NULL;
-	bool ok = false;
-
-	if (created) {
-		unsigned char *row = safe_emalloc(img->width, out_channels(img->format, true), 0);
-
-		ok = png_write(png, info, img, &out, row);
-		efree(row);
-	}
-	png_destroy_write_struct(&png, &info);
-	if (!ok) {
-		smart_str_free(&out.s);
-		if (!created) {
-			pdfium_out_of_memory_throw("encoding the PNG");
-		} else if (out.oom) {
-			pdfium_memory_throw("encoding the PNG");
-		} else {
-			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode PNG: %s", message);
-		}
-		return NULL;
-	}
-	return smart_str_extract(&out.s);
-}
-
-typedef struct {
-	struct jpeg_error_mgr pub;
-	jmp_buf jmp;
-	char message[JMSG_LENGTH_MAX];
-} jpeg_err;
-
-typedef struct {
-	struct jpeg_destination_mgr pub;
-	pdfium_buf *out;
-	JOCTET chunk[PDFIUM_JPEG_CHUNK];
-} jpeg_dest;
-
-static void jpeg_on_error(j_common_ptr cinfo)
-{
-	jpeg_err *err = (jpeg_err *) cinfo->err;
-
-	err->pub.format_message(cinfo, err->message);
-	longjmp(err->jmp, 1);
-}
-
-static void jpeg_on_message(j_common_ptr cinfo)
-{
-}
-
-static void jpeg_dest_init(j_compress_ptr cinfo)
-{
-	jpeg_dest *dest = (jpeg_dest *) cinfo->dest;
-
-	dest->pub.next_output_byte = dest->chunk;
-	dest->pub.free_in_buffer = PDFIUM_JPEG_CHUNK;
-}
-
-static boolean jpeg_dest_flush(j_compress_ptr cinfo)
-{
-	jpeg_dest *dest = (jpeg_dest *) cinfo->dest;
-
-	if (!pdfium_buf_append(dest->out, dest->chunk, PDFIUM_JPEG_CHUNK)) {
-		ERREXIT(cinfo, JERR_FILE_WRITE);
-	}
-	jpeg_dest_init(cinfo);
-	return TRUE;
-}
-
-static void jpeg_dest_term(j_compress_ptr cinfo)
-{
-	jpeg_dest *dest = (jpeg_dest *) cinfo->dest;
-
-	if (!pdfium_buf_append(dest->out, dest->chunk, PDFIUM_JPEG_CHUNK - dest->pub.free_in_buffer)) {
-		ERREXIT(cinfo, JERR_FILE_WRITE);
-	}
-}
-
-static bool jpeg_write(j_compress_ptr cinfo, jpeg_err *err, jpeg_dest *dest, const pdfium_bitmap *img,
-	unsigned char *row, int quality)
-{
-	if (setjmp(err->jmp)) {
-		return false;
-	}
-	jpeg_create_compress(cinfo);
-	cinfo->dest = &dest->pub;
-	cinfo->image_width = img->width;
-	cinfo->image_height = img->height;
-	cinfo->input_components = out_channels(img->format, false);
-	cinfo->in_color_space = img->format == FPDFBitmap_Gray ? JCS_GRAYSCALE : JCS_RGB;
-	jpeg_set_defaults(cinfo);
-	jpeg_set_quality(cinfo, quality, TRUE);
-	jpeg_start_compress(cinfo, TRUE);
-	for (JDIMENSION y = 0; y < cinfo->image_height; y++) {
-		row_out(img, y, row, false);
-		jpeg_write_scanlines(cinfo, &row, 1);
-	}
-	jpeg_finish_compress(cinfo);
-	return true;
-}
-
-static struct jpeg_error_mgr *jpeg_err_init(jpeg_err *err)
-{
-	struct jpeg_error_mgr *mgr = jpeg_std_error(&err->pub);
-
-	err->pub.error_exit = jpeg_on_error;
-	err->pub.output_message = jpeg_on_message;
-	return mgr;
-}
-
-static zend_string *encode_jpeg(const pdfium_bitmap *img, int quality)
-{
-	if (!pdfium_fits_or_throw(sizeof(jpeg_dest) + (size_t) img->width * (size_t) out_channels(img->format, false),
-			"encoding the JPEG")) {
-		return NULL;
-	}
-	struct jpeg_compress_struct cinfo;
-	jpeg_err err;
-	jpeg_dest *dest = emalloc(sizeof(*dest));
-	pdfium_buf out = {0};
-	unsigned char *row = safe_emalloc(img->width, out_channels(img->format, false), 0);
-	bool ok;
-
-	memset(&cinfo, 0, sizeof(cinfo));
-	cinfo.err = jpeg_err_init(&err);
-	dest->pub.init_destination = jpeg_dest_init;
-	dest->pub.empty_output_buffer = jpeg_dest_flush;
-	dest->pub.term_destination = jpeg_dest_term;
-	dest->out = &out;
-
-	ok = jpeg_write(&cinfo, &err, dest, img, row, quality);
-	jpeg_destroy_compress(&cinfo);
-	efree(row);
-	efree(dest);
-	if (!ok) {
-		smart_str_free(&out.s);
-		if (out.oom) {
-			pdfium_memory_throw("encoding the JPEG");
-		} else {
-			zend_throw_exception_ex(pdfium_ce_exception, 0, "Cannot encode JPEG: %s", err.message);
-		}
-		return NULL;
-	}
-	return smart_str_extract(&out.s);
-}
-
 static bool quality_ok(zend_long quality, uint32_t arg)
 {
 	if (quality < 1 || quality > 100) {
@@ -910,16 +709,16 @@ static bool quality_ok(zend_long quality, uint32_t arg)
 	return true;
 }
 
-static bool decoded_dims_ok(unsigned long w, unsigned long h, const char *kind)
+bool pdfium_decoded_dims_ok(unsigned long w, unsigned long h, const char *kind)
 {
 	if (w < 1 || h < 1) {
 		zend_throw_exception_ex(pdfium_ce_format_exception, 0,
 			"Cannot decode %s: image dimensions must be at least 1x1", kind);
 		return false;
 	}
-	if (w > JPEG_MAX_DIMENSION || h > JPEG_MAX_DIMENSION) {
+	if (w > PDFIUM_MAX_BITMAP_SIDE || h > PDFIUM_MAX_BITMAP_SIDE) {
 		zend_throw_exception_ex(pdfium_ce_format_exception, 0,
-			"%s image is %lux%lu pixels, above the %d-pixel limit per side", kind, w, h, (int) JPEG_MAX_DIMENSION);
+			"%s image is %lux%lu pixels, above the %d-pixel limit per side", kind, w, h, PDFIUM_MAX_BITMAP_SIDE);
 		return false;
 	}
 	if (dims_check((int) w, (int) h) == DIMS_TOTAL) {
@@ -927,372 +726,6 @@ static bool decoded_dims_ok(unsigned long w, unsigned long h, const char *kind)
 			kind, w, h, PDFIUM_MAX_PIXELS);
 		return false;
 	}
-	return true;
-}
-
-typedef struct {
-	const unsigned char *data;
-	size_t len;
-	size_t offset;
-} png_read_src;
-
-typedef struct {
-	png_read_src src;
-	unsigned char *pixels;
-	png_bytep *rows;
-	int width;
-	int height;
-	int stride;
-	int format;
-	bool failed_thrown;
-} png_decode_state;
-
-static void png_on_read(png_structp png, png_bytep out, size_t count)
-{
-	png_read_src *src = png_get_io_ptr(png);
-
-	if (count > src->len - src->offset) {
-		png_error(png, "unexpected end of data");
-	}
-	memcpy(out, src->data + src->offset, count);
-	src->offset += count;
-}
-
-static bool png_read(png_structp png, png_infop info, png_decode_state *s)
-{
-	if (setjmp(png_jmpbuf(png))) {
-		return false;
-	}
-	png_set_read_fn(png, &s->src, png_on_read);
-	png_read_info(png, info);
-
-	png_uint_32 w = png_get_image_width(png, info);
-	png_uint_32 h = png_get_image_height(png, info);
-	int bit_depth = png_get_bit_depth(png, info);
-	int color_type = png_get_color_type(png, info);
-
-	if (!decoded_dims_ok((unsigned long) w, (unsigned long) h, "PNG")) {
-		s->failed_thrown = true;
-		return false;
-	}
-
-	bool has_trns = png_get_valid(png, info, PNG_INFO_tRNS) != 0;
-	bool has_alpha = (color_type & PNG_COLOR_MASK_ALPHA) != 0 || has_trns;
-	int out_fmt;
-
-	if (bit_depth == 16) {
-		png_set_strip_16(png);
-	}
-	if (color_type == PNG_COLOR_TYPE_GRAY && !has_alpha) {
-		if (bit_depth < 8) {
-			png_set_expand_gray_1_2_4_to_8(png);
-		}
-		out_fmt = FPDFBitmap_Gray;
-	} else {
-		if (color_type == PNG_COLOR_TYPE_PALETTE) {
-			png_set_palette_to_rgb(png);
-		}
-		if (color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
-			png_set_gray_to_rgb(png);
-		}
-		if (has_trns) {
-			png_set_tRNS_to_alpha(png);
-		}
-		png_set_bgr(png);
-		out_fmt = has_alpha ? FPDFBitmap_BGRA : FPDFBitmap_BGR;
-	}
-	png_set_interlace_handling(png);
-	png_read_update_info(png, info);
-
-	int out_stride = (int) w * format_bpp(out_fmt);
-
-	if (png_get_rowbytes(png, info) != (size_t) out_stride) {
-		png_error(png, "unexpected row size");
-	}
-	size_t pixel_bytes = (size_t) out_stride * (size_t) h;
-	size_t row_ptrs_bytes = (size_t) h * sizeof(png_bytep);
-
-	if (!pdfium_fits_or_throw(pixel_bytes + row_ptrs_bytes, "decoding the PNG")) {
-		s->failed_thrown = true;
-		return false;
-	}
-	s->pixels = emalloc(pixel_bytes);
-	s->rows = emalloc(row_ptrs_bytes);
-	for (png_uint_32 y = 0; y < h; y++) {
-		s->rows[y] = s->pixels + (size_t) y * (size_t) out_stride;
-	}
-	png_read_image(png, s->rows);
-	png_read_end(png, NULL);
-	s->width = (int) w;
-	s->height = (int) h;
-	s->stride = out_stride;
-	s->format = out_fmt;
-	return true;
-}
-
-bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
-	int *stride, int *format)
-{
-	if (!pdfium_is_png_magic(data, len)) {
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot decode PNG: not a PNG file", 0);
-		return false;
-	}
-	char message[PDFIUM_PNG_MSG] = "out of memory";
-	png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, message, png_on_error, png_on_warning);
-	png_infop info = png ? png_create_info_struct(png) : NULL;
-	png_decode_state s = {.src = {.data = data, .len = len, .offset = 0}};
-	bool created = info != NULL;
-	bool ok = false;
-
-	if (created) {
-		ok = png_read(png, info, &s);
-	}
-	if (s.rows) {
-		efree(s.rows);
-	}
-	png_destroy_read_struct(&png, &info, NULL);
-	if (!ok) {
-		if (s.pixels) {
-			efree(s.pixels);
-		}
-		if (!created) {
-			pdfium_out_of_memory_throw("decoding the PNG");
-		} else if (!s.failed_thrown) {
-			zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot decode PNG: %s", message);
-		}
-		return false;
-	}
-	*pixels = s.pixels;
-	*width = s.width;
-	*height = s.height;
-	*stride = s.stride;
-	*format = s.format;
-	return true;
-}
-
-typedef struct {
-	unsigned char *pixels;
-	unsigned char *row;
-	int width;
-	int height;
-	int stride;
-	int format;
-	bool failed_thrown;
-} jpeg_decode_state;
-
-static void jpeg_src_init(j_decompress_ptr cinfo)
-{
-}
-
-static boolean jpeg_src_fill(j_decompress_ptr cinfo)
-{
-	ERREXIT(cinfo, JERR_INPUT_EOF);
-	return FALSE;
-}
-
-static void jpeg_src_skip(j_decompress_ptr cinfo, long num_bytes)
-{
-	struct jpeg_source_mgr *pub = cinfo->src;
-
-	if (num_bytes <= 0) {
-		return;
-	}
-	size_t skip = (size_t) num_bytes;
-
-	if (skip > pub->bytes_in_buffer) {
-		ERREXIT(cinfo, JERR_INPUT_EOF);
-	}
-	pub->next_input_byte += skip;
-	pub->bytes_in_buffer -= skip;
-}
-
-static void jpeg_src_term(j_decompress_ptr cinfo)
-{
-}
-
-static void jpeg_src_setup(struct jpeg_source_mgr *src, const unsigned char *data, size_t len)
-{
-	memset(src, 0, sizeof(*src));
-	src->init_source = jpeg_src_init;
-	src->fill_input_buffer = jpeg_src_fill;
-	src->skip_input_data = jpeg_src_skip;
-	src->resync_to_restart = jpeg_resync_to_restart;
-	src->term_source = jpeg_src_term;
-	src->next_input_byte = (const JOCTET *) data;
-	src->bytes_in_buffer = len;
-}
-
-static unsigned char cmyk_channel(unsigned char ink, unsigned char k, bool adobe)
-{
-	unsigned int a = adobe ? ink : (unsigned int) (255 - ink);
-	unsigned int b = adobe ? k : (unsigned int) (255 - k);
-
-	return (unsigned char) ((a * b + 127) / 255);
-}
-
-static bool jpeg_coef_bytes(const struct jpeg_decompress_struct *cinfo, size_t w, size_t h, size_t *out)
-{
-	*out = 0;
-	// libjpeg allocates full-image virtual DCT coefficient arrays for progressive and
-	// non-interleaved (multi-scan) baseline JPEGs.
-	if ((!cinfo->progressive_mode && cinfo->comps_in_scan >= cinfo->num_components) || cinfo->num_components <= 0 ||
-		!cinfo->comp_info) {
-		return true;
-	}
-	int max_h = 1, max_v = 1;
-	size_t blocks_per_mcu = 0;
-
-	for (int i = 0; i < cinfo->num_components; i++) {
-		int hs = MAX(1, cinfo->comp_info[i].h_samp_factor);
-		int vs = MAX(1, cinfo->comp_info[i].v_samp_factor);
-
-		max_h = MAX(max_h, hs);
-		max_v = MAX(max_v, vs);
-		size_t blocks = (size_t) hs * (size_t) vs;
-
-		if (blocks > SIZE_MAX - blocks_per_mcu) {
-			return false;
-		}
-		blocks_per_mcu += blocks;
-	}
-	size_t block_bytes = (size_t) DCTSIZE2 * sizeof(JCOEF);
-
-	if (blocks_per_mcu > SIZE_MAX / block_bytes) {
-		return false;
-	}
-	size_t per_mcu = blocks_per_mcu * block_bytes;
-	size_t mcu_w = (size_t) max_h * DCTSIZE;
-	size_t mcu_h = (size_t) max_v * DCTSIZE;
-	size_t mcus_x = (w + mcu_w - 1) / mcu_w;
-	size_t mcus_y = (h + mcu_h - 1) / mcu_h;
-
-	if (mcus_y && mcus_x > SIZE_MAX / mcus_y) {
-		return false;
-	}
-	size_t mcus = mcus_x * mcus_y;
-
-	if (per_mcu && mcus > SIZE_MAX / per_mcu) {
-		return false;
-	}
-	*out = mcus * per_mcu;
-	return true;
-}
-
-static bool jpeg_read(j_decompress_ptr cinfo, jpeg_err *err, struct jpeg_source_mgr *src, jpeg_decode_state *s)
-{
-	if (setjmp(err->jmp)) {
-		return false;
-	}
-	jpeg_create_decompress(cinfo);
-	cinfo->src = src;
-	if (jpeg_read_header(cinfo, TRUE) != JPEG_HEADER_OK) {
-		return false;
-	}
-
-	if (!decoded_dims_ok((unsigned long) cinfo->image_width, (unsigned long) cinfo->image_height, "JPEG")) {
-		s->failed_thrown = true;
-		return false;
-	}
-	bool is_gray = cinfo->jpeg_color_space == JCS_GRAYSCALE;
-	bool is_cmyk = cinfo->jpeg_color_space == JCS_CMYK || cinfo->jpeg_color_space == JCS_YCCK;
-
-	cinfo->out_color_space = is_gray ? JCS_GRAYSCALE : is_cmyk ? JCS_CMYK : JCS_RGB;
-	int out_fmt = is_gray ? FPDFBitmap_Gray : FPDFBitmap_BGR;
-	int w = (int) cinfo->image_width;
-	int h = (int) cinfo->image_height;
-	int out_stride = w * format_bpp(out_fmt);
-	size_t pixel_bytes = (size_t) out_stride * (size_t) h;
-	size_t tmp_row_bytes = (size_t) w * (size_t) (is_gray ? 0 : is_cmyk ? 4 : 3);
-
-	size_t coef_bytes = 0;
-
-	if (!jpeg_coef_bytes(cinfo, (size_t) w, (size_t) h, &coef_bytes) ||
-		pixel_bytes + tmp_row_bytes > SIZE_MAX - coef_bytes) {
-		pdfium_out_of_memory_throw("decoding the JPEG");
-		s->failed_thrown = true;
-		return false;
-	}
-	if (!pdfium_fits_or_throw(pixel_bytes + tmp_row_bytes + coef_bytes, "decoding the JPEG")) {
-		s->failed_thrown = true;
-		return false;
-	}
-	jpeg_start_decompress(cinfo);
-	s->pixels = emalloc(pixel_bytes);
-	if (tmp_row_bytes) {
-		s->row = emalloc(tmp_row_bytes);
-	}
-	bool adobe = cinfo->saw_Adobe_marker != 0;
-
-	while (cinfo->output_scanline < cinfo->output_height) {
-		unsigned char *dst = s->pixels + (size_t) cinfo->output_scanline * (size_t) out_stride;
-
-		if (is_gray) {
-			jpeg_read_scanlines(cinfo, &dst, 1);
-		} else {
-			JSAMPROW row = s->row;
-
-			jpeg_read_scanlines(cinfo, &row, 1);
-			const unsigned char *in = s->row;
-
-			if (is_cmyk) {
-				for (int x = 0; x < w; x++, in += 4, dst += 3) {
-					dst[0] = cmyk_channel(in[2], in[3], adobe);
-					dst[1] = cmyk_channel(in[1], in[3], adobe);
-					dst[2] = cmyk_channel(in[0], in[3], adobe);
-				}
-			} else {
-				for (int x = 0; x < w; x++, in += 3, dst += 3) {
-					dst[0] = in[2];
-					dst[1] = in[1];
-					dst[2] = in[0];
-				}
-			}
-		}
-	}
-	jpeg_finish_decompress(cinfo);
-	s->width = w;
-	s->height = h;
-	s->stride = out_stride;
-	s->format = out_fmt;
-	return true;
-}
-
-static bool decode_jpeg(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
-	int *stride, int *format)
-{
-	if (!pdfium_is_jpeg_magic(data, len)) {
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot decode JPEG: not a JPEG file", 0);
-		return false;
-	}
-	struct jpeg_decompress_struct cinfo;
-	jpeg_err err;
-	struct jpeg_source_mgr src;
-	jpeg_decode_state s = {0};
-
-	memset(&cinfo, 0, sizeof(cinfo));
-	cinfo.err = jpeg_err_init(&err);
-	jpeg_src_setup(&src, data, len);
-
-	bool ok = jpeg_read(&cinfo, &err, &src, &s);
-
-	jpeg_destroy_decompress(&cinfo);
-	if (s.row) {
-		efree(s.row);
-	}
-	if (!ok) {
-		if (s.pixels) {
-			efree(s.pixels);
-		}
-		if (!s.failed_thrown) {
-			zend_throw_exception_ex(pdfium_ce_format_exception, 0, "Cannot decode JPEG: %s", err.message);
-		}
-		return false;
-	}
-	*pixels = s.pixels;
-	*width = s.width;
-	*height = s.height;
-	*stride = s.stride;
-	*format = s.format;
 	return true;
 }
 
@@ -1327,14 +760,14 @@ ZEND_METHOD(Pdfium_Bitmap, fromPngString)
 
 ZEND_METHOD(Pdfium_Bitmap, fromJpegString)
 {
-	decode_bytes(INTERNAL_FUNCTION_PARAM_PASSTHRU, decode_jpeg);
+	decode_bytes(INTERNAL_FUNCTION_PARAM_PASSTHRU, pdfium_jpeg_decode);
 }
 
 ZEND_METHOD(Pdfium_Bitmap, toPng)
 {
 	ZEND_PARSE_PARAMETERS_NONE();
 
-	zend_string *png = encode_png(this_bitmap(ZEND_THIS));
+	zend_string *png = pdfium_png_encode(this_bitmap(ZEND_THIS));
 	if (!png) {
 		RETURN_THROWS();
 	}
@@ -1353,7 +786,7 @@ ZEND_METHOD(Pdfium_Bitmap, toJpeg)
 	if (!quality_ok(quality, 1)) {
 		RETURN_THROWS();
 	}
-	zend_string *jpeg = encode_jpeg(this_bitmap(ZEND_THIS), (int) quality);
+	zend_string *jpeg = pdfium_jpeg_encode(this_bitmap(ZEND_THIS), (int) quality);
 	if (!jpeg) {
 		RETURN_THROWS();
 	}
@@ -1372,7 +805,7 @@ ZEND_METHOD(Pdfium_Bitmap, savePng)
 	if (!pdfium_first_arg_given(path_len)) {
 		RETURN_THROWS();
 	}
-	pdfium_write_and_release(encode_png(this_bitmap(ZEND_THIS)), path);
+	pdfium_write_and_release(pdfium_png_encode(this_bitmap(ZEND_THIS)), path);
 }
 
 ZEND_METHOD(Pdfium_Bitmap, saveJpeg)
@@ -1390,7 +823,7 @@ ZEND_METHOD(Pdfium_Bitmap, saveJpeg)
 	if (!pdfium_first_arg_given(path_len) || !quality_ok(quality, 2)) {
 		RETURN_THROWS();
 	}
-	pdfium_write_and_release(encode_jpeg(this_bitmap(ZEND_THIS), (int) quality), path);
+	pdfium_write_and_release(pdfium_jpeg_encode(this_bitmap(ZEND_THIS), (int) quality), path);
 }
 
 void pdfium_bitmap_free_obj(zend_object *obj)
