@@ -1570,7 +1570,7 @@ detect a loss; other losses happen without an error. A page that was not edited 
 **Position and layering.**
    ``drawRect()``, ``drawLine()`` and ``drawImage()`` use unrotated page coordinates and ignore
    ``$page->rotation()``. With ``under: true``, a page that paints its whole background first
-   hides the new shape or image.
+   hides the new shape or image. The same goes for ``drawText()``; see :ref:`writing-text`.
 
 **Drawn images.**
    ``drawImage()`` accepts the same files as ``Document::fromImages()``, with the same JPEG checks
