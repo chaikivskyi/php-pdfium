@@ -108,6 +108,53 @@ jobs:
           rm -rf src/libpdfium modules .libs
           php -n -d extension=pdfium -r 'exit(Pdfium\Document::fromFile("tests/fixtures/text-3pages.pdf")->pageCount() === 3 ? 0 : 1);'
 
+  codecs:
+    name: without libpng and libjpeg
+    runs-on: ubuntu-26.04
+    # Has no libpng or libjpeg headers, unlike the pdfium-ci images.
+    container: php:8.4-cli-trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name the missing library and the option that turns it off
+        run: |
+          expect_error() {
+            message=$1
+            shift
+            if ./configure "$@" >/tmp/configure.log 2>&1; then echo "./configure $* passed"; exit 1; fi
+            grep -F -- "$message" /tmp/configure.log || { cat /tmp/configure.log; exit 1; }
+          }
+          phpize
+          expect_error 'libpng not found. Install libpng-dev, or build without PNG support: --without-png'
+          expect_error 'libjpeg not found. Install libjpeg-dev, or build without JPEG support: --without-jpeg' --without-png
+      - name: Build and test
+        env:
+          CONFIGURE_ARGS: --without-png --without-jpeg
+        run: scripts/test.sh
+      - name: Link neither library
+        run: |
+          readelf -d modules/pdfium.so >/tmp/dynamic.txt
+          if grep -E 'libpng|libjpeg' /tmp/dynamic.txt; then exit 1; fi
+
+  one-codec:
+    name: test (${{ matrix.args }}, PHP 8.4)
+    runs-on: ubuntu-26.04
+    needs: images
+    container:
+      image: ghcr.io/${{ github.repository_owner }}/pdfium-ci:8.4-nts-${{ needs.images.outputs.tag }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        args: [--without-png, --without-jpeg]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        env:
+          CONFIGURE_ARGS: ${{ matrix.args }}
+        run: scripts/test.sh
+
   zts:
     name: zts (${{ matrix.image }} ${{ matrix.os }}, PHP ${{ matrix.php }})
     runs-on: ${{ matrix.os }}
