@@ -190,6 +190,7 @@ Render pages
 .. code-block:: php
 
    $bitmap = $doc->page(0)->render(dpi: 150);
+   $thumbnail = $doc->page(0)->render(maxWidth: 400, maxHeight: 400);   // fits in 400 × 400 pixels
 
    $bitmap->width();    // 1240 for A4 at 150 DPI
    $bitmap->height();   // 1754
