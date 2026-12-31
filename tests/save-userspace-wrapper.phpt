@@ -2,6 +2,8 @@
 A stream wrapper written in PHP runs as it would under @fopen(): its warnings reach the error handler and do not become exceptions
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 class NoisyWrites {

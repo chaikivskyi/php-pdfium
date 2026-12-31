@@ -2,6 +2,9 @@
 Document::fromImages() builds PDFs from Bitmaps, JPEG and PNG files, embeds JPEG raw, handles DPI, wrappers and errors
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 memory_limit=128M
 --FILE--

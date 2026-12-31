@@ -5,6 +5,8 @@
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
 #include "zend_exceptions.h"
+
+#if PHP_PDFIUM_PNG
 #include <setjmp.h>
 #include <png.h>
 
@@ -225,3 +227,25 @@ bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pi
 	*format = s.format;
 	return true;
 }
+
+#else
+
+static void not_compiled_in(void)
+{
+	zend_throw_exception(pdfium_ce_unsupported_exception, "PNG support is not compiled in; rebuild with libpng", 0);
+}
+
+zend_string *pdfium_png_encode(const pdfium_bitmap *img)
+{
+	not_compiled_in();
+	return NULL;
+}
+
+bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
+	int *stride, int *format)
+{
+	not_compiled_in();
+	return false;
+}
+
+#endif

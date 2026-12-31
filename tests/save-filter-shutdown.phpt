@@ -2,6 +2,8 @@
 A save through php://filter from a stream_close() that PHP calls at the end of the request does not use freed memory
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 class SavesOnClose {

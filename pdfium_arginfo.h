@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 7f2603541e5e2b28c05094bd8e1a82a4d299c3d2 */
+ * Stub hash: 7ea1f9d432ba8da742abd17b006a696af532dbf4 */
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_Pdfium_Document___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
@@ -1367,6 +1367,8 @@ static void register_pdfium_symbols(int module_number)
 {
 	REGISTER_LONG_CONSTANT("Pdfium\\PDFIUM_BUILD", PHP_PDFIUM_BUILD, CONST_PERSISTENT);
 	REGISTER_STRING_CONSTANT("Pdfium\\VERSION", PHP_PDFIUM_VERSION, CONST_PERSISTENT);
+	REGISTER_BOOL_CONSTANT("Pdfium\\PNG_SUPPORT", PHP_PDFIUM_PNG, CONST_PERSISTENT);
+	REGISTER_BOOL_CONSTANT("Pdfium\\JPEG_SUPPORT", PHP_PDFIUM_JPEG, CONST_PERSISTENT);
 }
 
 static zend_class_entry *register_class_Pdfium_PdfiumException(zend_class_entry *class_entry_RuntimeException)

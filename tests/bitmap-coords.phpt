@@ -2,6 +2,8 @@
 Bitmap::toPage() and toPixel() map pixels and page points across rotations, regions and page edits, and return null on non-rendered bitmaps
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/form.inc';

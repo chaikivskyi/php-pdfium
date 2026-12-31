@@ -2,6 +2,8 @@
 fromFile(lazy: true) reads the same document as a whole-file load, fails the same way, and refuses stream wrappers without opening them
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 $f = __DIR__ . '/fixtures/';

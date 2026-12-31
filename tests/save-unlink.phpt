@@ -2,6 +2,8 @@
 A failed save through a stream wrapper written in PHP throws FileException and leaves cleanup to the wrapper; a successful one keeps the file
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 class FailingWrites {

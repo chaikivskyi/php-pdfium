@@ -3,6 +3,9 @@ Bitmap PNG and JPEG decoders handle round-trips, PNG colour types/interlacing, C
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 memory_limit=128M
 --FILE--

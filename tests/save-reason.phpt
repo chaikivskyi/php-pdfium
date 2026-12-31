@@ -2,6 +2,9 @@
 A failed save keeps the reason it could not open the file as the previous exception
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 $doc = Pdfium\Document::fromFile(__DIR__ . '/fixtures/tiny.pdf');

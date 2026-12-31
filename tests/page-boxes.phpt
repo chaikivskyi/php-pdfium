@@ -2,6 +2,8 @@
 Page boxes: getters give the page's own entry with ordered corners, setters write it, bad rectangles are rejected, and a Rect made without its constructor must have every side set; a crop box outside the media box leaves a 0x0 page that renders as one background pixel; a page without /Type takes every box
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

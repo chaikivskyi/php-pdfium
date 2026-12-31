@@ -5,6 +5,8 @@
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
 #include "zend_exceptions.h"
+
+#if PHP_PDFIUM_JPEG
 #include <setjmp.h>
 #include <stdio.h>
 #include <jpeglib.h>
@@ -358,3 +360,25 @@ bool pdfium_jpeg_decode(const unsigned char *data, size_t len, unsigned char **p
 	*format = s.format;
 	return true;
 }
+
+#else
+
+static void not_compiled_in(void)
+{
+	zend_throw_exception(pdfium_ce_unsupported_exception, "JPEG support is not compiled in; rebuild with libjpeg", 0);
+}
+
+zend_string *pdfium_jpeg_encode(const pdfium_bitmap *img, int quality)
+{
+	not_compiled_in();
+	return NULL;
+}
+
+bool pdfium_jpeg_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
+	int *stride, int *format)
+{
+	not_compiled_in();
+	return false;
+}
+
+#endif

@@ -2,6 +2,8 @@
 FormField::setValue() sets the text of text fields and editable combo boxes, refuses the other types and runs no field scripts
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/form.inc';

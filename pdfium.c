@@ -308,6 +308,8 @@ PHP_MINFO_FUNCTION(pdfium)
 	php_info_print_table_row(2, "pdfium support", "enabled");
 	php_info_print_table_row(2, "Extension version", PHP_PDFIUM_VERSION);
 	php_info_print_table_row(2, "PDFium version", "chromium/" ZEND_TOSTR(PHP_PDFIUM_BUILD));
+	php_info_print_table_row(2, "PNG support", PHP_PDFIUM_PNG ? "enabled" : "disabled");
+	php_info_print_table_row(2, "JPEG support", PHP_PDFIUM_JPEG ? "enabled" : "disabled");
 	php_info_print_table_end();
 	DISPLAY_INI_ENTRIES();
 }

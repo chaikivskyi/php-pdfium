@@ -2,6 +2,9 @@
 save(), savePng() and saveJpeg() throw ValueError for an empty path
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 $doc = Pdfium\Document::fromFile(__DIR__ . "/fixtures/tiny.pdf");

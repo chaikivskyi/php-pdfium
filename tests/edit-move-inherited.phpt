@@ -2,6 +2,8 @@
 Document::movePages() takes a page out from under its page tree node: a page that took its rotation, size or resources from the old node takes the new node's, in a held Page's rotation and after a save, while a held Page keeps the width and height it was loaded with until setRotation() or a box setter refreshes them; the documented recipe keeps a moved page's rotation and size, also with its own crop box off 0, 0 and when moved into a node that sets a crop box; a page without /Type moved within its node keeps its rotation
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

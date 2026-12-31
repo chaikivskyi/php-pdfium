@@ -2,6 +2,8 @@
 A stream wrapper that throws while save*() writes: its exception is the reason, and the wrapper is not asked to unlink
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 class ThrowingWrites {

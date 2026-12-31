@@ -2,6 +2,8 @@
 A text field without an appearance stream shows what setValue() stored after the document is saved and reopened, whether or not the form asks for NeedAppearances, and flatten() turns it into page text, as it does with a value or checked state the document came with when nothing touched the form before; in a document without an AcroForm it leaves out annotations that have no appearance stream
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

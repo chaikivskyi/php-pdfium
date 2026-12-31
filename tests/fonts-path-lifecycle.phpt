@@ -2,6 +2,8 @@
 A pdfium.font_paths value with empty entries and missing directories is read at start-up and released at shutdown, and documents still render
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 pdfium.font_paths=:/no/such/dir::{PWD}/fixtures/fonts:/also/missing:
 --FILE--

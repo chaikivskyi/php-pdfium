@@ -2,6 +2,8 @@
 Page::render() rejects a side longer than JPEG allows, even under the pixel ceiling
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

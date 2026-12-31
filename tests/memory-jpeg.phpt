@@ -2,6 +2,8 @@
 Bitmap::toJpeg(100) throws MemoryException, not a fatal error, when the encoding would pass memory_limit
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 memory_limit=128M
 --FILE--

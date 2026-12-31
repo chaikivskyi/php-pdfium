@@ -2,6 +2,8 @@
 Page::render(grayscale: true) keeps one byte per pixel, so a gray render fits where a colour one would not
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 memory_limit=64M
 --FILE--

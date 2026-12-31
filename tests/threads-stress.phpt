@@ -3,6 +3,7 @@ Four threads running the same workloads as a single thread get identical results
 --EXTENSIONS--
 pdfium
 --SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 <?php require __DIR__ . '/threads.inc'; threads_skipif(); ?>
 --FILE--
 <?php

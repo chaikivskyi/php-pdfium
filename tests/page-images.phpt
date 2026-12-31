@@ -2,6 +2,8 @@
 Page::images() and PageImage: top-level and nested form XObject images, bounds, metadata, filters, rawData, bitmap, survives drawText/stamp, throws after flatten/deletePage
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

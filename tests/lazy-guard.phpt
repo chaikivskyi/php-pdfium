@@ -2,6 +2,8 @@
 No save of this extension overwrites in place a file that a lazy document is reading: not its own, not a document made from it, not another document, not a bitmap; once the lazy document is freed, the overwrite is allowed
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 $dir = sys_get_temp_dir() . '/pdfium-lazy-guard-' . getmypid();

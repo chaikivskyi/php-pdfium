@@ -24,6 +24,24 @@ const PDFIUM_BUILD = UNKNOWN;
  */
 const VERSION = UNKNOWN;
 
+/**
+ * Whether the extension was built with PNG support. Without it, the PNG methods of Bitmap, and PNG
+ * files given to Document::fromImages() or Page::drawImage(), throw UnsupportedException.
+ *
+ * @var bool
+ * @cvalue PHP_PDFIUM_PNG
+ */
+const PNG_SUPPORT = UNKNOWN;
+
+/**
+ * Whether the extension was built with JPEG support. Without it, the JPEG methods of Bitmap throw
+ * UnsupportedException; JPEG files can still be embedded in documents.
+ *
+ * @var bool
+ * @cvalue PHP_PDFIUM_JPEG
+ */
+const JPEG_SUPPORT = UNKNOWN;
+
 class PdfiumException extends \RuntimeException {}
 
 class FileException extends PdfiumException {}
@@ -557,6 +575,8 @@ final class Document implements \Countable, \IteratorAggregate
      *         or $dpi is not finite, not greater than 0, or yields a page size outside the valid
      *         32-bit float range
      * @throws \TypeError when an element of $images is not a Bitmap or string
+     * @throws UnsupportedException when a file is a PNG and the extension was built without PNG
+     *         support
      * @throws FileException when a path cannot be read, is too long, or is outside open_basedir
      * @throws FormatException when a file is empty, not a recognised JPEG or PNG, is corrupted, is
      *         a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
@@ -1488,6 +1508,8 @@ final class Page
      *         $rotation is not finite or does not fit in a 32-bit float, or $width, $height or the
      *         size worked out from them is not finite, not greater than 0, does not fit in a
      *         32-bit float, or rounds to 0 as one
+     * @throws UnsupportedException when the file is a PNG and the extension was built without PNG
+     *         support
      * @throws FileException when the path cannot be read, is too long, or is outside open_basedir
      * @throws FormatException when the file is empty, not a recognised JPEG or PNG, is corrupted,
      *         is a JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside
@@ -2575,6 +2597,7 @@ final class Bitmap
      * interlacing; applies no gamma or ICC conversion.
      *
      * @throws \ValueError when $bytes is empty
+     * @throws UnsupportedException when the extension was built without PNG support
      * @throws FormatException when $bytes is not a valid PNG or its dimensions are outside
      *         1..65,500 per side or exceed 100,000,000 pixels
      * @throws MemoryException when the decoded bitmap and row pointers would not fit under
@@ -2589,6 +2612,7 @@ final class Bitmap
      * orientation is not applied.
      *
      * @throws \ValueError when $bytes is empty
+     * @throws UnsupportedException when the extension was built without JPEG support
      * @throws FormatException when $bytes is not a valid JPEG or its dimensions are outside
      *         1..65,500 per side or exceed 100,000,000 pixels
      * @throws MemoryException when the decoded bitmap or temporary decode buffers would not fit
@@ -2646,6 +2670,7 @@ final class Bitmap
     /**
      * 8-bit PNG: RGB for Bgr and Bgrx, RGBA for Bgra, grey for Gray.
      *
+     * @throws UnsupportedException when the extension was built without PNG support
      * @throws MemoryException when the PNG would not fit under memory_limit, or libpng fails to
      *         allocate its writer
      * @throws PdfiumException when encoding fails
@@ -2656,6 +2681,7 @@ final class Bitmap
      * 8-bit JPEG: grey for Gray, RGB otherwise; Bgra is drawn on white.
      *
      * @throws \ValueError when $quality is outside 1..100
+     * @throws UnsupportedException when the extension was built without JPEG support
      * @throws MemoryException when the JPEG would not fit under memory_limit
      * @throws PdfiumException when encoding fails
      */
@@ -2665,6 +2691,7 @@ final class Bitmap
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
      * @throws \ValueError when $path is empty or contains a null byte
+     * @throws UnsupportedException when the extension was built without PNG support
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the PNG would not fit under memory_limit, or libpng fails to
@@ -2677,6 +2704,7 @@ final class Bitmap
      * Writes through PHP streams, so open_basedir and stream wrappers apply.
      *
      * @throws \ValueError when $path is empty or contains a null byte, or $quality is outside 1..100
+     * @throws UnsupportedException when the extension was built without JPEG support
      * @throws FileException when $path cannot be written, or could only be overwritten in place while a
      *         lazily opened document reads it; the PHP warning saying why, if there is one, is its previous exception
      * @throws MemoryException when the JPEG would not fit under memory_limit

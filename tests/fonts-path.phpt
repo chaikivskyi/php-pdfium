@@ -3,6 +3,8 @@ pdfium.font_paths makes PDFium use fonts from the listed directories, skipping o
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 pdfium.font_paths=::/no/such/dir::{PWD}/fixtures/fonts::
 --FILE--

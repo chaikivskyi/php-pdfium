@@ -2,6 +2,8 @@
 Bitmap::toPng() throws MemoryException, not a fatal error, when the encoding would pass memory_limit
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 memory_limit=128M
 --FILE--

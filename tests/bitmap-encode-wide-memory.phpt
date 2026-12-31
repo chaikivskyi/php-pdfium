@@ -2,6 +2,9 @@
 Bitmap::toPng() and toJpeg() throw MemoryException instead of exhausting memory when encoding a wide extracted bitmap
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 memory_limit=64M
 --FILE--

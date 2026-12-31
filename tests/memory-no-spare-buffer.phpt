@@ -2,6 +2,8 @@
 fromFile(), toString() and toPng() keep no spare buffer beyond their result
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';
