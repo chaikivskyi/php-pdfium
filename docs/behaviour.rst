@@ -1077,7 +1077,7 @@ any other dictionary (including document timestamps with ``/Type /DocTimeStamp``
 ``signatures()`` gets slower with the square of the number of fields: about 3 seconds for 5,000
 and a minute for 20,000. A small crafted file can reach that by listing one field many times.
 ``signatureCount()`` stays fast, so check it first on untrusted PDFs. ``max_execution_time`` stops
-``signatures()`` between fields; until then, on ZTS PHP, other threads get ``BusyException`` (see
+``signatures()`` between fields; until then, on ZTS PHP, other threads that need PDFium wait (see
 :ref:`timeouts`). For copied pages, see :ref:`copied-pages`.
 
 
@@ -1919,8 +1919,9 @@ PHP's ``max_execution_time`` cannot interrupt PDFium while a single call runs:
 
 - On NTS PHP, PHP kills the process ``hard_timeout`` seconds (2 by default) after the time limit
   runs out, without running shutdown functions.
-- On ZTS PHP, the time limit takes effect only when PDFium returns, and other threads get
-  ``BusyException`` meanwhile.
+- On ZTS PHP, the time limit takes effect only when PDFium returns, and other threads that need
+  PDFium wait meanwhile. Their own time limits do not interrupt that wait, but
+  ``pdfium.lock_timeout`` does; see :ref:`threads`.
 
 With untrusted PDFs, run this work under an external timeout that can kill the worker, such as
 PHP-FPM's ``request_terminate_timeout``.
@@ -1929,7 +1930,7 @@ Some methods call PDFium many times and check ``max_execution_time`` between the
 ``signatures()`` between fields, and ``namedDestinations()`` and ``namedDestination()`` with a
 non-ASCII name between entries. The time limit therefore ends a long listing or non-ASCII lookup of
 named destinations, but not a crafted name tree that keeps one call busy. On ZTS PHP, other threads
-get ``BusyException`` until the method stops.
+that need PDFium wait until the method stops.
 
 
 .. _threads:
@@ -1940,27 +1941,41 @@ Threads
 The extension supports NTS and ZTS PHP. PDFium is not thread-safe, so on ZTS only one thread per
 process can use it at a time.
 
-A call made while another thread is using PDFium throws :php:exc:`Pdfium\\BusyException` and changes
-nothing, so you can retry. Some calls have already read their input by then; see below.
+A call made while another thread is using PDFium waits until that thread is done. Waiting threads
+get PDFium in the order in which they asked for it.
+
+To limit the wait, set ``pdfium.lock_timeout`` to a number of seconds, in ``php.ini`` or at run time:
+
+.. code-block:: php
+
+   ini_set('pdfium.lock_timeout', '2.5');
+   try {
+       $text = $page->text();
+   } catch (Pdfium\BusyException $e) {
+       // Another thread used PDFium for 2.5 seconds. Try again later.
+   }
+
+``0`` throws :php:exc:`Pdfium\\BusyException` at once, and a negative number, such as the default
+``-1``, waits without a limit.
+
+- The setting limits the wait, not the work: a call that has started runs until PDFium is done, and
+  PDFium stays in use until then.
+- Each wait has its own limit. A method that uses PDFium several times, such as
+  ``Document::fromImages()``, which does so for each image, can wait longer in total.
+- ``ini_set()`` changes it for the current thread only. With ``parallel``, call it in each runtime.
+- A call that throws ``BusyException`` changed nothing in the document, so you can retry it. It may
+  already have read its input, though: ``fromFile()``, ``fromImages()``, ``drawImage()``,
+  ``drawText()`` and ``measureText()`` read files before or between their waits. Read a stream you
+  cannot read twice, such as ``php://stdin``, into a string yourself.
 
 To render in parallel, use several processes, for example PHP-FPM workers.
 
-- ``Bitmap`` methods (including ``fromPngString()`` and ``fromJpegString()``) never throw
-  ``BusyException``.
-- ``Document::fromImages()`` acquires the PDFium lock to create the document before opening any
-  stream, then drops it while reading each file, validating JPEG headers and decoding each PNG,
-  and re-acquires it to append each page. Contention on an append throws ``BusyException`` after
-  the current and earlier streams have already been read, so avoid non-replayable streams (or
-  decode them into ``Bitmap`` instances, which drops JPEG passthrough and enforces ``Bitmap``
-  limits).
-- ``fromFile()`` reads the file before it checks. For a stream you cannot read twice, such as
-  ``php://stdin``, read it into a string yourself and retry with ``fromString()``.
-- A save keeps PDFium busy while it writes to disk, so saving a large file to a slow disk makes
-  other threads get ``BusyException`` for longer.
-- ``Page::drawText()`` and ``Page::measureText()`` read ``$fontFile`` through PHP streams before
-  locking PDFium to embed it, and ``Page::drawImage()`` reads its file before locking.
+- ``Bitmap`` methods (including ``fromPngString()`` and ``fromJpegString()``) never wait.
+- Files are read and written through stream wrappers without holding PDFium, so a wrapper written in
+  PHP can use the extension. ``Document::fromImages()`` lets other threads in between images.
+- A save keeps PDFium to itself while it writes to disk, so saving a large file to a slow disk makes
+  other threads wait longer.
 - Freeing a document, page, text page, page iterator, attachment, annotation, form field, page
-  image or page XObject, and ``PageIterator::next()`` and ``rewind()``, never throw it, but may wait
-  for the other thread to finish.
+  image or page XObject may wait too, always without a limit.
 - Do not ``pcntl_fork()`` while another thread may be using PDFium. The child would find PDFium
-  busy forever and hang when it frees a document or page.
+  in use forever and hang on its first call.

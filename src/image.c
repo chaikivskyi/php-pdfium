@@ -11,15 +11,6 @@
 
 #define PDFIUM_JPEG_MAX_BYTES 0x80000000ULL
 
-enum {
-	IMG_META_WIDTH,
-	IMG_META_HEIGHT,
-	IMG_META_HORIZONTAL_DPI,
-	IMG_META_VERTICAL_DPI,
-	IMG_META_BITS_PER_PIXEL,
-	IMG_META_COLOR_SPACE,
-};
-
 static const char *const color_space_cases[] = {
 	"Unknown",
 	"DeviceGray",
@@ -34,17 +25,6 @@ static const char *const color_space_cases[] = {
 	"Indexed",
 	"Pattern",
 };
-
-ZEND_METHOD(Pdfium_ImageMetadata, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_image_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_image_metadata,
-		"width height horizontalDpi verticalDpi bitsPerPixel colorSpace");
-}
 
 static bool image_pixel_size(FPDF_PAGEOBJECT obj, unsigned int *width, unsigned int *height)
 {
@@ -611,11 +591,6 @@ ZEND_METHOD(Pdfium_Page, drawImage)
 	pdfium_leave();
 }
 
-ZEND_METHOD(Pdfium_PageImage, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
 void pdfium_page_image_free_obj(zend_object *obj)
 {
 	pdfium_page_image *img = pdfium_page_image_from_obj(obj);
@@ -843,17 +818,20 @@ ZEND_METHOD(Pdfium_PageImage, metadata)
 	object_init_ex(return_value, pdfium_ce_image_metadata);
 	zend_object *obj = Z_OBJ_P(return_value);
 
-	ZVAL_LONG(pdfium_slot(obj, IMG_META_WIDTH), (zend_long) meta.width);
-	ZVAL_LONG(pdfium_slot(obj, IMG_META_HEIGHT), (zend_long) meta.height);
-	ZVAL_DOUBLE(pdfium_slot(obj, IMG_META_HORIZONTAL_DPI), dpi_value(meta.horizontal_dpi));
-	ZVAL_DOUBLE(pdfium_slot(obj, IMG_META_VERTICAL_DPI), dpi_value(meta.vertical_dpi));
+	PDFIUM_SET_LONG(obj, "width", (zend_long) meta.width);
+	PDFIUM_SET_LONG(obj, "height", (zend_long) meta.height);
+	PDFIUM_SET_DOUBLE(obj, "horizontalDpi", dpi_value(meta.horizontal_dpi));
+	PDFIUM_SET_DOUBLE(obj, "verticalDpi", dpi_value(meta.vertical_dpi));
 	if (meta.bits_per_pixel == 0) {
-		ZVAL_NULL(pdfium_slot(obj, IMG_META_BITS_PER_PIXEL));
+		PDFIUM_SET_NULL(obj, "bitsPerPixel");
 	} else {
-		ZVAL_LONG(pdfium_slot(obj, IMG_META_BITS_PER_PIXEL), (zend_long) meta.bits_per_pixel);
+		PDFIUM_SET_LONG(obj, "bitsPerPixel", (zend_long) meta.bits_per_pixel);
 	}
-	ZVAL_OBJ_COPY(pdfium_slot(obj, IMG_META_COLOR_SPACE),
+	zval space;
+
+	ZVAL_OBJ_COPY(&space,
 		zend_enum_get_case_cstr(pdfium_ce_color_space, PDFIUM_CASE_NAME(color_space_cases, meta.colorspace)));
+	PDFIUM_SET(obj, "colorSpace", &space);
 }
 
 ZEND_METHOD(Pdfium_PageImage, filters)

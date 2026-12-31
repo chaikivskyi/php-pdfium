@@ -53,19 +53,10 @@ const char *pdfium_annotation_type_name(FPDF_ANNOTATION_SUBTYPE subtype)
 	return PDFIUM_CASE_NAME(type_names, subtype);
 }
 
-ZEND_METHOD(Pdfium_Annotation, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Border, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
+static const char *const point_names[] = {"x", "y"};
 
 ZEND_METHOD(Pdfium_Point, __construct)
 {
-	static const char *const names[] = {"x", "y"};
 	double coords[POINT_SLOTS];
 
 	ZEND_PARSE_PARAMETERS_START(2, 2)
@@ -73,22 +64,16 @@ ZEND_METHOD(Pdfium_Point, __construct)
 	Z_PARAM_DOUBLE(coords[POINT_Y])
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_point, names, coords, POINT_SLOTS)) {
+	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_point, point_names, coords, POINT_SLOTS)) {
 		RETURN_THROWS();
 	}
-}
-
-bool pdfium_annotation_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_border, "horizontalRadius verticalRadius width") &&
-		pdfium_slots_named(pdfium_ce_point, "x y");
 }
 
 static void point_init(zval *zv, float x, float y)
 {
 	object_init_ex(zv, pdfium_ce_point);
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_X), pdfium_points(x));
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), POINT_Y), pdfium_points(y));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(zv), "x", pdfium_points(x));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(zv), "y", pdfium_points(y));
 }
 
 static void points_init(zval *zv, const FS_POINTF *points, unsigned long count)
@@ -105,7 +90,7 @@ static void points_init(zval *zv, const FS_POINTF *points, unsigned long count)
 static const char *point_read(const zval *zp, FS_POINTF *out)
 {
 	double coords[POINT_SLOTS];
-	const char *fault = pdfium_coords_fault(zp, coords, POINT_SLOTS);
+	const char *fault = pdfium_coords_fault(zp, point_names, coords, POINT_SLOTS);
 
 	if (fault) {
 		return fault;
@@ -119,7 +104,7 @@ static const char *quad_read(const zval *zq, FS_QUADPOINTSF *out)
 {
 	float *corners[] = {&out->x1, &out->y1, &out->x2, &out->y2, &out->x3, &out->y3, &out->x4, &out->y4};
 	double coords[8];
-	const char *fault = pdfium_coords_fault(zq, coords, 8);
+	const char *fault = pdfium_coords_fault(zq, pdfium_quad_names, coords, 8);
 
 	if (fault) {
 		return fault;
@@ -280,18 +265,6 @@ ZEND_METHOD(Pdfium_Page, annotation)
 	RETURN_OBJ(pdfium_annotation_new(ph, annot));
 }
 
-static FPDF_ANNOTATION_SUBTYPE type_of(const zend_string *name)
-{
-	for (size_t i = FPDF_ANNOT_UNKNOWN + 1; i < sizeof(type_names) / sizeof(type_names[0]); i++) {
-		size_t len = strlen(type_names[i]);
-
-		if (ZSTR_LEN(name) == len && !memcmp(ZSTR_VAL(name), type_names[i], len)) {
-			return (FPDF_ANNOTATION_SUBTYPE) i;
-		}
-	}
-	return FPDF_ANNOT_UNKNOWN;
-}
-
 static const char *rect_read(const zval *zr, FS_RECTF *out)
 {
 	double sides[RECT_SLOTS];
@@ -338,9 +311,9 @@ ZEND_METHOD(Pdfium_Page, addAnnotation)
 	ZEND_PARSE_PARAMETERS_END();
 	pdfium_page_handle *ph = pdfium_this_page(ZEND_THIS);
 
-	FPDF_ANNOTATION_SUBTYPE subtype = type_of(name);
+	int subtype = PDFIUM_CASE_INDEX(type_names, name);
 
-	if (subtype == FPDF_ANNOT_UNKNOWN) {
+	if (subtype <= FPDF_ANNOT_UNKNOWN) {
 		zend_argument_value_error(1, "must be an annotation type name, such as \"Highlight\"");
 		RETURN_THROWS();
 	}
@@ -533,9 +506,9 @@ ZEND_METHOD(Pdfium_Annotation, border)
 		RETURN_NULL();
 	}
 	object_init_ex(return_value, pdfium_ce_border);
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), BORDER_HORIZONTAL_RADIUS), pdfium_points(horizontal));
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), BORDER_VERTICAL_RADIUS), pdfium_points(vertical));
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), BORDER_WIDTH), pdfium_points(width));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "horizontalRadius", pdfium_points(horizontal));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "verticalRadius", pdfium_points(vertical));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "width", pdfium_points(width));
 }
 
 ZEND_METHOD(Pdfium_Annotation, quadPoints)

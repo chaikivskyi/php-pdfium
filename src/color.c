@@ -5,10 +5,7 @@
 #include "php_pdfium.h"
 #include "zend_exceptions.h"
 
-bool pdfium_color_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_color, "red green blue alpha");
-}
+static const char *const channel_names[COLOR_SLOTS] = {"red", "green", "blue", "alpha"};
 
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_alpha)
 {
@@ -43,14 +40,14 @@ bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_
 
 ZEND_METHOD(Pdfium_Color, __construct)
 {
-	static const char *const names[] = {"red", "green", "blue", "alpha"};
 	zend_long c[COLOR_SLOTS];
 
 	if (!pdfium_color_args(INTERNAL_FUNCTION_PARAM_PASSTHRU, c, true)) {
 		RETURN_THROWS();
 	}
 	for (uint32_t i = 0; i < COLOR_SLOTS; i++) {
-		zend_update_property_long(pdfium_ce_color, Z_OBJ_P(ZEND_THIS), names[i], strlen(names[i]), c[i]);
+		zend_update_property_long(pdfium_ce_color, Z_OBJ_P(ZEND_THIS), channel_names[i], strlen(channel_names[i]),
+			c[i]);
 		if (EG(exception)) {
 			RETURN_THROWS();
 		}
@@ -62,13 +59,15 @@ const char *pdfium_color_fault(const zval *zv, unsigned char *rgba)
 	bool in_range = true;
 
 	for (int i = 0; i < COLOR_SLOTS; i++) {
-		zval *slot = OBJ_PROP_NUM(Z_OBJ_P(zv), i);
+		zval rv;
+		zval *channel =
+			zend_read_property(pdfium_ce_color, Z_OBJ_P(zv), channel_names[i], strlen(channel_names[i]), true, &rv);
 
-		ZVAL_DEREF(slot);
-		if (Z_TYPE_P(slot) != IS_LONG) {
+		ZVAL_DEREF(channel);
+		if (Z_TYPE_P(channel) != IS_LONG) {
 			return "every component set";
 		}
-		zend_long v = Z_LVAL_P(slot);
+		zend_long v = Z_LVAL_P(channel);
 
 		if (v < 0 || v > 255) {
 			in_range = false;
@@ -83,7 +82,7 @@ void pdfium_color_init(zval *zv, const zend_long *rgba)
 {
 	object_init_ex(zv, pdfium_ce_color);
 	for (int i = 0; i < COLOR_SLOTS; i++) {
-		ZVAL_LONG(pdfium_slot(Z_OBJ_P(zv), i), rgba[i]);
+		zend_update_property_long(pdfium_ce_color, Z_OBJ_P(zv), channel_names[i], strlen(channel_names[i]), rgba[i]);
 	}
 }
 

@@ -9,11 +9,6 @@
 #include "ext/standard/html.h"
 #include "zend_exceptions.h"
 
-ZEND_METHOD(Pdfium_PageXObject, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
 void pdfium_page_xobject_free_obj(zend_object *obj)
 {
 	pdfium_page_xobject *x = pdfium_page_xobject_from_obj(obj);
@@ -512,32 +507,11 @@ fail:
 	efree(units);
 }
 
-static bool compose_validate_utf8(const zend_string *text, uint32_t arg)
-{
-	if (zend_str_has_nul_byte(text)) {
-		zend_argument_value_error(arg, "must not contain any null bytes");
-		return false;
-	}
-	size_t pos = 0;
-	const unsigned char *s = (const unsigned char *) ZSTR_VAL(text);
-	size_t len = ZSTR_LEN(text);
-
-	while (pos < len) {
-		zend_result status;
-
-		php_next_utf8_char(s, len, &pos, &status);
-		if (status != SUCCESS) {
-			zend_argument_value_error(arg, "must be valid UTF-8");
-			return false;
-		}
-	}
-	return true;
-}
-
 ZEND_METHOD(Pdfium_Page, measureText)
 {
 	zend_string *text, *font_name = NULL, *font_file = NULL;
 	double size = 12.0;
+	size_t units;
 
 	ZEND_PARSE_PARAMETERS_START(1, 4)
 	Z_PARAM_STR(text)
@@ -559,7 +533,7 @@ ZEND_METHOD(Pdfium_Page, measureText)
 		zend_argument_value_error(3, "must not be empty");
 		RETURN_THROWS();
 	}
-	if (!compose_validate_utf8(text, 1)) {
+	if (!pdfium_utf16_arg_units(text, 1, &units)) {
 		RETURN_THROWS();
 	}
 	FPDF_FONT fpdf_font;

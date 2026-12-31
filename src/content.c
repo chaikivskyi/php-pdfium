@@ -48,7 +48,7 @@ static void page_outdate_others(pdfium_page_handle *ph)
 
 bool pdfium_page_edit_enter(pdfium_page_handle *ph)
 {
-	if (!pdfium_page_usable(ph) || !pdfium_enter() || !pdfium_page_check_unreplaced(ph)) {
+	if (!pdfium_page_handle_enter(ph) || !pdfium_page_check_unreplaced(ph)) {
 		return false;
 	}
 	if (page_edit_refused(ph)) {

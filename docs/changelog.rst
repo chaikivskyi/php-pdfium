@@ -11,6 +11,16 @@ Unreleased
 - Save PDFs larger than PHP's ``memory_limit``; see :ref:`large-files`.
 - Support PHP 8.6.
 
+.. rubric:: Changes
+
+- On ZTS PHP, a call made while another thread is using PDFium waits for it instead of throwing
+  ``BusyException`` at once. The new ini setting ``pdfium.lock_timeout`` limits the wait; ``0``
+  brings the old behaviour back. See :ref:`threads`.
+
+.. rubric:: Fixes
+
+- Making the extension's objects with ``PDO::FETCH_CLASS`` throws instead of crashing PHP.
+
 v0.2.0 (2026-12-29)
 -------------------
 

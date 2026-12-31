@@ -9,8 +9,6 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <limits.h>
 
 bool pdfium_first_arg_given(size_t len)
 {
@@ -183,53 +181,19 @@ static bool read_all(php_stream *stream, pdfium_buf *out, const char *path, bool
 	}
 }
 
-static int open_regular_fd(const char *local_path, const char *path, size_t *size)
+static php_stream *open_local(const char *local_path, const char *path)
 {
 	zend_stat_t st;
 
-	if (VCWD_STAT(local_path, &st) == 0 && !S_ISREG(st.st_mode)) {
-		pdfium_warn_path(path, "Failed to open stream: Not a regular file");
-		return -1;
-	}
-
-	int fd = VCWD_OPEN(local_path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
-
-	if (fd < 0) {
-		pdfium_warn_path(path, "Failed to open stream: %s", strerror(errno));
-		return -1;
-	}
-
-	bool statted = zend_fstat(fd, &st) == 0;
-	bool other_type = statted && !S_ISREG(st.st_mode);
-	int flags = statted && !other_type ? fcntl(fd, F_GETFL) : -1;
-
-	if (flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) != 0) {
-		int error = errno;
-
-		close(fd);
-		pdfium_warn_path(path, "Failed to open stream: %s", other_type ? "Not a regular file" : strerror(error));
-		return -1;
-	}
-	if (size) {
-		*size = (size_t) st.st_size;
-	}
-	return fd;
-}
-
-static php_stream *open_regular(const char *local_path, const char *path)
-{
-	int fd = open_regular_fd(local_path, path, NULL);
-
-	if (fd < 0) {
+	if (php_check_open_basedir(local_path)) {
 		return NULL;
 	}
-
-	php_stream *stream = php_stream_fopen_from_fd(fd, "rb", NULL);
-
-	if (!stream) {
-		close(fd);
+	/* Opening a FIFO or device can disturb its other users, so refuse it unopened. */
+	if (VCWD_STAT(local_path, &st) == 0 && !S_ISREG(st.st_mode)) {
+		pdfium_warn_path(path, "Failed to open stream: Not a regular file");
+		return NULL;
 	}
-	return stream;
+	return php_stream_open_wrapper_ex((char *) path, "rbne", REPORT_ERRORS | STREAM_OPEN_FOR_INCLUDE, NULL, NULL);
 }
 
 zend_string *pdfium_read_file(const char *path)
@@ -241,14 +205,10 @@ zend_string *pdfium_read_file(const char *path)
 	if (pdfium_scope_begin(&sc, path)) {
 		zend_try
 		{
-			php_stream *stream = NULL;
+			php_stream *stream = sc.local ? open_local(sc.local_path, path)
+										  : php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL,
+												php_stream_context_from_zval(NULL, 0));
 
-			if (sc.local && php_check_open_basedir(sc.local_path) == 0) {
-				stream = open_regular(sc.local_path, path);
-			} else if (!sc.local) {
-				stream = php_stream_open_wrapper_ex((char *) path, "rb", REPORT_ERRORS, NULL,
-					php_stream_context_from_zval(NULL, 0));
-			}
 			if (stream) {
 				ok =
 					read_all(stream, &out, path, sc.local, sc.local || !php_stream_is(stream, PHP_STREAM_IS_USERSPACE));
@@ -283,13 +243,22 @@ bool pdfium_local_open(pdfium_local_file *f, const char *path)
 {
 	pdfium_stream_scope sc;
 	volatile int fd = -1;
-	size_t size = 0;
+	volatile size_t size = 0;
 
 	if (pdfium_scope_begin(&sc, path) && sc.local) {
 		zend_try
 		{
-			if (php_check_open_basedir(sc.local_path) == 0) {
-				fd = open_regular_fd(sc.local_path, path, &size);
+			php_stream *stream = open_local(sc.local_path, path);
+			php_stream_statbuf ssb;
+			int own;
+
+			if (stream && php_stream_stat(stream, &ssb) == 0 &&
+				php_stream_cast(stream, PHP_STREAM_AS_FD | PHP_STREAM_CAST_RELEASE, (void **) &own, REPORT_ERRORS) ==
+					SUCCESS) {
+				fd = own;
+				size = (size_t) ssb.sb.st_size;
+			} else if (stream) {
+				php_stream_close(stream);
 			}
 		}
 		zend_catch

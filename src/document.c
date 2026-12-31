@@ -10,19 +10,10 @@
 #include <fpdf_save.h>
 #include "zend_exceptions.h"
 
+/* The constructor of every class that only the extension creates. PDO::FETCH_CLASS calls it although it is private. */
 ZEND_METHOD(Pdfium_Document, __construct)
 {
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Metadata, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Permissions, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
+	pdfium_uncreated_throw(Z_OBJ_P(ZEND_THIS));
 }
 
 static void throw_error_code(unsigned long err, const char *context)
@@ -59,13 +50,18 @@ const char pdfium_read_failed_message[] = "The document's file could not be read
 										  "a read failed, or the file changed or was truncated after the document "
 										  "was opened";
 
+static void font_close(zval *zv)
+{
+	FPDFFont_Close(Z_PTR_P(zv));
+}
+
 pdfium_doc_handle *pdfium_doc_handle_create(zend_string *buffer)
 {
 	pdfium_doc_handle *h = ecalloc(1, sizeof(*h));
 
 	h->buffer = buffer;
 	h->refs = 1;
-	zend_hash_init(&h->fonts, 4, NULL, NULL, 0);
+	zend_hash_init(&h->fonts, 4, NULL, font_close, 0);
 	return h;
 }
 
@@ -90,14 +86,8 @@ void pdfium_doc_handle_release(pdfium_doc_handle *h)
 		return;
 	}
 	if (h->doc) {
-		zval *zv;
-
 		pdfium_enter_wait();
-		ZEND_HASH_FOREACH_VAL(&h->fonts, zv)
-		{
-			FPDFFont_Close((FPDF_FONT) Z_PTR_P(zv));
-		}
-		ZEND_HASH_FOREACH_END();
+		zend_hash_clean(&h->fonts);
 		if (h->form) {
 			FPDFDOC_ExitFormFillEnvironment(h->form);
 		}
@@ -328,16 +318,14 @@ ZEND_METHOD(Pdfium_Document, setLanguage)
 	if (!wide) {
 		RETURN_THROWS();
 	}
-	bool entered = pdfium_enter(), set = false;
-
-	if (entered) {
-		set = FPDFCatalog_SetLanguage(doc, wide);
-		pdfium_leave();
-	}
-	efree(wide);
-	if (!entered) {
+	if (!pdfium_enter()) {
+		efree(wide);
 		RETURN_THROWS();
 	}
+	bool set = FPDFCatalog_SetLanguage(doc, wide);
+
+	pdfium_leave();
+	efree(wide);
 	if (!set) {
 		zend_throw_exception(pdfium_ce_exception, "Cannot set the document language", 0);
 		RETURN_THROWS();

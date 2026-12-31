@@ -18,11 +18,6 @@
 #define PDFIUM_JPEG_CHUNK 16384
 #define PDFIUM_MAX_PAGE_SIDE (1 << 22)
 
-ZEND_METHOD(Pdfium_Bitmap, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
 static pdfium_bitmap *this_bitmap(zval *self)
 {
 	return pdfium_bitmap_from_obj(Z_OBJ_P(self));
@@ -616,8 +611,8 @@ static void bitmap_map(INTERNAL_FUNCTION_PARAMETERS, bool to_pixel)
 	}
 	if (!to_pixel) {
 		object_init_ex(return_value, pdfium_ce_point);
-		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_X), out[POINT_X] + 0.0);
-		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), POINT_Y), out[POINT_Y] + 0.0);
+		PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "x", out[POINT_X] + 0.0);
+		PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "y", out[POINT_Y] + 0.0);
 		return;
 	}
 	double rx = round(out[POINT_X]);

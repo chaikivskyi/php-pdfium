@@ -9,16 +9,6 @@
 #include "zend_exceptions.h"
 #include "zend_strtod.h"
 
-ZEND_METHOD(Pdfium_Page, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_PageIterator, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
 static bool round_trips(float value, int digits, double *parsed)
 {
 	char buf[32];

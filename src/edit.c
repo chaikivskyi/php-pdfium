@@ -141,7 +141,9 @@ ZEND_METHOD(Pdfium_Document, insertPages)
 		RETURN_THROWS();
 	}
 	if (!pdfium_enter()) {
-		efree(indexes);
+		if (indexes) {
+			efree(indexes);
+		}
 		RETURN_THROWS();
 	}
 	int source_count = FPDF_GetPageCount(src->doc);

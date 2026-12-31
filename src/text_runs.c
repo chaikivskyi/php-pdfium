@@ -28,23 +28,6 @@
 #define MARK_RISE 1.0
 #define MARK_OVERLAP 0.05
 
-enum {
-	RUN_TEXT,
-	RUN_INDEX,
-	RUN_LENGTH,
-	RUN_BOX,
-	RUN_LOOSE_BOX,
-	RUN_X,
-	RUN_Y,
-	RUN_FONT_SIZE,
-	RUN_RENDERED_SIZE,
-	RUN_FONT_NAME,
-	RUN_FONT_WEIGHT,
-	RUN_FONT_FLAGS,
-	RUN_FILL_COLOR,
-	RUN_ANGLE,
-};
-
 typedef struct {
 	double x, y;
 } position;
@@ -133,18 +116,6 @@ typedef struct {
 	FPDF_FONT font;
 	unsigned int point;
 } width_key;
-
-ZEND_METHOD(Pdfium_TextRun, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_text_run_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_text_run,
-		"text index length box looseBox x y fontSize renderedSize "
-		"fontName fontWeight fontFlags fillColor angle");
-}
 
 static bool break_point(unsigned int point)
 {
@@ -792,7 +763,7 @@ static bool run_flush(run_scan *s)
 {
 	active_run *run = &s->run;
 	size_t grow = 2 * zend_hash_num_elements(Z_ARRVAL_P(s->runs)) * sizeof(zval);
-	zval zr;
+	zval zr, zv;
 
 	if (!run->open) {
 		return true;
@@ -803,19 +774,21 @@ static bool run_flush(run_scan *s)
 	object_init_ex(&zr, pdfium_ce_text_run);
 	zend_object *obj = Z_OBJ(zr);
 
-	ZVAL_STR(pdfium_slot(obj, RUN_TEXT), pdfium_utf16le_to_utf8(s->units, run->units));
-	ZVAL_LONG(pdfium_slot(obj, RUN_INDEX), run->start);
-	ZVAL_LONG(pdfium_slot(obj, RUN_LENGTH), run->stop - run->start);
-	extent_init(pdfium_slot(obj, RUN_BOX), &s->points, &run->bounds.box);
-	extent_init(pdfium_slot(obj, RUN_LOOSE_BOX), &s->points, &run->bounds.loose);
-	ZVAL_DOUBLE(pdfium_slot(obj, RUN_X), pdfium_points_cached(&s->points, (float) run->origin.x));
-	ZVAL_DOUBLE(pdfium_slot(obj, RUN_Y), pdfium_points_cached(&s->points, (float) run->origin.y));
-	ZVAL_DOUBLE(pdfium_slot(obj, RUN_FONT_SIZE), run->style.font_size);
-	ZVAL_DOUBLE(pdfium_slot(obj, RUN_RENDERED_SIZE), run->rendered_size);
-	pdfium_char_font_init(pdfium_slot(obj, RUN_FONT_NAME), pdfium_slot(obj, RUN_FONT_WEIGHT),
-		pdfium_slot(obj, RUN_FONT_FLAGS), &run->style.font);
-	pdfium_color_init_cached(pdfium_slot(obj, RUN_FILL_COLOR), &s->fill, run->style.has_fill, run->style.fill);
-	ZVAL_DOUBLE(pdfium_slot(obj, RUN_ANGLE), run->angle);
+	PDFIUM_SET_STR(obj, "text", pdfium_utf16le_to_utf8(s->units, run->units));
+	PDFIUM_SET_LONG(obj, "index", run->start);
+	PDFIUM_SET_LONG(obj, "length", run->stop - run->start);
+	extent_init(&zv, &s->points, &run->bounds.box);
+	PDFIUM_SET(obj, "box", &zv);
+	extent_init(&zv, &s->points, &run->bounds.loose);
+	PDFIUM_SET(obj, "looseBox", &zv);
+	PDFIUM_SET_DOUBLE(obj, "x", pdfium_points_cached(&s->points, (float) run->origin.x));
+	PDFIUM_SET_DOUBLE(obj, "y", pdfium_points_cached(&s->points, (float) run->origin.y));
+	PDFIUM_SET_DOUBLE(obj, "fontSize", run->style.font_size);
+	PDFIUM_SET_DOUBLE(obj, "renderedSize", run->rendered_size);
+	pdfium_char_font_set(obj, &run->style.font);
+	pdfium_color_init_cached(&zv, &s->fill, run->style.has_fill, run->style.fill);
+	PDFIUM_SET(obj, "fillColor", &zv);
+	PDFIUM_SET_DOUBLE(obj, "angle", run->angle);
 	add_next_index_zval(s->runs, &zr);
 	run_close(run);
 	return true;

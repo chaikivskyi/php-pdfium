@@ -219,10 +219,13 @@ extern zend_class_entry *pdfium_ce_memory_exception;
 extern zend_class_entry *pdfium_ce_busy_exception;
 
 #ifdef ZTS
-bool pdfium_enter(void);
+/* Waits for PDFium for up to pdfium.lock_timeout seconds; throws BusyException and returns false after that. */
+bool pdfium_enter(void) __attribute__((warn_unused_result));
+/* Waits without a limit, for freeing PDFium's objects: giving up would leak them. */
 void pdfium_enter_wait(void);
 void pdfium_leave(void);
 void pdfium_guard_startup(void);
+void pdfium_guard_shutdown(void);
 #else
 static inline bool pdfium_enter(void)
 {
@@ -235,6 +238,9 @@ static inline void pdfium_leave(void)
 {
 }
 static inline void pdfium_guard_startup(void)
+{
+}
+static inline void pdfium_guard_shutdown(void)
 {
 }
 #endif
@@ -317,13 +323,11 @@ bool pdfium_page_handle_enter(pdfium_page_handle *ph);
 bool pdfium_page_check_unreplaced(const pdfium_page_handle *ph);
 bool pdfium_page_enter(zval *self);
 void pdfium_text_page_free_obj(zend_object *obj);
-bool pdfium_text_slots_match(void);
-bool pdfium_text_run_slots_match(void);
 const char *pdfium_text_runs(FPDF_TEXTPAGE tp, zval *return_value);
 bool pdfium_char_hyphen(FPDF_TEXTPAGE tp, int i);
 double pdfium_char_angle(FPDF_TEXTPAGE tp, int i);
 bool pdfium_char_font_read(pdfium_font_cache *cache, FPDF_TEXTPAGE tp, int i, pdfium_char_font *font);
-void pdfium_char_font_init(zval *name, zval *weight, zval *flags, const pdfium_char_font *font);
+void pdfium_char_font_set(zend_object *obj, const pdfium_char_font *font);
 void pdfium_font_cache_free(pdfium_font_cache *cache);
 zend_object *pdfium_page_new(pdfium_doc_handle *h);
 zend_object *pdfium_page_attach(zend_object *obj, FPDF_PAGE page, int index);
@@ -336,6 +340,30 @@ void pdfium_pages_lost(pdfium_doc_handle *h);
 zend_object *pdfium_page_iterator_create(pdfium_doc_handle *h);
 void pdfium_page_free_obj(zend_object *obj);
 void pdfium_page_iterator_free_obj(zend_object *obj);
+
+/* Hands the value over to the property. Dropping the reference directly keeps it out of the garbage collector's
+ * buffer: a collection could run destructors while PDFium is locked. */
+static inline void pdfium_property_give(zend_object *obj, const char *name, size_t len, zval *value)
+{
+	zend_update_property(obj->ce, obj, name, len, value);
+	Z_TRY_DELREF_P(value);
+}
+
+static inline void pdfium_property_give_str(zend_object *obj, const char *name, size_t len, zend_string *value)
+{
+	zval zv;
+
+	ZVAL_STR(&zv, value);
+	pdfium_property_give(obj, name, len, &zv);
+}
+
+#define PDFIUM_SET(obj, name, zv) pdfium_property_give(obj, ZEND_STRL(name), zv)
+#define PDFIUM_SET_STR(obj, name, str) pdfium_property_give_str(obj, ZEND_STRL(name), str)
+#define PDFIUM_SET_NULL(obj, name) zend_update_property_null((obj)->ce, obj, ZEND_STRL(name))
+#define PDFIUM_SET_BOOL(obj, name, value) zend_update_property_bool((obj)->ce, obj, ZEND_STRL(name), value)
+#define PDFIUM_SET_LONG(obj, name, value) zend_update_property_long((obj)->ce, obj, ZEND_STRL(name), value)
+#define PDFIUM_SET_DOUBLE(obj, name, value) zend_update_property_double((obj)->ce, obj, ZEND_STRL(name), value)
+
 double pdfium_points(float value);
 float pdfium_float_side(double value);
 bool pdfium_rect_sides(const zval *zr, double *sides);
@@ -343,9 +371,9 @@ const char *pdfium_rect_fault(const zval *zr, double *sides);
 bool pdfium_args_finite(const double *args, uint32_t count);
 bool pdfium_coords_construct(zval *self, zend_class_entry *ce, const char *const *names, const double *coords,
 	uint32_t count);
-const char *pdfium_coords_read(const zval *zv, double *coords, int count, const char *unset, const char *infinite);
-const char *pdfium_coords_fault(const zval *zv, double *coords, int count);
-zval *pdfium_slot(zend_object *obj, int index);
+const char *pdfium_coords_read(const zval *zv, const char *const *names, double *coords, int count, const char *unset,
+	const char *infinite);
+const char *pdfium_coords_fault(const zval *zv, const char *const *names, double *coords, int count);
 void pdfium_rect_init(zval *zv, double x1, double y1, double x2, double y2);
 void pdfium_rect_init_cached(zval *zv, pdfium_points_cache *cache, double x1, double y1, double x2, double y2);
 double pdfium_points_cached(pdfium_points_cache *cache, float value);
@@ -355,14 +383,12 @@ void pdfium_color_init(zval *zv, const zend_long *rgba);
 void pdfium_color_init_clamped(zval *zv, const unsigned int *rgba);
 bool pdfium_color_args(INTERNAL_FUNCTION_PARAMETERS, zend_long *rgba, bool with_alpha);
 const char *pdfium_color_fault(const zval *zv, unsigned char *rgba);
-bool pdfium_color_slots_match(void);
 bool pdfium_doubles_finite(const double *values, int count);
 bool pdfium_fits_float(double v);
 bool pdfium_result_finite(const double *values, int count);
 void pdfium_matrix_product(const double *first, const double *second, double *out);
 void pdfium_matrix_map(const double *m, double x, double y, double *out);
 bool pdfium_matrix_invert(const double *m, double *out);
-bool pdfium_slots_named(zend_class_entry *ce, const char *names);
 void pdfium_leave_or_throw(zval *return_value, const char *oom);
 void pdfium_index_error(uint32_t arg, int count, const char *one, const char *none);
 bool pdfium_int_arg(zend_long v, uint32_t arg);
@@ -397,9 +423,7 @@ void pdfium_indexes_memory_error(void);
 int *pdfium_indexes_checked(HashTable *ht, uint32_t arg, uint32_t *count);
 bool pdfium_is_encrypted(pdfium_doc_handle *h);
 
-bool pdfium_info_slots_match(void);
-
-bool pdfium_navigation_slots_match(void);
+extern const char *const pdfium_quad_names[8];
 void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q);
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
@@ -422,7 +446,6 @@ static inline bool pdfium_is_png_magic(const unsigned char *data, size_t len)
 }
 
 void pdfium_attachment_free_obj(zend_object *obj);
-bool pdfium_attachment_slots_match(void);
 zend_object *pdfium_attachment_for_annotation(zend_object *annotation);
 bool pdfium_attachment_args(zend_string *name, zend_string *contents, zend_string *description, unsigned short **wname,
 	unsigned short **wdesc);
@@ -430,20 +453,16 @@ void pdfium_attachment_args_free(unsigned short *wname, unsigned short *wdesc);
 bool pdfium_attachment_fill(FPDF_ATTACHMENT att, FPDF_DOCUMENT doc, zend_string *contents,
 	const unsigned short *description);
 
-bool pdfium_signature_slots_match(void);
 void pdfium_annotation_free_obj(zend_object *obj);
 FPDF_ATTACHMENT pdfium_annotation_file_enter(zend_object *annotation);
 zend_object *pdfium_annotation_new(pdfium_page_handle *ph, FPDF_ANNOTATION annot);
 FPDF_ANNOTATION pdfium_annotation_listed(FPDF_PAGE page, FPDF_ANNOTATION annot);
 pdfium_annotation *pdfium_annotation_enter(zend_object *obj);
 const char *pdfium_annotation_type_name(FPDF_ANNOTATION_SUBTYPE subtype);
-bool pdfium_annotation_slots_match(void);
 
 void pdfium_page_xobject_free_obj(zend_object *obj);
 void pdfium_uncreated_throw(const zend_object *obj);
-bool pdfium_image_slots_match(void);
 #define PDFIUM_FORM_MAX_DEPTH 100
-bool pdfium_font_slots_match(void);
 void pdfium_page_image_free_obj(zend_object *obj);
 
 bool pdfium_page_placed_at(const pdfium_page_handle *ph, int index);
@@ -463,9 +482,6 @@ void pdfium_write_back_fail(pdfium_doc_handle *h, const char *of);
 void pdfium_doc_drop_holds(pdfium_doc_handle *h, bool dirty_too);
 
 void pdfium_form_field_free_obj(zend_object *obj);
-bool pdfium_form_slots_match(void);
-
-bool pdfium_javascript_slots_match(void);
 
 bool pdfium_memory_fits(size_t bytes);
 void pdfium_memory_throw(const char *what);

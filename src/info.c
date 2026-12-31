@@ -10,22 +10,10 @@
 
 #define TRAILER_ENDS_INLINE 16
 
-enum { SIZE_SLOT_WIDTH, SIZE_SLOT_HEIGHT };
-
 typedef struct {
 	FPDF_DOCUMENT doc;
 	int index;
 } label_source;
-
-ZEND_METHOD(Pdfium_Size, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_info_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_size, "width height");
-}
 
 static unsigned long label_get(void *source, unsigned short *buf, unsigned long bytes)
 {
@@ -87,8 +75,8 @@ ZEND_METHOD(Pdfium_Document, pageSize)
 		RETURN_THROWS();
 	}
 	object_init_ex(return_value, pdfium_ce_size);
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), SIZE_SLOT_WIDTH), pdfium_points(size.width));
-	ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(return_value), SIZE_SLOT_HEIGHT), pdfium_points(size.height));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "width", pdfium_points(size.width));
+	PDFIUM_SET_DOUBLE(Z_OBJ_P(return_value), "height", pdfium_points(size.height));
 }
 
 ZEND_METHOD(Pdfium_Document, version)

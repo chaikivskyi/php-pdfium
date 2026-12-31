@@ -120,7 +120,8 @@ Documents
       :throws PasswordException: A password is needed, or the password is wrong.
       :throws UnsupportedException: The document uses encryption PDFium does not support, or
          ``$lazy`` is true and the path goes through a stream wrapper.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:staticmethod:: create() -> Document
 
@@ -131,7 +132,8 @@ Documents
 
       :rtype: Document
       :throws MemoryException: PDFium cannot create a document.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:staticmethod:: fromString(string $bytes, ?string $password = null) -> Document
 
@@ -144,7 +146,8 @@ Documents
       :throws FormatException: The data is not a PDF or is corrupted.
       :throws PasswordException: A password is needed, or the password is wrong.
       :throws UnsupportedException: The document uses encryption PDFium does not support.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:staticmethod:: fromImages(array $images, float $dpi = 72.0) -> Document
 
@@ -175,7 +178,8 @@ Documents
          image, bitmap wrapper or PNG reader.
       :throws PdfiumException: PDFium cannot set the image bitmap or matrix, insert the image
          object, or generate page content.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Information
 
@@ -184,14 +188,16 @@ Documents
       Returns the number of pages. Fast: loads no page.
 
       :rtype: int
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: count() -> int
 
       Returns the same as :php:meth:`pageCount`, so ``count($doc)`` works.
 
       :rtype: int
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: pageLabel(int $index) -> ?string
 
@@ -205,7 +211,8 @@ Documents
       :rtype: ?string
       :throws \\ValueError: The index is out of range.
       :throws MemoryException: The label would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: pageSize(int $index) -> Size
 
@@ -216,7 +223,8 @@ Documents
       :rtype: Size
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the page's size.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: metadata() -> Metadata
 
@@ -224,7 +232,8 @@ Documents
 
       :rtype: Metadata
       :throws MemoryException: An entry would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: permissions() -> Permissions
 
@@ -234,7 +243,8 @@ Documents
       :php:class:`Permissions`.
 
       :rtype: Permissions
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: effectivePermissions() -> Permissions
 
@@ -243,7 +253,8 @@ Documents
       :php:meth:`permissions`. See :php:class:`Permissions`.
 
       :rtype: Permissions
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: version() -> ?int
 
@@ -254,7 +265,8 @@ Documents
       file or string.
 
       :rtype: ?int
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: hasValidCrossReferenceTable() -> bool
 
@@ -263,7 +275,8 @@ Documents
       document that was not read from a file or string also gives ``false``.
 
       :rtype: bool
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: trailerEnds() -> array
 
@@ -280,7 +293,8 @@ Documents
          read its file in full. As after a failed page load, the document then refuses to be
          saved; see :ref:`large-files`.
       :throws PdfiumException: PDFium lists more trailer ends than it counted just before.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: isLinearized() -> ?bool
 
@@ -292,7 +306,8 @@ Documents
       :rtype: ?bool
       :throws FormatException: The document was opened with ``lazy: true`` and this call could not
          read its file in full. The document can still be saved; see :ref:`large-files`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: isTagged() -> bool
 
@@ -300,7 +315,8 @@ Documents
       set). Does not check that the document has a usable structure tree. See :ref:`accessibility`.
 
       :rtype: bool
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: language() -> ?string
 
@@ -310,7 +326,8 @@ Documents
 
       :rtype: ?string
       :throws MemoryException: It would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setLanguage(string $language) -> void
 
@@ -326,7 +343,8 @@ Documents
          :ref:`accessibility`).
       :throws MemoryException: ``$language`` would not fit under ``memory_limit``.
       :throws PdfiumException: PDFium cannot set it.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: permanentId() -> ?string
 
@@ -338,7 +356,8 @@ Documents
 
       :rtype: ?string
       :throws MemoryException: The identifier would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: changingId() -> ?string
 
@@ -349,7 +368,8 @@ Documents
 
       :rtype: ?string
       :throws MemoryException: The identifier would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Navigation
 
@@ -378,7 +398,8 @@ Documents
 
       :rtype: Bookmark[]
       :throws MemoryException: The outline would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: namedDestinations() -> array
 
@@ -393,7 +414,8 @@ Documents
 
       :rtype: NamedDestination[]
       :throws MemoryException: The names would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: namedDestination(string $name) -> ?Destination
 
@@ -405,7 +427,8 @@ Documents
       :throws \\ValueError: The name contains a NUL byte.
       :throws MemoryException: A non-ASCII name is looked up and a listed name would not fit under
          ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: JavaScript
 
@@ -426,7 +449,8 @@ Documents
 
       :rtype: JavaScript[]
       :throws MemoryException: The scripts would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Attachments
 
@@ -435,7 +459,8 @@ Documents
       Returns the number of files embedded in the document.
 
       :rtype: int
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: attachments() -> array
 
@@ -455,7 +480,8 @@ Documents
 
       :rtype: Attachment[]
       :throws MemoryException: The list would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: attachment(int $index) -> Attachment
 
@@ -465,7 +491,8 @@ Documents
       :rtype: Attachment
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot read the entry.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: addAttachment(string $name, string $contents, ?string $description = null) -> Attachment
 
@@ -489,7 +516,8 @@ Documents
          attachments is damaged. Also when PDFium cannot store the contents or description; the
          extension then removes the new entry if possible, and the message says when it stays.
       :throws MemoryException: The name or description would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: deleteAttachment(int $index) -> void
 
@@ -514,7 +542,8 @@ Documents
       :param int $index: Attachment number, starting at 0.
       :throws \\ValueError: The index is out of range.
       :throws PdfiumException: PDFium cannot delete the entry.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Signatures
 
@@ -523,7 +552,8 @@ Documents
       Returns how many signature fields are at the top of the form's field list, signed or not.
 
       :rtype: int
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: signatures() -> array
 
@@ -541,7 +571,8 @@ Documents
 
       :rtype: Signature[]
       :throws MemoryException: The list would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Forms
 
@@ -551,7 +582,8 @@ Documents
       :php:class:`FormType`. Like :php:meth:`xfaPackets`, it leaves the document unchanged.
 
       :rtype: FormType
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: xfaPackets() -> array
 
@@ -559,9 +591,9 @@ Documents
       non-XFA documents. See :ref:`forms`.
 
       :rtype: XfaPacket[]
-      :throws MemoryException: The packets would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The packets would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Pages
 
@@ -573,7 +605,8 @@ Documents
       :rtype: Page
       :throws \\ValueError: The index is out of range.
       :throws FormatException: PDFium cannot load the page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: deletePage(int $index) -> void
 
@@ -586,7 +619,8 @@ Documents
       :throws \\ValueError: The index is out of range.
       :throws PdfiumException: PDFium did not remove the page; held pages may then throw, see
          :ref:`failed edits <failed-edits>`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: addPage(float $width, float $height, ?int $index = null) -> Page
 
@@ -607,7 +641,8 @@ Documents
       :throws PdfiumException: PDFium cannot add the page, as can happen on a :ref:`damaged page
          tree <damaged-page-trees>`; held pages may then throw, see
          :ref:`failed edits <failed-edits>`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: insertPages(Document $source, ?array $indexes = null, ?int $index = null, bool $removeSecurity = false) -> void
 
@@ -651,7 +686,8 @@ Documents
          pages, as can happen on a :ref:`damaged page tree <damaged-page-trees>`; held pages may
          then throw, see
          :ref:`failed edits <failed-edits>`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: movePages(array $indexes, int $to) -> void
 
@@ -672,7 +708,8 @@ Documents
       :throws MemoryException: The indexes would not fit under ``memory_limit``.
       :throws PdfiumException: PDFium fails, as it can on a :ref:`damaged page tree
          <damaged-page-trees>`; every held page then throws, see :ref:`failed edits <failed-edits>`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: pages() -> PageIterator
 
@@ -707,7 +744,8 @@ Documents
       :throws MemoryException: The indexes would not fit under ``memory_limit``, or PDFium cannot
          create the new document.
       :throws PdfiumException: PDFium cannot copy the pages, or write an edited page it copies.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: nUp(float $width, float $height, int $columns, int $rows, bool $removeSecurity = false) -> Document
 
@@ -739,7 +777,8 @@ Documents
          be read in full; see :ref:`large-files`.
       :throws PdfiumException: This document has no pages, or ``$columns`` and ``$rows`` are too
          large to lay out, or PDFium cannot write an edited page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:staticmethod:: merge(array $documents, bool $removeSecurity = false) -> Document
 
@@ -760,7 +799,8 @@ Documents
          read in full; see :ref:`large-files`.
       :throws MemoryException: PDFium cannot create the new document.
       :throws PdfiumException: PDFium cannot copy the pages, or write an edited page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false) -> string
 
@@ -785,7 +825,8 @@ Documents
          be read in full; see :ref:`large-files`.
       :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
       :throws PdfiumException: PDFium cannot write the document or an edited page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false) -> void
 
@@ -810,7 +851,8 @@ Documents
          be read in full; see :ref:`large-files`.
       :throws UnsupportedException: An edited page holds :ref:`refused content <page-write-back>`.
       :throws PdfiumException: PDFium cannot write the document or an edited page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: Metadata
@@ -985,7 +1027,8 @@ Pages
 
       :rtype: float
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: height() -> float
 
@@ -994,7 +1037,8 @@ Pages
 
       :rtype: float
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: rotation() -> int
 
@@ -1003,7 +1047,8 @@ Pages
 
       :rtype: int
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setRotation(int $degrees) -> void
 
@@ -1014,7 +1059,8 @@ Pages
       :param int $degrees: ``0``, ``90``, ``180`` or ``270``.
       :throws \\ValueError: ``$degrees`` is another value.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: mediaBox() -> ?Rect
                    cropBox() -> ?Rect
@@ -1044,7 +1090,8 @@ Pages
 
       :rtype: ?Rect
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setMediaBox(Rect $box) -> void
                    setCropBox(Rect $box) -> void
@@ -1067,7 +1114,8 @@ Pages
       :throws \\ValueError: A side is unset or not finite, or ``left`` is not less than ``right``
          or ``bottom`` not less than ``top`` once rounded to floats.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: boundingBox() -> Rect
 
@@ -1079,7 +1127,8 @@ Pages
       :rtype: Rect
       :throws PdfiumException: PDFium cannot read the box, or the page was deleted or its position
          is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: text() -> string
 
@@ -1093,7 +1142,8 @@ Pages
       :throws FormatException: PDFium cannot read the page's text.
       :throws MemoryException: The text would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: render(float $dpi = 150.0, ?Rect $region = null, bool $transparent = false, bool $annotations = true, bool $grayscale = false, int $rotation = 0, ?Color $background = null, RenderTarget $target = RenderTarget::Screen, ?bool $forms = null, ?BitmapFormat $format = null) -> Bitmap
 
@@ -1138,7 +1188,8 @@ Pages
          PDFium cannot allocate or fill the bitmap wrapper.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed
          edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: textPage() -> TextPage
 
@@ -1155,7 +1206,8 @@ Pages
       :rtype: TextPage
       :throws FormatException: PDFium cannot read the page's text.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Navigation
 
@@ -1178,7 +1230,8 @@ Pages
       :rtype: Link[]
       :throws MemoryException: The links would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Annotations
 
@@ -1189,7 +1242,8 @@ Pages
 
       :rtype: int
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: annotations() -> array
 
@@ -1208,7 +1262,8 @@ Pages
       :rtype: Annotation[]
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: annotation(int $index) -> Annotation
 
@@ -1219,7 +1274,8 @@ Pages
       :throws \\ValueError: The index is out of range.
       :throws FormatException: The entry is not an annotation, in a damaged list.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: addAnnotation(string $type, Rect $rect) -> Annotation
 
@@ -1249,7 +1305,8 @@ Pages
          ``"Line"`` or ``"Widget"``.
       :throws PdfiumException: PDFium cannot add the annotation, or the page was deleted or its
          position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: removeAnnotation(int $index) -> void
 
@@ -1262,7 +1319,8 @@ Pages
       :throws \\ValueError: The index is out of range.
       :throws PdfiumException: PDFium cannot remove the annotation, or the page was deleted or its
          position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Content
 
@@ -1286,7 +1344,8 @@ Pages
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
          it was flattened through another ``Page`` sharing its copy, another ``Page`` refuses the
          edit (see :ref:`page-copies`), or PDFium cannot insert the stamped page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: drawRect(Rect $rect, ?Color $fill = null, ?Color $stroke = null, float $strokeWidth = 1.0, bool $under = false) -> void
 
@@ -1307,7 +1366,8 @@ Pages
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
          it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
          (see :ref:`page-copies`), or PDFium cannot draw the rectangle.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: drawLine(float $x1, float $y1, float $x2, float $y2, ?Color $color = null, float $width = 1.0, bool $under = false) -> void
 
@@ -1329,7 +1389,8 @@ Pages
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
          it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
          (see :ref:`page-copies`), or PDFium cannot draw the line.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: drawImage(Bitmap|string $image, float $x, float $y, ?float $width = null, ?float $height = null, float $rotation = 0.0, bool $under = false) -> void
 
@@ -1376,7 +1437,8 @@ Pages
       :throws PdfiumException: The page was deleted, its position is unknown after a failed edit,
          it was flattened through another ``Page``, another ``Page`` holds edits or wrote it back
          (see :ref:`page-copies`), or PDFium cannot draw the image.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: drawText(string $text, float $x, float $y, float $size = 12.0, ?Color $color = null, string $font = 'Helvetica', ?string $fontFile = null, float $rotation = 0.0, bool $invisible = false) -> void
 
@@ -1408,7 +1470,8 @@ Pages
          PDFium cannot allocate the text object.
       :throws PdfiumException: The page was deleted, its position is unknown, another ``Page``
          refuses the edit, the standard font is unknown, or PDFium cannot draw the text.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: measureText(string $text, float $size = 12.0, string $font = 'Helvetica', ?string $fontFile = null) -> float
 
@@ -1435,7 +1498,8 @@ Pages
       :throws \\ArithmeticError: The summed width is not finite.
       :throws PdfiumException: The page was deleted, its position is unknown, or the standard font
          is unknown.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: images() -> array
 
@@ -1446,7 +1510,8 @@ Pages
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened
          through another ``Page`` sharing its copy (see :ref:`page-copies`).
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: fonts() -> array
 
@@ -1463,7 +1528,8 @@ Pages
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened
          through another ``Page`` sharing its copy (see :ref:`page-copies`).
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. rubric:: Forms
 
@@ -1484,10 +1550,10 @@ Pages
          }
 
       :rtype: FormField[]
-      :throws MemoryException: The fields would not fit under ``memory_limit``, or the system
-         allocator fails.
+      :throws MemoryException: The fields would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: flatten(bool $forPrint = false) -> bool
 
@@ -1511,7 +1577,8 @@ Pages
       :throws FormatException: PDFium cannot load the flattened page again; every later call on this
          ``Page`` but :php:meth:`index` throws it too, so fetch the page again with
          :php:meth:`Document::page`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: PageIterator
@@ -1537,7 +1604,8 @@ Pages
       :rtype: Page
       :throws PdfiumException: The iterator is past the last page.
       :throws FormatException: PDFium cannot load the page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: key() -> int
 
@@ -1558,7 +1626,8 @@ Pages
       Returns whether the iterator is on a page.
 
       :rtype: bool
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 Page images, fonts and stamps
@@ -1645,7 +1714,8 @@ Page images, fonts and stamps
 
       :rtype: Rect
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: pixelWidth() -> int
 
@@ -1654,7 +1724,8 @@ Page images, fonts and stamps
       :rtype: int
       :throws FormatException: PDFium cannot read the image's pixel size.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: pixelHeight() -> int
 
@@ -1663,7 +1734,8 @@ Page images, fonts and stamps
       :rtype: int
       :throws FormatException: PDFium cannot read the image's pixel size.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: metadata() -> ImageMetadata
 
@@ -1672,7 +1744,8 @@ Page images, fonts and stamps
       :rtype: ImageMetadata
       :throws FormatException: PDFium cannot read the image's metadata.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: filters() -> array
 
@@ -1682,7 +1755,8 @@ Page images, fonts and stamps
       :throws FormatException: PDFium cannot read a filter name.
       :throws MemoryException: The list would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: rawData() -> ?string
 
@@ -1693,7 +1767,8 @@ Page images, fonts and stamps
       :throws FormatException: PDFium cannot read the raw image data.
       :throws MemoryException: The data would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: bitmap() -> ?Bitmap
 
@@ -1705,7 +1780,8 @@ Page images, fonts and stamps
       :throws FormatException: PDFium returns an unreadable bitmap.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: renderedBitmap() -> ?Bitmap
 
@@ -1718,7 +1794,8 @@ Page images, fonts and stamps
       :throws FormatException: PDFium returns an unreadable bitmap.
       :throws MemoryException: The bitmap would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, its position is unknown, or it was flattened.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: PageXObject
@@ -1743,7 +1820,8 @@ Page images, fonts and stamps
          :ref:`refused content <page-write-back>`.
       :throws FormatException: ``$source`` was opened lazily and its file could not be read in full.
       :throws PdfiumException: PDFium cannot copy the page or write its edits.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 Text
@@ -1766,7 +1844,8 @@ Text
       :rtype: string
       :throws MemoryException: The text would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: charCount() -> int
 
@@ -1774,7 +1853,8 @@ Text
 
       :rtype: int
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: chars(int $start = 0, ?int $length = null) -> array
 
@@ -1800,7 +1880,8 @@ Text
       :throws \\ValueError: ``$start`` is outside ``0..charCount()``, or ``$length`` is negative.
       :throws MemoryException: The characters would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: runs() -> array
 
@@ -1816,7 +1897,8 @@ Text
       :rtype: TextRun[]
       :throws MemoryException: The runs would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: textIn(Rect $rect) -> string
 
@@ -1838,7 +1920,8 @@ Text
          one made without its constructor.
       :throws MemoryException: The text would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: textInEach(array $rects) -> array
 
@@ -1862,7 +1945,8 @@ Text
          made without its constructor.
       :throws MemoryException: The texts would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false) -> array
 
@@ -1894,7 +1978,8 @@ Text
       :throws \\ValueError: The needle is empty, is not valid UTF-8 or contains a NUL byte.
       :throws MemoryException: The matches would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: webLinks() -> array
 
@@ -1908,7 +1993,8 @@ Text
       :rtype: WebLink[]
       :throws MemoryException: The links would not fit under ``memory_limit``.
       :throws PdfiumException: The page was deleted, or its position is unknown after a failed edit.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: Char
@@ -2393,7 +2479,8 @@ Annotations
 
       :rtype: int
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: type() -> string
 
@@ -2433,7 +2520,8 @@ Annotations
 
       :rtype: string
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: rect() -> ?Rect
 
@@ -2443,7 +2531,8 @@ Annotations
 
       :rtype: ?Rect
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setRect(Rect $rect) -> void
 
@@ -2459,7 +2548,8 @@ Annotations
          made without its constructor.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          rectangle.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: flags() -> int
 
@@ -2468,7 +2558,8 @@ Annotations
 
       :rtype: int
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setFlags(int $flags) -> void
 
@@ -2482,7 +2573,8 @@ Annotations
       :throws \\ValueError: ``$flags`` is outside 0 to 4294967295.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          flags.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: color() -> ?Color
 
@@ -2497,7 +2589,8 @@ Annotations
 
       :rtype: ?Color
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: interiorColor() -> ?Color
 
@@ -2507,7 +2600,8 @@ Annotations
 
       :rtype: ?Color
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setColor(int $red, int $green, int $blue, int $alpha = 255) -> void
 
@@ -2523,7 +2617,8 @@ Annotations
       :throws PdfiumException: The annotation was removed from its page, it has a normal
          appearance stream (the message says to call :php:meth:`clearAppearance` first), or PDFium
          refuses the colour.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setInteriorColor(int $red, int $green, int $blue, int $alpha = 255) -> void
 
@@ -2540,7 +2635,8 @@ Annotations
       :throws \\ValueError: A component is outside 0 to 255.
       :throws PdfiumException: The annotation was removed from its page, it has a normal
          appearance stream, or PDFium refuses the colour.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: fontColor() -> ?Color
 
@@ -2549,7 +2645,8 @@ Annotations
 
       :rtype: ?Color
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setFontColor(int $red, int $green, int $blue) -> void
 
@@ -2562,7 +2659,8 @@ Annotations
       :throws \\ValueError: A component is outside 0 to 255.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the font
          colour (such as on a non-FreeText annotation).
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: border() -> ?Border
 
@@ -2571,7 +2669,8 @@ Annotations
 
       :rtype: ?Border
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setBorder(float $horizontalRadius, float $verticalRadius, float $width) -> void
 
@@ -2585,7 +2684,8 @@ Annotations
       :throws \\ValueError: A value is not finite or is negative.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          border.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: quadPoints() -> array
 
@@ -2595,7 +2695,8 @@ Annotations
       :rtype: Quad[]
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The list would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: addQuadPoints(Quad $quad) -> void
 
@@ -2616,7 +2717,8 @@ Annotations
          constructor.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses: its type
          has no quad points.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setQuadPoints(int $index, Quad $quad) -> void
 
@@ -2631,7 +2733,8 @@ Annotations
          finite.
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses: its type
          has no quad points.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: vertices() -> array
 
@@ -2641,7 +2744,8 @@ Annotations
       :rtype: Point[]
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The list would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: line() -> ?array
 
@@ -2650,7 +2754,8 @@ Annotations
 
       :rtype: ?Point[]
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: inkStrokes() -> array
 
@@ -2660,7 +2765,8 @@ Annotations
       :rtype: Point[][]
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The strokes would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: addInkStroke(array $points) -> int
 
@@ -2682,7 +2788,8 @@ Annotations
       :throws PdfiumException: The annotation was removed from its page, or it is not an Ink
          annotation.
       :throws MemoryException: The points would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: removeInkStrokes() -> void
 
@@ -2692,7 +2799,8 @@ Annotations
 
       :throws PdfiumException: The annotation was removed from its page, or it is not an Ink
          annotation.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: hasKey(string $key) -> bool
 
@@ -2703,7 +2811,8 @@ Annotations
       :rtype: bool
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: valueType(string $key) -> string
 
@@ -2730,7 +2839,8 @@ Annotations
       :rtype: string
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: stringValue(string $key) -> ?string
 
@@ -2742,7 +2852,8 @@ Annotations
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The value would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: numberValue(string $key) -> ?float
 
@@ -2752,7 +2863,8 @@ Annotations
       :rtype: ?float
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: linkedAnnotation(string $key) -> ?Annotation
 
@@ -2785,7 +2897,8 @@ Annotations
       :rtype: ?Annotation
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setStringValue(string $key, string $value) -> void
 
@@ -2831,7 +2944,8 @@ Annotations
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses the
          value.
       :throws MemoryException: The value would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: clearAppearance() -> void
 
@@ -2844,7 +2958,8 @@ Annotations
       left with no appearance and draws nothing.
 
       :throws PdfiumException: The annotation was removed from its page, or PDFium refuses.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: link() -> ?Link
 
@@ -2854,7 +2969,8 @@ Annotations
       :rtype: ?Link
       :throws PdfiumException: The annotation was removed from its page.
       :throws MemoryException: The link would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setUri(string $uri) -> void
 
@@ -2877,7 +2993,8 @@ Annotations
       :throws \\ValueError: ``$uri`` is empty or contains a NUL byte.
       :throws PdfiumException: The annotation was removed from its page, or it is not a Link
          annotation.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: attachment() -> ?Attachment
 
@@ -2889,7 +3006,8 @@ Annotations
 
       :rtype: ?Attachment
       :throws PdfiumException: The annotation was removed from its page.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setAttachment(string $name, string $contents, ?string $description = null) -> Attachment
 
@@ -2920,7 +3038,8 @@ Annotations
          FileAttachment annotation; or PDFium cannot store the contents or description, and the
          annotation's previous file is gone.
       :throws MemoryException: The name or description would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: remove() -> void
 
@@ -2938,7 +3057,8 @@ Annotations
 
       :throws PdfiumException: The annotation was already removed from its page, or PDFium cannot
          remove it.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: Border
@@ -2987,9 +3107,9 @@ Forms
 
       :rtype: string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The name would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The name would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: alternateName() -> ?string
 
@@ -2997,9 +3117,9 @@ Forms
 
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The text would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The text would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: type() -> FormFieldType
 
@@ -3007,7 +3127,8 @@ Forms
 
       :rtype: FormFieldType
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: value() -> string
 
@@ -3016,9 +3137,9 @@ Forms
 
       :rtype: string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The value would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: exportValue() -> ?string
 
@@ -3027,9 +3148,9 @@ Forms
 
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The value would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The value would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: isChecked() -> bool
 
@@ -3037,7 +3158,8 @@ Forms
 
       :rtype: bool
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: rect() -> Rect
 
@@ -3045,7 +3167,8 @@ Forms
 
       :rtype: Rect
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: controlIndex() -> int
 
@@ -3053,7 +3176,8 @@ Forms
 
       :rtype: int
       :throws PdfiumException: The field is gone, or PDFium cannot read the field's group.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: controlCount() -> int
 
@@ -3061,7 +3185,8 @@ Forms
 
       :rtype: int
       :throws PdfiumException: The field is gone, or PDFium cannot read the field's group.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: options() -> array
 
@@ -3073,9 +3198,9 @@ Forms
 
       :rtype: FormFieldOption[]
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The options would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The options would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: flags() -> FormFieldFlags
 
@@ -3083,7 +3208,8 @@ Forms
 
       :rtype: FormFieldFlags
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setFlags(?bool $readOnly = null, ?bool $required = null, ?bool $noExport = null, ?bool $multiline = null, ?bool $password = null, ?bool $editable = null, ?bool $multiSelect = null) -> void
 
@@ -3092,7 +3218,8 @@ Forms
 
       :throws PdfiumException: The field is gone, a type-specific flag does not apply to this
          field's type, or PDFium refuses to update the flags (such as an orphan widget).
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: fontSize() -> ?float
 
@@ -3101,7 +3228,8 @@ Forms
 
       :rtype: ?float
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: fontColor() -> ?Color
 
@@ -3109,7 +3237,8 @@ Forms
 
       :rtype: ?Color
       :throws PdfiumException: The field is gone.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: script(FieldEvent $event) -> ?string
 
@@ -3119,9 +3248,9 @@ Forms
       :param FieldEvent $event: Which action event to read.
       :rtype: ?string
       :throws PdfiumException: The field is gone.
-      :throws MemoryException: The script would not fit under ``memory_limit``, or the system
-         allocator fails.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws MemoryException: The script would not fit under ``memory_limit``.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setValue(string $value) -> void
 
@@ -3136,7 +3265,8 @@ Forms
       :throws PdfiumException: The field is gone, it is not a text field or a combo box with the
          ``editable`` flag, or PDFium refuses to edit it.
       :throws MemoryException: The text would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setChecked(bool $checked = true) -> void
 
@@ -3149,7 +3279,8 @@ Forms
       :param bool $checked: The state to leave the button in.
       :throws PdfiumException: The field is gone, the field is not a checkbox or radio button, or
          PDFium did not leave the button in the requested state.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: select(int $option, bool $selected = true) -> void
 
@@ -3164,7 +3295,8 @@ Forms
       :throws \\ValueError: ``$option`` is not an option index of the field.
       :throws PdfiumException: The field is gone, the field is not a combo box or list box, or
          PDFium does not change the selection.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: FormFieldOption
@@ -3307,7 +3439,8 @@ Attachments
       :rtype: int
       :throws PdfiumException: The document's attachments changed since this one was fetched, or
          PDFium cannot find it in a damaged list, or the file belongs to an annotation.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: name() -> string
 
@@ -3320,7 +3453,8 @@ Attachments
          annotation's file: its annotation was removed or its page deleted (see above), or PDFium
          cannot find the file.
       :throws MemoryException: The name would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: contents() -> ?string
 
@@ -3334,7 +3468,8 @@ Attachments
          reading the file fails partway. For an annotation's file: its annotation was removed or its
          page deleted (see above), or PDFium cannot find the file.
       :throws MemoryException: The file would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: metadata() -> AttachmentMetadata
 
@@ -3345,7 +3480,8 @@ Attachments
          annotation's file: its annotation was removed or its page deleted (see above), or PDFium
          cannot find the file.
       :throws MemoryException: An entry would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setContents(string $contents) -> void
 
@@ -3373,7 +3509,8 @@ Attachments
          PDFium refuses, as for an entry that is only a file name string (see :ref:`attachments`).
          For an annotation's file: its annotation was removed or its page deleted (see above), or
          PDFium cannot find the file.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setDescription(string $description) -> void
 
@@ -3386,7 +3523,8 @@ Attachments
          :ref:`accessibility`).
       :throws PdfiumException: As :php:meth:`setContents`.
       :throws MemoryException: The description would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: hasKey(string $key) -> bool
 
@@ -3402,7 +3540,8 @@ Attachments
       :throws PdfiumException: The document's attachments changed since this one was fetched. For an
          annotation's file: its annotation was removed or its page deleted (see above), or PDFium
          cannot find the file.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: valueType(string $key) -> string
 
@@ -3426,7 +3565,8 @@ Attachments
       :rtype: string
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: As :php:meth:`hasKey`.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: stringValue(string $key) -> ?string
 
@@ -3445,7 +3585,8 @@ Attachments
       :throws \\ValueError: ``$key`` is empty or contains a NUL byte.
       :throws PdfiumException: As :php:meth:`hasKey`.
       :throws MemoryException: The value would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
    .. php:method:: setStringValue(string $key, string $value) -> void
 
@@ -3463,7 +3604,8 @@ Attachments
       :throws PdfiumException: As :php:meth:`hasKey`; also when the entry has no embedded file or
          the file has no ``/Params`` dictionary (see :ref:`attachments`).
       :throws MemoryException: The value would not fit under ``memory_limit``.
-      :throws BusyException: ZTS only: another thread is using PDFium.
+      :throws BusyException: ZTS only: another thread used PDFium for longer than
+         ``pdfium.lock_timeout``.
 
 
 .. php:class:: AttachmentMetadata
@@ -3875,6 +4017,12 @@ Ini settings
      - Empty, which means PDFium's own directories.
      - The directories PDFium scans for fonts a PDF does not embed, separated by ``:``. The
        extension reads it once when PHP starts; ``ini_set()`` cannot change it. See :ref:`fonts`.
+   * - ``pdfium.lock_timeout``
+     - ``-1``, which means no limit.
+     - ZTS PHP only. How many seconds a call waits while another thread is using PDFium before it
+       throws :php:exc:`BusyException`. Fractions such as ``0.5`` work, and ``0`` means it does not
+       wait. ``ini_set()`` can change it for the current thread; it refuses a value that is not a
+       number. See :ref:`threads`.
 
 
 .. _exceptions:
@@ -3980,24 +4128,22 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
    See :ref:`memory-limit`.
 
    Also thrown when PDFium cannot create a document, a page, a text, image, path or form object, or
-   a bitmap wrapper, when ``libpng`` fails to allocate its reader or writer, when a JPEG decode size
-   overflows, or when the system allocator fails in :php:meth:`Document::xfaPackets`,
-   :php:meth:`Page::formFields` or a :php:class:`FormField` method; raising ``memory_limit`` does
-   not help then.
+   a bitmap wrapper, when ``libpng`` fails to allocate its reader or writer, or when a JPEG decode
+   size overflows; raising ``memory_limit`` does not help then.
 
    These throw it that way: :php:meth:`Document::create`, :php:meth:`Document::fromImages`,
    :php:meth:`Document::extractPages`, :php:meth:`Document::merge`,
    :php:meth:`Document::insertPages` when it copies pages within one document,
-   :php:meth:`Document::xfaPackets`, :php:meth:`Page::formFields`, :php:meth:`Page::render`,
-   :php:meth:`Bitmap::toPng`, :php:meth:`Bitmap::savePng`, :php:class:`FormField` methods,
+   :php:meth:`Page::render`, :php:meth:`Bitmap::toPng`, :php:meth:`Bitmap::savePng`,
    :php:meth:`Page::stamp`, :php:meth:`Page::drawText`, :php:meth:`Page::drawImage`,
    :php:meth:`Page::drawRect`, :php:meth:`Page::drawLine`, :php:meth:`Bitmap::fromPngString` and
    :php:meth:`Bitmap::fromJpegString`.
 
 .. php:exception:: BusyException
 
-   ZTS PHP only. Another thread is using PDFium. The call changed nothing, but it may already have
-   read its input file; see :ref:`threads` before you retry.
+   ZTS PHP only. Another thread used PDFium for longer than ``pdfium.lock_timeout`` seconds; with the
+   default, ``-1``, it is never thrown. The call changed nothing, but it may already have read its
+   input file; see :ref:`threads` before you retry.
 
    Every :php:class:`Document`, :php:class:`Page`, :php:class:`TextPage`, :php:class:`PageIterator`,
    :php:class:`Attachment`, :php:class:`Annotation`, :php:class:`FormField`,

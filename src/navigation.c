@@ -15,20 +15,6 @@
 #define VISITED_ENTRY_BYTES (2 * PDFIUM_HASH_SLOT_BYTES)
 #define BOOKMARK_DEPTH 100
 
-enum {
-	BOOKMARK_TITLE,
-	BOOKMARK_OPEN,
-	BOOKMARK_COLOR,
-	BOOKMARK_ITALIC,
-	BOOKMARK_BOLD,
-	BOOKMARK_DESTINATION,
-	BOOKMARK_ACTION,
-	BOOKMARK_CHILDREN,
-};
-enum { LINK_RECT, LINK_QUAD_POINTS, LINK_DESTINATION, LINK_ACTION };
-enum { DEST_PAGE_INDEX, DEST_VIEW, DEST_PARAMS, DEST_X, DEST_Y, DEST_ZOOM };
-enum { ACTION_TYPE, ACTION_URI, ACTION_FILE_PATH, ACTION_DESTINATION };
-enum { NAMED_DEST_NAME, NAMED_DEST_DESTINATION };
 enum { STYLE_ITALIC = 1, STYLE_BOLD = 2 };
 
 typedef struct {
@@ -56,24 +42,10 @@ typedef struct {
 	unsigned long bytes;
 } named_dest;
 
-ZEND_METHOD(Pdfium_Bookmark, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Link, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_NamedDestination, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
+const char *const pdfium_quad_names[8] = {"x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4"};
 
 ZEND_METHOD(Pdfium_Quad, __construct)
 {
-	static const char *const names[] = {"x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4"};
 	double corners[8];
 
 	ZEND_PARSE_PARAMETERS_START(8, 8)
@@ -87,37 +59,17 @@ ZEND_METHOD(Pdfium_Quad, __construct)
 	Z_PARAM_DOUBLE(corners[7])
 	ZEND_PARSE_PARAMETERS_END();
 
-	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_quad, names, corners, 8)) {
+	if (!pdfium_coords_construct(ZEND_THIS, pdfium_ce_quad, pdfium_quad_names, corners, 8)) {
 		RETURN_THROWS();
 	}
 }
 
-ZEND_METHOD(Pdfium_Destination, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_Action, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_navigation_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_bookmark, "title open color italic bold destination action children") &&
-		pdfium_slots_named(pdfium_ce_link, "rect quadPoints destination action") &&
-		pdfium_slots_named(pdfium_ce_quad, "x1 y1 x2 y2 x3 y3 x4 y4") &&
-		pdfium_slots_named(pdfium_ce_destination, "pageIndex view params x y zoom") &&
-		pdfium_slots_named(pdfium_ce_action, "type uri filePath destination") &&
-		pdfium_slots_named(pdfium_ce_named_destination, "name destination");
-}
-
-static void optional_points(zval *zv, FPDF_BOOL has, FS_FLOAT value)
+static void optional_points_set(zend_object *obj, const char *name, FPDF_BOOL has, FS_FLOAT value)
 {
 	if (has) {
-		ZVAL_DOUBLE(zv, pdfium_points(value));
+		zend_update_property_double(obj->ce, obj, name, strlen(name), pdfium_points(value));
 	} else {
-		ZVAL_NULL(zv);
+		zend_update_property_null(obj->ce, obj, name, strlen(name));
 	}
 }
 
@@ -144,21 +96,22 @@ static void destination_set(zval *zv, FPDF_DOCUMENT doc, int pages, FPDF_DEST de
 	}
 	object_init_ex(zv, pdfium_ce_destination);
 	zend_object *obj = Z_OBJ_P(zv);
-	zval *zp = pdfium_slot(obj, DEST_PARAMS);
+	zval zp;
 
-	ZVAL_LONG(pdfium_slot(obj, DEST_PAGE_INDEX), index);
+	PDFIUM_SET_LONG(obj, "pageIndex", index);
 	if (views[view]) {
-		ZVAL_STRING(pdfium_slot(obj, DEST_VIEW), views[view]);
+		zend_update_property_string(obj->ce, obj, ZEND_STRL("view"), views[view]);
 	} else {
-		ZVAL_NULL(pdfium_slot(obj, DEST_VIEW));
+		PDFIUM_SET_NULL(obj, "view");
 	}
-	array_init_size(zp, 4);
+	array_init_size(&zp, 4);
 	for (unsigned long i = 0; i < count && i < 4; i++) {
-		add_next_index_double(zp, pdfium_points(params[i]));
+		add_next_index_double(&zp, pdfium_points(params[i]));
 	}
-	optional_points(pdfium_slot(obj, DEST_X), has_x, x);
-	optional_points(pdfium_slot(obj, DEST_Y), has_y, y);
-	optional_points(pdfium_slot(obj, DEST_ZOOM), has_zoom, zoom);
+	PDFIUM_SET(obj, "params", &zp);
+	optional_points_set(obj, "x", has_x, x);
+	optional_points_set(obj, "y", has_y, y);
+	optional_points_set(obj, "zoom", has_zoom, zoom);
 }
 
 static bool has_file_path(unsigned long type)
@@ -174,22 +127,32 @@ static unsigned long action_bytes(const action_info *a, void *buf, unsigned long
 	return has_file_path(a->type) ? FPDFAction_GetFilePath(a->action, buf, len) : 0;
 }
 
-static void action_bytes_set(zval *zv, const action_info *a, bool applies)
+static zend_string *action_bytes_fetch(const action_info *a)
 {
 	unsigned long bytes = a->bytes;
 
-	ZVAL_NULL(zv);
-	if (!applies || bytes <= 1) {
-		return;
+	if (bytes <= 1) {
+		return NULL;
 	}
 	zend_string *s = zend_string_alloc(bytes - 1, 0);
 
 	if (action_bytes(a, ZSTR_VAL(s), bytes) != bytes) {
 		zend_string_efree(s);
-		return;
+		return NULL;
 	}
 	ZSTR_VAL(s)[bytes - 1] = '\0';
-	ZVAL_STR(zv, s);
+	return s;
+}
+
+static void action_bytes_set(zend_object *obj, const char *name, const action_info *a, bool applies)
+{
+	zend_string *s = applies ? action_bytes_fetch(a) : NULL;
+
+	if (s) {
+		pdfium_property_give_str(obj, name, strlen(name), s);
+	} else {
+		zend_update_property_null(obj->ce, obj, name, strlen(name));
+	}
 }
 
 static action_info action_read(FPDF_DOCUMENT doc, FPDF_ACTION action)
@@ -203,7 +166,7 @@ static action_info action_read(FPDF_DOCUMENT doc, FPDF_ACTION action)
 	return a;
 }
 
-static void action_set(zval *zv, int pages, const action_info *a)
+static void action_set(zval *zv, const action_info *a, zval *dest)
 {
 	static const char *types[] = {"Unsupported", "GoTo", "GoToR", "URI", "Launch", "GoToE"};
 
@@ -214,26 +177,26 @@ static void action_set(zval *zv, int pages, const action_info *a)
 	object_init_ex(zv, pdfium_ce_action);
 	zend_object *obj = Z_OBJ_P(zv);
 
-	ZVAL_STRING(pdfium_slot(obj, ACTION_TYPE), a->type < sizeof(types) / sizeof(types[0]) ? types[a->type] : types[0]);
-	action_bytes_set(pdfium_slot(obj, ACTION_URI), a, a->type == PDFACTION_URI);
-	action_bytes_set(pdfium_slot(obj, ACTION_FILE_PATH), a, has_file_path(a->type));
-	if (a->type == PDFACTION_GOTO) {
-		destination_set(pdfium_slot(obj, ACTION_DESTINATION), a->doc, pages, FPDFAction_GetDest(a->doc, a->action));
-	} else {
-		ZVAL_NULL(pdfium_slot(obj, ACTION_DESTINATION));
-	}
+	zend_update_property_string(obj->ce, obj, ZEND_STRL("type"),
+		a->type < sizeof(types) / sizeof(types[0]) ? types[a->type] : types[0]);
+	action_bytes_set(obj, "uri", a, a->type == PDFACTION_URI);
+	action_bytes_set(obj, "filePath", a, has_file_path(a->type));
+	zend_update_property(obj->ce, obj, ZEND_STRL("destination"), dest);
 }
 
-static void targets_set(zval *dest_zv, zval *action_zv, int pages, FPDF_DEST own_dest, const action_info *a)
+static void targets_set(zend_object *obj, int pages, FPDF_DEST own_dest, const action_info *a)
 {
-	action_set(action_zv, pages, a);
+	zval dest, action;
+
+	ZVAL_NULL(&dest);
 	if (!a->action) {
-		destination_set(dest_zv, a->doc, pages, own_dest);
+		destination_set(&dest, a->doc, pages, own_dest);
 	} else if (a->type == PDFACTION_GOTO) {
-		ZVAL_COPY(dest_zv, pdfium_slot(Z_OBJ_P(action_zv), ACTION_DESTINATION));
-	} else {
-		ZVAL_NULL(dest_zv);
+		destination_set(&dest, a->doc, pages, FPDFAction_GetDest(a->doc, a->action));
 	}
+	action_set(&action, a, &dest);
+	PDFIUM_SET(obj, "destination", &dest);
+	PDFIUM_SET(obj, "action", &action);
 }
 
 static link_info link_read(FPDF_DOCUMENT doc, FPDF_LINK link)
@@ -255,7 +218,8 @@ void pdfium_quad_init(zval *zv, const FS_QUADPOINTSF *q)
 
 	object_init_ex(zv, pdfium_ce_quad);
 	for (int c = 0; c < 8; c++) {
-		ZVAL_DOUBLE(pdfium_slot(Z_OBJ_P(zv), c), pdfium_points(corners[c]));
+		zend_update_property_double(pdfium_ce_quad, Z_OBJ_P(zv), pdfium_quad_names[c], strlen(pdfium_quad_names[c]),
+			pdfium_points(corners[c]));
 	}
 }
 
@@ -282,10 +246,13 @@ static void link_set(zval *zv, FPDF_DOCUMENT doc, int pages, FPDF_LINK link, con
 	object_init_ex(zv, pdfium_ce_link);
 	zend_object *obj = Z_OBJ_P(zv);
 
-	pdfium_rect_init(pdfium_slot(obj, LINK_RECT), r.left, r.bottom, r.right, r.top);
-	quad_points_set(pdfium_slot(obj, LINK_QUAD_POINTS), link, li->quads);
-	targets_set(pdfium_slot(obj, LINK_DESTINATION), pdfium_slot(obj, LINK_ACTION), pages,
-		li->action.action ? NULL : FPDFLink_GetDest(doc, link), &li->action);
+	zval rect, quads;
+
+	pdfium_rect_init(&rect, r.left, r.bottom, r.right, r.top);
+	PDFIUM_SET(obj, "rect", &rect);
+	quad_points_set(&quads, link, li->quads);
+	PDFIUM_SET(obj, "quadPoints", &quads);
+	targets_set(obj, pages, li->action.action ? NULL : FPDFLink_GetDest(doc, link), &li->action);
 }
 
 bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link)
@@ -353,11 +320,11 @@ static unsigned long title_get(void *bm, unsigned short *buf, unsigned long byte
 	return FPDFBookmark_GetTitle(bm, buf, bytes);
 }
 
-static void bookmark_title_set(zval *zv, FPDF_BOOKMARK bm, unsigned long bytes)
+static zend_string *bookmark_title(FPDF_BOOKMARK bm, unsigned long bytes)
 {
 	zend_string *title = pdfium_utf16le_fetch(title_get, bm, bytes);
 
-	ZVAL_STR(zv, title ? title : ZSTR_EMPTY_ALLOC());
+	return title ? title : ZSTR_EMPTY_ALLOC();
 }
 
 static bool bookmark_fits(unsigned long title_bytes, const action_info *a, uint32_t held)
@@ -366,8 +333,8 @@ static bool bookmark_fits(unsigned long title_bytes, const action_info *a, uint3
 		(size_t) held * (2 * sizeof(zval) + VISITED_ENTRY_BYTES) + (size_t) a->bytes);
 }
 
-static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FPDF_BOOKMARK bm,
-	unsigned long title_bytes, const action_info *a)
+static zval *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FPDF_BOOKMARK bm, unsigned long title_bytes,
+	const action_info *a)
 {
 	zval zb;
 	int style = FPDFBookmark_GetStyle(bm);
@@ -375,16 +342,19 @@ static zend_object *bookmark_append(zval *into, FPDF_DOCUMENT doc, int pages, FP
 	object_init_ex(&zb, pdfium_ce_bookmark);
 	zend_object *obj = Z_OBJ(zb);
 
-	bookmark_title_set(pdfium_slot(obj, BOOKMARK_TITLE), bm, title_bytes);
-	ZVAL_BOOL(pdfium_slot(obj, BOOKMARK_OPEN), FPDFBookmark_GetCount(bm) > 0);
-	bookmark_color_set(pdfium_slot(obj, BOOKMARK_COLOR), bm);
-	ZVAL_BOOL(pdfium_slot(obj, BOOKMARK_ITALIC), style & STYLE_ITALIC);
-	ZVAL_BOOL(pdfium_slot(obj, BOOKMARK_BOLD), style & STYLE_BOLD);
-	targets_set(pdfium_slot(obj, BOOKMARK_DESTINATION), pdfium_slot(obj, BOOKMARK_ACTION), pages,
-		a->action ? NULL : FPDFBookmark_GetDest(doc, bm), a);
-	array_init(pdfium_slot(obj, BOOKMARK_CHILDREN));
+	zval color, children;
+
+	PDFIUM_SET_STR(obj, "title", bookmark_title(bm, title_bytes));
+	PDFIUM_SET_BOOL(obj, "open", FPDFBookmark_GetCount(bm) > 0);
+	bookmark_color_set(&color, bm);
+	PDFIUM_SET(obj, "color", &color);
+	PDFIUM_SET_BOOL(obj, "italic", (style & STYLE_ITALIC) != 0);
+	PDFIUM_SET_BOOL(obj, "bold", (style & STYLE_BOLD) != 0);
+	targets_set(obj, pages, a->action ? NULL : FPDFBookmark_GetDest(doc, bm), a);
+	array_init(&children);
+	PDFIUM_SET(obj, "children", &children);
 	add_next_index_zval(into, &zb);
-	return obj;
+	return zend_read_property(obj->ce, obj, ZEND_STRL("children"), true, &children);
 }
 
 static const char *bookmarks_of(FPDF_DOCUMENT doc, FPDF_BOOKMARK first, bool siblings, zval *return_value,
@@ -409,12 +379,12 @@ static const char *bookmarks_of(FPDF_DOCUMENT doc, FPDF_BOOKMARK first, bool sib
 			return "reading the bookmarks";
 		}
 		zend_hash_index_add_empty_element(visited, (zend_ulong) (uintptr_t) bm);
-		zend_object *obj = bookmark_append(level->into, doc, pages, bm, title_bytes, &a);
+		zval *children = bookmark_append(level->into, doc, pages, bm, title_bytes, &a);
 
 		level->next = siblings || depth > 1 ? FPDFBookmark_GetNextSibling(doc, bm) : NULL;
 		if (depth < BOOKMARK_DEPTH) {
 			levels[depth].next = FPDFBookmark_GetFirstChild(doc, bm);
-			levels[depth].into = pdfium_slot(obj, BOOKMARK_CHILDREN);
+			levels[depth].into = children;
 			depth++;
 		}
 	}
@@ -509,15 +479,16 @@ ZEND_METHOD(Pdfium_Document, namedDestinations)
 
 	array_init(return_value);
 	while (named_dest_next(&n)) {
-		zval zn;
+		zval zn, dest;
 
 		if (!named_dest_fits(&n, zend_hash_num_elements(Z_ARRVAL_P(return_value)))) {
 			oom = named_dest_oom;
 			break;
 		}
 		object_init_ex(&zn, pdfium_ce_named_destination);
-		ZVAL_STR(pdfium_slot(Z_OBJ(zn), NAMED_DEST_NAME), named_dest_name(&n));
-		destination_set(pdfium_slot(Z_OBJ(zn), NAMED_DEST_DESTINATION), h->doc, pages, n.dest);
+		PDFIUM_SET_STR(Z_OBJ(zn), "name", named_dest_name(&n));
+		destination_set(&dest, h->doc, pages, n.dest);
+		PDFIUM_SET(Z_OBJ(zn), "destination", &dest);
 		add_next_index_zval(return_value, &zn);
 	}
 	pdfium_leave_or_throw(return_value, oom);

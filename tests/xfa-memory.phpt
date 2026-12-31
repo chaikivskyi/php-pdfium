@@ -11,7 +11,7 @@ require __DIR__ . '/pdf.inc';
 ini_set('memory_limit', '256M');
 $doc = Pdfium\Document::fromString(xfa_pdf('[(small) 4 0 R (big) 5 0 R]', [
     stream_obj('<ok/>'),
-    stream_obj(str_repeat('A', 24 << 20)),
+    stream_obj(str_repeat('A', 40 << 20)),
 ]));
 ini_set('memory_limit', '64M');
 try {

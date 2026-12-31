@@ -5,18 +5,6 @@
 #include "php_pdfium.h"
 #include <fpdf_javascript.h>
 
-enum { JS_NAME, JS_SCRIPT };
-
-ZEND_METHOD(Pdfium_JavaScript, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_javascript_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_javascript, "name script");
-}
-
 typedef unsigned long (*text_getter)(FPDF_JAVASCRIPT_ACTION js, FPDF_WCHAR *buf, unsigned long bytes);
 
 static zend_string *text_fetch(text_getter get, FPDF_JAVASCRIPT_ACTION js, bool *oom)
@@ -42,8 +30,8 @@ static void javascript_append(zval *into, zend_string *name, zend_string *script
 	zval zv;
 
 	object_init_ex(&zv, pdfium_ce_javascript);
-	ZVAL_STR(pdfium_slot(Z_OBJ(zv), JS_NAME), name ? name : ZSTR_EMPTY_ALLOC());
-	ZVAL_STR(pdfium_slot(Z_OBJ(zv), JS_SCRIPT), script ? script : ZSTR_EMPTY_ALLOC());
+	PDFIUM_SET_STR(Z_OBJ(zv), "name", name ? name : ZSTR_EMPTY_ALLOC());
+	PDFIUM_SET_STR(Z_OBJ(zv), "script", script ? script : ZSTR_EMPTY_ALLOC());
 	add_next_index_zval(into, &zv);
 }
 

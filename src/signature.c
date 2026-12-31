@@ -8,19 +8,7 @@
 #define SIGNATURE_BYTES 256
 #define RANGE_PAIR_BYTES 256
 
-enum { SIG_CONTENTS, SIG_BYTE_RANGE, SIG_SUB_FILTER, SIG_REASON, SIG_TIME, SIG_DOC_MDP_PERMISSION, SIG_SLOTS };
-
 typedef unsigned long (*ascii_getter)(FPDF_SIGNATURE sig, char *buf, unsigned long len);
-
-ZEND_METHOD(Pdfium_Signature, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_signature_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_signature, "contents byteRange subFilter reason time docMdpPermission");
-}
 
 static unsigned long reason_get(void *sig, unsigned short *buf, unsigned long len)
 {
@@ -106,34 +94,38 @@ static bool ascii_fill(ascii_getter get, FPDF_SIGNATURE sig, zval *slot)
 
 static bool signature_fill(FPDF_SIGNATURE sig, zend_object *obj)
 {
+	zval contents, range, filter, time;
+	zend_string *reason = NULL;
 	size_t used = 0;
 	bool oom = false;
 
-	for (int i = 0; i < SIG_SLOTS; i++) {
-		ZVAL_NULL(pdfium_slot(obj, i));
+	ZVAL_NULL(&contents);
+	ZVAL_EMPTY_ARRAY(&range);
+	ZVAL_NULL(&filter);
+	ZVAL_NULL(&time);
+	if (!contents_fill(sig, &contents) || !byte_range_fill(sig, &range) ||
+		!ascii_fill(FPDFSignatureObj_GetSubFilter, sig, &filter) || !ascii_fill(FPDFSignatureObj_GetTime, sig, &time)) {
+		oom = true;
+	} else {
+		reason = pdfium_utf16le_fetch_under_limit(reason_get, (void *) sig, &used, &oom);
 	}
-	ZVAL_EMPTY_ARRAY(pdfium_slot(obj, SIG_BYTE_RANGE));
-
-	if (!contents_fill(sig, pdfium_slot(obj, SIG_CONTENTS)) ||
-		!byte_range_fill(sig, pdfium_slot(obj, SIG_BYTE_RANGE)) ||
-		!ascii_fill(FPDFSignatureObj_GetSubFilter, sig, pdfium_slot(obj, SIG_SUB_FILTER)) ||
-		!ascii_fill(FPDFSignatureObj_GetTime, sig, pdfium_slot(obj, SIG_TIME))) {
-		return false;
-	}
-	zend_string *reason = pdfium_utf16le_fetch_under_limit(reason_get, (void *) sig, &used, &oom);
-
-	if (oom) {
-		return false;
-	}
+	PDFIUM_SET(obj, "contents", &contents);
+	PDFIUM_SET(obj, "byteRange", &range);
+	PDFIUM_SET(obj, "subFilter", &filter);
+	PDFIUM_SET(obj, "time", &time);
 	if (reason) {
-		ZVAL_STR(pdfium_slot(obj, SIG_REASON), reason);
+		PDFIUM_SET_STR(obj, "reason", reason);
+	} else {
+		PDFIUM_SET_NULL(obj, "reason");
 	}
 	unsigned int permission = FPDFSignatureObj_GetDocMDPPermission(sig);
 
 	if (permission >= 1 && permission <= 3) {
-		ZVAL_LONG(pdfium_slot(obj, SIG_DOC_MDP_PERMISSION), permission);
+		PDFIUM_SET_LONG(obj, "docMdpPermission", permission);
+	} else {
+		PDFIUM_SET_NULL(obj, "docMdpPermission");
 	}
-	return true;
+	return !oom;
 }
 
 ZEND_METHOD(Pdfium_Document, signatureCount)

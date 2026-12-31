@@ -62,22 +62,6 @@ static const struct {
 	[META_CHECKSUM] = {param_get, "CheckSum", "checksum"},
 };
 
-ZEND_METHOD(Pdfium_Attachment, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_AttachmentMetadata, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_attachment_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_attachment_metadata,
-		"description subtype afRelationship creationDate modDate checksum");
-}
-
 static zend_object *attachment_new(pdfium_doc_handle *h, int index, FPDF_ATTACHMENT att)
 {
 	zval zv;
@@ -289,31 +273,29 @@ ZEND_METHOD(Pdfium_Document, addAttachment)
 		RETURN_THROWS();
 	}
 	const char *fail = NULL;
-	FPDF_ATTACHMENT att = NULL;
-	bool entered = pdfium_enter();
 
-	if (entered) {
-		att = FPDFDoc_AddAttachment(h->doc, wname);
-		if (!att) {
-			fail = "Cannot add the attachment: the name may already be used, or the "
-				   "document's attachment list cannot take it";
-		} else {
-			h->attachment_changes++;
-			if (!pdfium_attachment_fill(att, h->doc, contents, wdesc)) {
-				int index = attachment_index_of(h->doc, att);
-
-				fail = index >= 0 && FPDFDoc_DeleteAttachment(h->doc, index)
-					? "Cannot store the attachment's contents or description"
-					: "Cannot store the attachment's contents or description, "
-					  "and the entry PDFium added stays in the document";
-			}
-		}
-		pdfium_leave();
-	}
-	pdfium_attachment_args_free(wname, wdesc);
-	if (!entered) {
+	if (!pdfium_enter()) {
+		pdfium_attachment_args_free(wname, wdesc);
 		RETURN_THROWS();
 	}
+	FPDF_ATTACHMENT att = FPDFDoc_AddAttachment(h->doc, wname);
+
+	if (!att) {
+		fail = "Cannot add the attachment: the name may already be used, or the "
+			   "document's attachment list cannot take it";
+	} else {
+		h->attachment_changes++;
+		if (!pdfium_attachment_fill(att, h->doc, contents, wdesc)) {
+			int index = attachment_index_of(h->doc, att);
+
+			fail = index >= 0 && FPDFDoc_DeleteAttachment(h->doc, index)
+				? "Cannot store the attachment's contents or description"
+				: "Cannot store the attachment's contents or description, "
+				  "and the entry PDFium added stays in the document";
+		}
+	}
+	pdfium_leave();
+	pdfium_attachment_args_free(wname, wdesc);
 	if (fail) {
 		zend_throw_exception(pdfium_ce_exception, fail, 0);
 		RETURN_THROWS();
@@ -505,11 +487,13 @@ ZEND_METHOD(Pdfium_Attachment, metadata)
 	}
 	object_init_ex(return_value, pdfium_ce_attachment_metadata);
 	for (i = 0; i < META_SLOTS; i++) {
+		zval zv;
+
+		ZVAL_NULL(&zv);
 		if (values[i]) {
-			ZVAL_STR(pdfium_slot(Z_OBJ_P(return_value), i), values[i]);
-		} else {
-			ZVAL_NULL(pdfium_slot(Z_OBJ_P(return_value), i));
+			ZVAL_STR(&zv, values[i]);
 		}
+		pdfium_property_give(Z_OBJ_P(return_value), meta_fields[i].what, strlen(meta_fields[i].what), &zv);
 	}
 }
 

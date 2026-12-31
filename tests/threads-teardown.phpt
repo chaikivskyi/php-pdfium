@@ -15,25 +15,24 @@ if (PHP_VERSION_ID < 80400) {
 require __DIR__ . '/threads.inc';
 $fixtures = __DIR__ . '/fixtures';
 
-$task = static function (string $fixtures, string $how): array {
-    $doc = with_retry(fn () => Pdfium\Document::fromFile("$fixtures/text-3pages.pdf"));
-    $page = with_retry(fn () => $doc->page(1));
-    $bitmap = with_retry(fn () => $page->render(150));
+$task = static function (string $fixtures, string $how): string {
+    $doc = Pdfium\Document::fromFile("$fixtures/text-3pages.pdf");
+    $page = $doc->page(1);
+    $bitmap = $page->render(150);
     $it = $doc->pages();
-    $current = with_retry(fn () => $it->current());
+    $current = $it->current();
     $GLOBALS['keep'] = [
-        with_retry(fn () => Pdfium\Document::fromFile("$fixtures/form.pdf")),
-        with_retry(fn () => Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0)),
-        with_retry(fn () => Pdfium\Document::fromFile("$fixtures/form.pdf")->page(0)->render(100)),
-        with_retry(fn () => $doc->pages()),
+        Pdfium\Document::fromFile("$fixtures/form.pdf"),
+        Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0),
+        Pdfium\Document::fromFile("$fixtures/form.pdf")->page(0)->render(100),
+        $doc->pages(),
         $doc, $page, $bitmap, $it, $current,
     ];
-    $form = with_retry(fn () => Pdfium\Document::fromFile("$fixtures/form.pdf")->page(0));
-    with_retry(fn () => $form->render(72));
+    $form = Pdfium\Document::fromFile("$fixtures/form.pdf")->page(0);
+    $form->render(72);
     $GLOBALS['keep'][] = $form;
-    $end = microtime(true) + 10;
-    while (!isset($GLOBALS['busy']) && microtime(true) < $end) {
-        with_retry(fn () => $page->render(72));
+    for ($i = 0; $i < 20; $i++) {
+        $page->render(72);
     }
     if ($how === 'exit') {
         exit();
@@ -42,7 +41,7 @@ $task = static function (string $fixtures, string $how): array {
         ini_set('memory_limit', '64M');
         $GLOBALS['keep'][] = str_repeat('x', 128 << 20);
     }
-    return [$how, $GLOBALS['busy'] ?? 0];
+    return $how;
 };
 
 $runtimes = $futures = [];
@@ -51,27 +50,25 @@ foreach (['return', 'return', 'exit', 'fatal'] as $how) {
     $futures[] = $runtime->run($task, [$fixtures, $how]);
 }
 
-$page = with_retry(fn () => Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0));
+$page = Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0);
 $renders = 0;
 do {
-    with_retry(fn () => $page->render(100));
+    $page->render(100);
     $renders++;
     $running = count(array_filter($futures, fn ($f) => !$f->done()));
 } while ($running || $renders < 20);
 
-[[$how0, $busy0], [$how1, $busy1]] = [$futures[0]->value(), $futures[1]->value()];
-var_dump($how0, $how1);
-echo 'overlapped: ', ($GLOBALS['busy'] ?? 0) + $busy0 + $busy1 > 0 ? 'yes' : 'no', "\n";
+var_dump($futures[0]->value(), $futures[1]->value());
 
 $stop = sys_get_temp_dir() . '/pdfium-threads-teardown-stop-' . getmypid();
 @unlink($stop);
 @unlink("$stop.started");
 $renderer = new parallel\Runtime(__DIR__ . '/threads.inc');
 $rendering = $renderer->run(static function (string $fixtures, string $stop): bool {
-    $page = with_retry(fn () => Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0));
+    $page = Pdfium\Document::fromFile("$fixtures/a4.pdf")->page(0);
     $end = microtime(true) + 10;
     while (!file_exists($stop) && microtime(true) < $end) {
-        with_retry(fn () => $page->render(100));
+        $page->render(100);
         @touch("$stop.started");
     }
     return true;
@@ -96,7 +93,6 @@ echo "done\n";
 Fatal error: Allowed memory size of %d bytes exhausted%s(tried to allocate %d bytes) in %s on line %d
 string(6) "return"
 string(6) "return"
-overlapped: yes
 renderer started: yes
 bool(true)
 int(612)

@@ -39,12 +39,13 @@ What it does
 
 Requirements:
 
-=====================  ==========================================================================
-PHP                    8.2 to 8.6, NTS or ZTS. No FFI.
-Platforms              See :doc:`platforms`.
-``pdfium.font_paths``  Optional, the only ini setting. Tells PDFium where to find fonts; see
-                       :ref:`fonts`.
-=====================  ==========================================================================
+=======================  ==========================================================================
+PHP                      8.2 to 8.6, NTS or ZTS. No FFI.
+Platforms                See :doc:`platforms`.
+``pdfium.font_paths``    Optional ini setting. Tells PDFium where to find fonts; see :ref:`fonts`.
+``pdfium.lock_timeout``  Optional ini setting. Limits how long a thread waits for PDFium; see
+                         :ref:`threads`.
+=======================  ==========================================================================
 
 
 Installation

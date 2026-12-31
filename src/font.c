@@ -5,50 +5,21 @@
 #include "php_pdfium.h"
 #include <fpdf_edit.h>
 
-enum {
-	FONT_BASE_NAME,
-	FONT_FAMILY_NAME,
-	FONT_EMBEDDED,
-	FONT_WEIGHT,
-	FONT_FLAGS,
-};
-
-ZEND_METHOD(Pdfium_Font, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_font_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_font, "baseName familyName embedded weight flags");
-}
-
 typedef size_t (*font_name_getter)(FPDF_FONT font, char *buffer, size_t length);
 
-static void font_name_set(zval *slot, FPDF_FONT font, font_name_getter get, size_t size)
+static zend_string *font_name(FPDF_FONT font, font_name_getter get, size_t size)
 {
 	if (size <= 1) {
-		ZVAL_EMPTY_STRING(slot);
-		return;
+		return ZSTR_EMPTY_ALLOC();
 	}
 	zend_string *name = zend_string_alloc(size - 1, 0);
 
 	if (get(font, ZSTR_VAL(name), size) != size) {
 		zend_string_efree(name);
-		ZVAL_EMPTY_STRING(slot);
-		return;
+		return ZSTR_EMPTY_ALLOC();
 	}
 	ZSTR_VAL(name)[size - 1] = '\0';
-	ZVAL_NEW_STR(slot, name);
-}
-
-static void font_number_set(zval *slot, int value)
-{
-	if (value == -1) {
-		ZVAL_NULL(slot);
-	} else {
-		ZVAL_LONG(slot, value);
-	}
+	return name;
 }
 
 static bool page_font_append(zval *into, HashTable *seen, FPDF_FONT font)
@@ -69,11 +40,21 @@ static bool page_font_append(zval *into, HashTable *seen, FPDF_FONT font)
 	object_init_ex(&zv, pdfium_ce_font);
 	zend_object *obj = Z_OBJ(zv);
 
-	font_name_set(pdfium_slot(obj, FONT_BASE_NAME), font, FPDFFont_GetBaseFontName, base_size);
-	font_name_set(pdfium_slot(obj, FONT_FAMILY_NAME), font, FPDFFont_GetFamilyName, family_size);
-	ZVAL_BOOL(pdfium_slot(obj, FONT_EMBEDDED), FPDFFont_GetIsEmbedded(font) == 1);
-	font_number_set(pdfium_slot(obj, FONT_WEIGHT), FPDFFont_GetWeight(font));
-	font_number_set(pdfium_slot(obj, FONT_FLAGS), FPDFFont_GetFlags(font));
+	int weight = FPDFFont_GetWeight(font), flags = FPDFFont_GetFlags(font);
+
+	PDFIUM_SET_STR(obj, "baseName", font_name(font, FPDFFont_GetBaseFontName, base_size));
+	PDFIUM_SET_STR(obj, "familyName", font_name(font, FPDFFont_GetFamilyName, family_size));
+	PDFIUM_SET_BOOL(obj, "embedded", FPDFFont_GetIsEmbedded(font) == 1);
+	if (weight == -1) {
+		PDFIUM_SET_NULL(obj, "weight");
+	} else {
+		PDFIUM_SET_LONG(obj, "weight", weight);
+	}
+	if (flags == -1) {
+		PDFIUM_SET_NULL(obj, "flags");
+	} else {
+		PDFIUM_SET_LONG(obj, "flags", flags);
+	}
 	add_next_index_zval(into, &zv);
 	return true;
 }

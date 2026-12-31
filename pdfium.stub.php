@@ -66,7 +66,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PasswordException when the password is missing or wrong
      * @throws UnsupportedException when the document uses a security handler PDFium does not support,
      *         or when $lazy is true and the path goes through a stream wrapper
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function fromFile(string $path, ?string $password = null, bool $lazy = false): Document {}
 
@@ -75,7 +75,7 @@ final class Document implements \Countable, \IteratorAggregate
      * sets.
      *
      * @throws MemoryException when PDFium cannot create a document
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function create(): Document {}
 
@@ -86,21 +86,21 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when the bytes are not a PDF or are corrupted
      * @throws PasswordException when the password is missing or wrong
      * @throws UnsupportedException when the document uses a security handler PDFium does not support
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function fromString(string $bytes, ?string $password = null): Document {}
 
     /**
      * The number of pages.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function pageCount(): int {}
 
     /**
      * @implementation-alias Pdfium\Document::pageCount
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function count(): int {}
 
@@ -112,7 +112,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws \ValueError when $index is outside 0..pageCount()-1
      * @throws MemoryException when the label would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function pageLabel(int $index): ?string {}
 
@@ -122,7 +122,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws \ValueError when $index is outside 0..pageCount()-1
      * @throws FormatException when PDFium cannot read the page's size
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function pageSize(int $index): Size {}
 
@@ -131,7 +131,7 @@ final class Document implements \Countable, \IteratorAggregate
      * The document information entries; empty or missing ones are null.
      *
      * @throws MemoryException when an entry would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function metadata(): Metadata {}
 
@@ -140,7 +140,7 @@ final class Document implements \Countable, \IteratorAggregate
      * opened the document; effectivePermissions() gives the flags for the password used. They are
      * reported, never enforced.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function permissions(): Permissions {}
 
@@ -149,7 +149,7 @@ final class Document implements \Countable, \IteratorAggregate
      * encrypted or the owner password opened it, otherwise the same as permissions(). They are
      * reported, never enforced.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function effectivePermissions(): Permissions {}
 
@@ -158,7 +158,7 @@ final class Document implements \Countable, \IteratorAggregate
      * name of one digit, a dot and one digit, such as /2.0, otherwise the file header's; 0 when
      * neither gives one. Null for documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function version(): ?int {}
 
@@ -166,7 +166,7 @@ final class Document implements \Countable, \IteratorAggregate
      * Whether PDFium read the file's cross-reference table without rebuilding it; false for
      * documents from create(), fromImages(), extractPages(), merge() and nUp().
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function hasValidCrossReferenceTable(): bool {}
 
@@ -181,7 +181,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when the document was opened lazily and this call could not read its file in
      *         full; the document then refuses to be saved, as after a failed page load
      * @throws PdfiumException when PDFium lists more trailer ends than it counted just before
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function trailerEnds(): array {}
 
@@ -194,7 +194,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws FormatException when the document was opened lazily and this call could not read its file in
      *         full; the document can still be saved
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function isLinearized(): ?bool {}
 
@@ -203,7 +203,7 @@ final class Document implements \Countable, \IteratorAggregate
      * Whether the document says it is a tagged PDF (its /MarkInfo has /Marked set). It does not
      * check that the document has a usable structure tree.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function isTagged(): bool {}
 
@@ -212,7 +212,7 @@ final class Document implements \Countable, \IteratorAggregate
      * when there is none, it is empty, or PDFium cannot read it as text.
      *
      * @throws MemoryException when it would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function language(): ?string {}
 
@@ -225,7 +225,7 @@ final class Document implements \Countable, \IteratorAggregate
      *         character, or starts with what a PDF reader would take for a byte order mark
      * @throws MemoryException when $language would not fit under memory_limit
      * @throws PdfiumException when PDFium cannot set it
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setLanguage(string $language): void {}
 
@@ -234,7 +234,7 @@ final class Document implements \Countable, \IteratorAggregate
      * bytes; null when there is none or it is empty.
      *
      * @throws MemoryException when the identifier would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function permanentId(): ?string {}
 
@@ -243,7 +243,7 @@ final class Document implements \Countable, \IteratorAggregate
      * raw bytes; null when there is none or it is empty.
      *
      * @throws MemoryException when the identifier would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function changingId(): ?string {}
 
@@ -253,7 +253,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return Bookmark[]
      * @throws MemoryException when the outline would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function bookmarks(): array {}
 
@@ -264,7 +264,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return list<NamedDestination>
      * @throws MemoryException when the names would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function namedDestinations(): array {}
 
@@ -276,7 +276,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws \ValueError when the name contains a null byte
      * @throws MemoryException when a non-ASCII name is looked up and a listed name would not fit
      *         under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function namedDestination(string $name): ?Destination {}
 
@@ -290,12 +290,12 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return JavaScript[]
      * @throws MemoryException when the scripts would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function javaScripts(): array {}
 
     /**
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function attachmentCount(): int {}
 
@@ -305,14 +305,14 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return array<int, Attachment>
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function attachments(): array {}
 
     /**
      * @throws \ValueError when $index is outside 0..attachmentCount()-1
      * @throws FormatException when PDFium cannot read the entry
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function attachment(int $index): Attachment {}
 
@@ -328,7 +328,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws PdfiumException when PDFium refuses: the name may already be used, or the attachment list is damaged;
      *         or when PDFium cannot store the contents or description (the message says if the entry stays)
      * @throws MemoryException when the name or description would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function addAttachment(string $name, string $contents, ?string $description = null): Attachment {}
 
@@ -340,14 +340,14 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws \ValueError when $index is outside 0..attachmentCount()-1
      * @throws PdfiumException when PDFium cannot delete the entry
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function deleteAttachment(int $index): void {}
 
     /**
      * How many signature fields are at the top of the form's field list, signed or not.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function signatureCount(): int {}
 
@@ -357,7 +357,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @return Signature[]
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function signatures(): array {}
 
@@ -366,7 +366,7 @@ final class Document implements \Countable, \IteratorAggregate
      * document unchanged. XFA forms are told apart; they are not rendered or filled, though
      * xfaPackets() reads their raw packets.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function formType(): FormType {}
 
@@ -376,9 +376,8 @@ final class Document implements \Countable, \IteratorAggregate
      * duplicate packet names in an /XFA array. Returns an empty array for non-XFA documents.
      *
      * @return list<XfaPacket>
-     * @throws MemoryException when the packets would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the packets would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function xfaPackets(): array {}
 
@@ -387,7 +386,7 @@ final class Document implements \Countable, \IteratorAggregate
      *
      * @throws \ValueError when $index is outside 0..pageCount()-1
      * @throws FormatException when PDFium cannot load the page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function page(int $index): Page {}
 
@@ -400,7 +399,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws \ValueError when $index is outside 0..pageCount()-1
      * @throws PdfiumException when PDFium does not remove the page; held pages may then throw, see
      *         "Failed edits" in the behaviour documentation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function deletePage(int $index): void {}
 
@@ -416,7 +415,7 @@ final class Document implements \Countable, \IteratorAggregate
      *         is outside 0..pageCount()
      * @throws PdfiumException when PDFium cannot add the page; held pages may then throw, see "Failed
      *         edits" in the behaviour documentation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function addPage(float $width, float $height, ?int $index = null): Page {}
 
@@ -445,7 +444,7 @@ final class Document implements \Countable, \IteratorAggregate
      *         temporary copy that copying within this document needs
      * @throws PdfiumException when PDFium cannot write an edited page it copies, or cannot copy the
      *         pages; held pages may then throw, see "Failed edits" in the behaviour documentation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function insertPages(Document $source, ?array $indexes = null, ?int $index = null, bool $removeSecurity = false): void {}
 
@@ -463,7 +462,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws MemoryException when the indexes would not fit under memory_limit
      * @throws PdfiumException when PDFium fails, as it can on a damaged page tree; every held page then
      *         throws. See "Damaged page trees" and "Failed edits" in the behaviour documentation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function movePages(array $indexes, int $to): void {}
 
@@ -497,7 +496,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws MemoryException when the indexes would not fit under memory_limit, or PDFium cannot create
      *         the new document
      * @throws PdfiumException when PDFium cannot import the pages or write an edited page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function extractPages(array $indexes, bool $removeSecurity = false): Document {}
 
@@ -520,7 +519,7 @@ final class Document implements \Countable, \IteratorAggregate
      *         full
      * @throws PdfiumException when this document has no pages, or $columns and $rows are too large to
      *         lay out, or PDFium cannot write an edited page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function nUp(float $width, float $height, int $columns, int $rows, bool $removeSecurity = false): Document {}
 
@@ -541,7 +540,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when a document was opened lazily and its file could not be read in full
      * @throws MemoryException when PDFium cannot create the new document
      * @throws PdfiumException when PDFium cannot import the pages or write an edited page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function merge(array $documents, bool $removeSecurity = false): Document {}
 
@@ -567,7 +566,7 @@ final class Document implements \Countable, \IteratorAggregate
      *         bitmap wrapper or PNG reader
      * @throws PdfiumException when PDFium cannot set the image bitmap or matrix, insert the image
      *         object, or generate page content
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function fromImages(array $images, float $dpi = 72.0): Document {}
 
@@ -593,7 +592,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when the document was opened lazily and its file could not be read in full
      * @throws UnsupportedException when an edited page cannot be written back
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function save(string $path, bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): void {}
 
@@ -616,7 +615,7 @@ final class Document implements \Countable, \IteratorAggregate
      * @throws FormatException when the document was opened lazily and its file could not be read in full
      * @throws UnsupportedException when an edited page cannot be written back
      * @throws PdfiumException when PDFium cannot serialise the document or write an edited page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function toString(bool $removeSecurity = false, bool $incremental = false, ?int $version = null, bool $subsetFonts = false): string {}
 }
@@ -635,6 +634,7 @@ final readonly class Metadata
     public ?string $creationDate;
     public ?string $modDate;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -650,6 +650,7 @@ final readonly class AttachmentMetadata
     public ?string $modDate;
     public ?string $checksum;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -668,6 +669,7 @@ final readonly class Signature
     public ?string $time;
     public ?int $docMdpPermission;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -686,6 +688,7 @@ final readonly class Permissions
     public bool $assemble;
     public bool $printHighQuality;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -697,6 +700,7 @@ final readonly class Size
     public float $width;
     public float $height;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -708,6 +712,7 @@ final readonly class FormFieldOption
     public string $label;
     public bool $selected;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -724,6 +729,7 @@ final readonly class FormFieldFlags
     public bool $editable;
     public bool $multiSelect;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -736,6 +742,7 @@ final readonly class XfaPacket
     public string $name;
     public string $content;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -794,6 +801,7 @@ final readonly class Char
     public bool $hyphen;
     public bool $unicodeMapError;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -817,6 +825,7 @@ final readonly class TextRun
     public ?Color $fillColor;
     public float $angle;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -831,6 +840,7 @@ final readonly class TextMatch
     /** @var Rect[] */
     public array $rects;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -845,6 +855,7 @@ final readonly class WebLink
     /** @var Rect[] */
     public array $rects;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -863,6 +874,7 @@ final readonly class Bookmark
     /** @var Bookmark[] */
     public array $children;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -878,6 +890,7 @@ final readonly class Link
     public ?Destination $destination;
     public ?Action $action;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -924,6 +937,7 @@ final readonly class Border
     public float $verticalRadius;
     public float $width;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -940,6 +954,7 @@ final readonly class Destination
     public ?float $y;
     public ?float $zoom;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -951,6 +966,7 @@ final readonly class NamedDestination
     public string $name;
     public ?Destination $destination;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -964,6 +980,7 @@ final readonly class Action
     public ?string $filePath;
     public ?Destination $destination;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -975,6 +992,7 @@ final readonly class JavaScript
     public string $name;
     public string $script;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -990,6 +1008,7 @@ final readonly class JavaScript
  */
 final class Page
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -1004,7 +1023,7 @@ final class Page
      * shortest decimal PDFium's float holds (595.28).
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function width(): float {}
 
@@ -1013,7 +1032,7 @@ final class Page
      * shortest decimal PDFium's float holds (841.89).
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function height(): float {}
 
@@ -1022,7 +1041,7 @@ final class Page
      * tree.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function rotation(): int {}
 
@@ -1033,7 +1052,7 @@ final class Page
      *
      * @throws \ValueError when $degrees is not 0, 90, 180 or 270
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setRotation(int $degrees): void {}
 
@@ -1043,7 +1062,7 @@ final class Page
      * "Inherited page attributes" in the behaviour documentation.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function mediaBox(): ?Rect {}
 
@@ -1055,7 +1074,7 @@ final class Page
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setMediaBox(Rect $box): void {}
 
@@ -1065,7 +1084,7 @@ final class Page
      * its page tree; see "Inherited page attributes" in the behaviour documentation.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function cropBox(): ?Rect {}
 
@@ -1078,7 +1097,7 @@ final class Page
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setCropBox(Rect $box): void {}
 
@@ -1089,7 +1108,7 @@ final class Page
      * height().
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function bleedBox(): ?Rect {}
 
@@ -1100,7 +1119,7 @@ final class Page
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setBleedBox(Rect $box): void {}
 
@@ -1110,7 +1129,7 @@ final class Page
      * own. It does not affect width() and height().
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function trimBox(): ?Rect {}
 
@@ -1121,7 +1140,7 @@ final class Page
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setTrimBox(Rect $box): void {}
 
@@ -1131,7 +1150,7 @@ final class Page
      * its own. It does not affect width() and height().
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function artBox(): ?Rect {}
 
@@ -1142,7 +1161,7 @@ final class Page
      * @throws \ValueError when a side is unset or not finite, or left is not less than right or bottom
      *         not less than top once rounded to floats
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setArtBox(Rect $box): void {}
 
@@ -1152,7 +1171,7 @@ final class Page
      * don't overlap. It is not the extent of the page's content.
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit, or PDFium cannot read the box
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function boundingBox(): Rect {}
 
@@ -1163,7 +1182,7 @@ final class Page
      * @throws FormatException when PDFium cannot load the page's text
      * @throws MemoryException when the text would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function text(): string {}
 
@@ -1214,7 +1233,7 @@ final class Page
      *         and the check counts about 7 bytes a pixel in Bgrx, 8 in Bgra, 6 in Bgr and 5 in Gray
      * @throws PdfiumException when the page was deleted from its document, or its position is
      *         unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function render(
         float $dpi = 150.0,
@@ -1235,7 +1254,7 @@ final class Page
      *
      * @throws FormatException when PDFium cannot load the page's text
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function textPage(): TextPage {}
 
@@ -1247,7 +1266,7 @@ final class Page
      * @return Link[]
      * @throws MemoryException when the links would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function links(): array {}
 
@@ -1256,7 +1275,7 @@ final class Page
 
     /**
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function annotationCount(): int {}
 
@@ -1268,7 +1287,7 @@ final class Page
      * @return array<int, Annotation>
      * @throws MemoryException when the list would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function annotations(): array {}
 
@@ -1276,7 +1295,7 @@ final class Page
      * @throws \ValueError when $index is outside 0..annotationCount()-1
      * @throws FormatException when the entry is not an annotation, in a damaged list
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function annotation(int $index): Annotation {}
 
@@ -1296,7 +1315,7 @@ final class Page
      * @throws UnsupportedException when PDFium cannot create annotations of that type
      * @throws PdfiumException when PDFium cannot add the annotation, or the page was deleted or its
      *         position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function addAnnotation(string $type, Rect $rect): Annotation {}
 
@@ -1308,7 +1327,7 @@ final class Page
      * @throws \ValueError when $index is outside 0..annotationCount()-1
      * @throws PdfiumException when PDFium cannot remove the annotation, or the page was deleted or
      *         its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function removeAnnotation(int $index): void {}
 
@@ -1317,10 +1336,9 @@ final class Page
      * Like render(), this can add appearance streams that save() and toString() then include.
      *
      * @return FormField[]
-     * @throws MemoryException when the fields would not fit under memory_limit, or when the system
-     *         allocator fails
+     * @throws MemoryException when the fields would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function formFields(): array {}
 
@@ -1336,7 +1354,7 @@ final class Page
      *         refuses the edit, or the page was deleted or its position is unknown
      * @throws FormatException when PDFium cannot load the flattened page again; the Page then throws
      *         FormatException from every method except index(); fetch it again with Document::page()
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function flatten(bool $forPrint = false): bool {}
 
@@ -1354,7 +1372,7 @@ final class Page
      * @throws PdfiumException when the page was deleted from its document, its position is unknown
      *         after a failed edit, it was flattened through another Page sharing its copy, another
      *         Page refuses the edit, or PDFium cannot insert the stamped page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function stamp(
         PageXObject $xObject,
@@ -1383,7 +1401,7 @@ final class Page
      *         cannot allocate the text object
      * @throws PdfiumException when the page was deleted, its position is unknown, another Page
      *         refuses the edit, the standard font is unknown, or PDFium cannot draw the text
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function drawText(
         string $text,
@@ -1412,7 +1430,7 @@ final class Page
      * @throws \ArithmeticError when the summed width is not finite
      * @throws PdfiumException when the page was deleted, its position is unknown, or the standard
      *         font is unknown
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function measureText(
         string $text,
@@ -1435,7 +1453,7 @@ final class Page
      * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
      *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
      *         draw the rectangle
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function drawRect(
         Rect $rect,
@@ -1466,7 +1484,7 @@ final class Page
      * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
      *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
      *         draw the image
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function drawImage(
         Bitmap|string $image,
@@ -1490,7 +1508,7 @@ final class Page
      * @throws PdfiumException when the page was deleted, its position is unknown, it was flattened
      *         through another Page, another Page holds edits or wrote it back, or PDFium cannot
      *         draw the line
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function drawLine(
         float $x1,
@@ -1510,7 +1528,7 @@ final class Page
      * @throws MemoryException when the list would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was
      *         flattened through another Page sharing its copy
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function images(): array {}
 
@@ -1523,7 +1541,7 @@ final class Page
      * @throws MemoryException when the list would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was
      *         flattened through another Page sharing its copy
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function fonts(): array {}
 
@@ -1579,6 +1597,7 @@ final class Annotation
     public const FLAG_TOGGLE_NO_VIEW = 256;
 
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -1586,7 +1605,7 @@ final class Annotation
      * twice, the first.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function index(): int {}
 
@@ -1595,7 +1614,7 @@ final class Annotation
      * PDFium does not know.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function type(): string {}
 
@@ -1604,7 +1623,7 @@ final class Annotation
      * 0, 0, 0, 0 for an annotation without one; null when PDFium cannot read it.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function rect(): ?Rect {}
 
@@ -1618,7 +1637,7 @@ final class Annotation
      *         without it
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
      *         rectangle
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setRect(Rect $rect): void {}
 
@@ -1626,7 +1645,7 @@ final class Annotation
      * The annotation flags, a combination of the FLAG_* constants.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function flags(): int {}
 
@@ -1637,7 +1656,7 @@ final class Annotation
      * @throws \ValueError when $flags is outside 0..4294967295
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
      *         flags
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setFlags(int $flags): void {}
 
@@ -1646,7 +1665,7 @@ final class Annotation
      * A component far above 1 may read as 0. Null while the annotation has a normal appearance stream.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function color(): ?Color {}
 
@@ -1655,7 +1674,7 @@ final class Annotation
      * appearance stream.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function interiorColor(): ?Color {}
 
@@ -1667,7 +1686,7 @@ final class Annotation
      * @throws \ValueError when a component is outside 0..255
      * @throws PdfiumException when the annotation was removed from its page, the annotation has a
      *         normal appearance stream, or PDFium refuses the colour
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setColor(int $red, int $green, int $blue, int $alpha = 255): void {}
 
@@ -1678,7 +1697,7 @@ final class Annotation
      * @throws \ValueError when a component is outside 0..255
      * @throws PdfiumException when the annotation was removed from its page, the annotation has a
      *         normal appearance stream, or PDFium refuses the colour
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setInteriorColor(int $red, int $green, int $blue, int $alpha = 255): void {}
 
@@ -1689,7 +1708,7 @@ final class Annotation
      * support for the document. Null when unset.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function fontColor(): ?Color {}
 
@@ -1702,7 +1721,7 @@ final class Annotation
      * @throws \ValueError when a component is outside 0..255
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
      *         font colour (such as on a non-FreeText annotation)
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setFontColor(int $red, int $green, int $blue): void {}
 
@@ -1710,7 +1729,7 @@ final class Annotation
      * The border (/Border); null when the annotation has none or it has fewer than three numbers.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function border(): ?Border {}
 
@@ -1721,7 +1740,7 @@ final class Annotation
      * @throws \ValueError when a value is not finite or is negative
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
      *         border
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setBorder(float $horizontalRadius, float $verticalRadius, float $width): void {}
 
@@ -1732,7 +1751,7 @@ final class Annotation
      * @return Quad[]
      * @throws PdfiumException when the annotation was removed from its page
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function quadPoints(): array {}
 
@@ -1745,7 +1764,7 @@ final class Annotation
      *         constructor
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: the
      *         type has no quad points
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function addQuadPoints(Quad $quad): void {}
 
@@ -1758,7 +1777,7 @@ final class Annotation
      *         unset or not finite
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: the
      *         type has no quad points
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setQuadPoints(int $index, Quad $quad): void {}
 
@@ -1768,7 +1787,7 @@ final class Annotation
      * @return Point[]
      * @throws PdfiumException when the annotation was removed from its page
      * @throws MemoryException when the list would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function vertices(): array {}
 
@@ -1778,7 +1797,7 @@ final class Annotation
      *
      * @return Point[]|null
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function line(): ?array {}
 
@@ -1789,7 +1808,7 @@ final class Annotation
      * @return Point[][]
      * @throws PdfiumException when the annotation was removed from its page
      * @throws MemoryException when the strokes would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function inkStrokes(): array {}
 
@@ -1804,7 +1823,7 @@ final class Annotation
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: it is
      *         not an Ink annotation
      * @throws MemoryException when the points would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function addInkStroke(array $points): int {}
 
@@ -1814,7 +1833,7 @@ final class Annotation
      *
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses: it is
      *         not an Ink annotation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function removeInkStrokes(): void {}
 
@@ -1823,7 +1842,7 @@ final class Annotation
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function hasKey(string $key): bool {}
 
@@ -1833,7 +1852,7 @@ final class Annotation
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function valueType(string $key): string {}
 
@@ -1844,7 +1863,7 @@ final class Annotation
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page
      * @throws MemoryException when the value would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function stringValue(string $key): ?string {}
 
@@ -1853,7 +1872,7 @@ final class Annotation
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function numberValue(string $key): ?float {}
 
@@ -1865,7 +1884,7 @@ final class Annotation
      *
      * @throws \ValueError when $key is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function linkedAnnotation(string $key): ?Annotation {}
 
@@ -1881,7 +1900,7 @@ final class Annotation
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses the
      *         value
      * @throws MemoryException when the value would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setStringValue(string $key, string $value): void {}
 
@@ -1892,7 +1911,7 @@ final class Annotation
      * appearance for most types; the rest, such as a Stamp, are left with none and draw nothing.
      *
      * @throws PdfiumException when the annotation was removed from its page, or PDFium refuses
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function clearAppearance(): void {}
 
@@ -1909,7 +1928,7 @@ final class Annotation
      *
      * @throws PdfiumException when the annotation was removed from its page
      * @throws MemoryException when the link would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function link(): ?Link {}
 
@@ -1920,7 +1939,7 @@ final class Annotation
      * @throws \ValueError when $uri is empty or contains a null byte
      * @throws PdfiumException when the annotation was removed from its page, or it is not a Link
      *         annotation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setUri(string $uri): void {}
 
@@ -1930,7 +1949,7 @@ final class Annotation
      * no index.
      *
      * @throws PdfiumException when the annotation was removed from its page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function attachment(): ?Attachment {}
 
@@ -1946,7 +1965,7 @@ final class Annotation
      *         FileAttachment annotation; or when PDFium cannot store the contents or description,
      *         in which case the annotation's previous file is gone too
      * @throws MemoryException when the name or description would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setAttachment(string $name, string $contents, ?string $description = null): Attachment {}
 
@@ -1957,7 +1976,7 @@ final class Annotation
      *
      * @throws PdfiumException when the annotation was already removed from its page, or PDFium
      *         cannot remove it
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function remove(): void {}
 }
@@ -1977,6 +1996,7 @@ final class Annotation
  */
 final class Attachment
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -1985,7 +2005,7 @@ final class Attachment
      *
      * @throws PdfiumException when the document's attachments changed since it was fetched, or PDFium
      *         cannot find it in a damaged list, or the file belongs to an annotation
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function index(): int {}
 
@@ -1997,7 +2017,7 @@ final class Attachment
      *         annotation's file, when its annotation was removed or its page deleted, or PDFium
      *         cannot find the file
      * @throws MemoryException when the name would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function name(): string {}
 
@@ -2010,7 +2030,7 @@ final class Attachment
      *         reading the file fails partway; for an annotation's file, also when its annotation
      *         was removed or its page deleted, or PDFium cannot find the file
      * @throws MemoryException when the file would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function contents(): ?string {}
 
@@ -2019,7 +2039,7 @@ final class Attachment
      *         annotation's file, when its annotation was removed or its page deleted, or PDFium
      *         cannot find the file
      * @throws MemoryException when an entry would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function metadata(): AttachmentMetadata {}
 
@@ -2035,7 +2055,7 @@ final class Attachment
      *         PDFium refuses, as for an entry that is only a file name string; for an annotation's
      *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
      *         the file
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setContents(string $contents): void {}
 
@@ -2049,7 +2069,7 @@ final class Attachment
      *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
      *         the file
      * @throws MemoryException when the description would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setDescription(string $description): void {}
 
@@ -2062,7 +2082,7 @@ final class Attachment
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
      *         annotation's file, when its annotation was removed or its page deleted, or PDFium
      *         cannot find the file
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function hasKey(string $key): bool {}
 
@@ -2074,7 +2094,7 @@ final class Attachment
      * @throws PdfiumException when the document's attachments changed since it was fetched; for an
      *         annotation's file, when its annotation was removed or its page deleted, or PDFium
      *         cannot find the file
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function valueType(string $key): string {}
 
@@ -2089,7 +2109,7 @@ final class Attachment
      *         annotation's file, when its annotation was removed or its page deleted, or PDFium
      *         cannot find the file
      * @throws MemoryException when the value would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function stringValue(string $key): ?string {}
 
@@ -2107,7 +2127,7 @@ final class Attachment
      *         file, also when its annotation was removed or its page deleted, or PDFium cannot find
      *         the file
      * @throws MemoryException when the value would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setStringValue(string $key, string $value): void {}
 }
@@ -2162,15 +2182,15 @@ enum FieldEvent
  */
 final class FormField
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
      * The field's fully qualified name, as UTF-8, such as "parent.notes"; empty when it has none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the name would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the name would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function name(): string {}
 
@@ -2178,15 +2198,14 @@ final class FormField
      * The field's tooltip (/TU), as UTF-8; null when it has none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the text would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the text would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function alternateName(): ?string {}
 
     /**
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function type(): FormFieldType {}
 
@@ -2196,9 +2215,8 @@ final class FormField
      * checkbox or radio group the checked button's export value or "Off".
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the value would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function value(): string {}
 
@@ -2207,9 +2225,8 @@ final class FormField
      * and when the button gives none.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the value would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the value would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function exportValue(): ?string {}
 
@@ -2217,7 +2234,7 @@ final class FormField
      * Whether this checkbox or radio button is checked; false for any other field type.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function isChecked(): bool {}
 
@@ -2225,7 +2242,7 @@ final class FormField
      * The widget's rectangle on its page, in points.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function rect(): Rect {}
 
@@ -2234,7 +2251,7 @@ final class FormField
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         or when PDFium cannot read the field's group
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function controlIndex(): int {}
 
@@ -2243,7 +2260,7 @@ final class FormField
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         or when PDFium cannot read the field's group
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function controlCount(): int {}
 
@@ -2253,9 +2270,8 @@ final class FormField
      *
      * @return FormFieldOption[]
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the options would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the options would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function options(): array {}
 
@@ -2263,7 +2279,7 @@ final class FormField
      * The field's flags, limited to those that apply to its type.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function flags(): FormFieldFlags {}
 
@@ -2276,7 +2292,7 @@ final class FormField
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         when a type-specific flag does not apply to this field's type; or when PDFium refuses
      *         to update the flags (such as an orphan widget)
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setFlags(
         ?bool $readOnly = null,
@@ -2295,7 +2311,7 @@ final class FormField
      * orphan widget) or the value is not finite.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function fontSize(): ?float {}
 
@@ -2305,7 +2321,7 @@ final class FormField
      * when the chosen /DA sets no colour or neither is present.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function fontColor(): ?Color {}
 
@@ -2315,9 +2331,8 @@ final class FormField
      * script for that event or the script is empty.
      *
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened
-     * @throws MemoryException when the script would not fit under memory_limit, or when the system
-     *         allocator fails
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws MemoryException when the script would not fit under memory_limit
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function script(FieldEvent $event): ?string {}
 
@@ -2330,7 +2345,7 @@ final class FormField
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         when it is not a text field or editable combo box; or when PDFium refuses to edit it
      * @throws MemoryException when the text would not fit under memory_limit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setValue(string $value): void {}
 
@@ -2342,7 +2357,7 @@ final class FormField
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         when the field is not a checkbox or radio button; or when PDFium did not leave the
      *         button in the requested state
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function setChecked(bool $checked = true): void {}
 
@@ -2355,7 +2370,7 @@ final class FormField
      * @throws PdfiumException when the field is gone: its widget was removed or its page flattened;
      *         when the field is not a combo box or list box; or when PDFium refuses to change the
      *         selection
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function select(int $option, bool $selected = true): void {}
 }
@@ -2369,6 +2384,7 @@ final class FormField
  */
 final class TextPage
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -2376,7 +2392,7 @@ final class TextPage
      *
      * @throws MemoryException when the text would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function text(): string {}
 
@@ -2384,7 +2400,7 @@ final class TextPage
      * The number of characters: the size of chars().
      *
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function charCount(): int {}
 
@@ -2399,7 +2415,7 @@ final class TextPage
      * @throws \ValueError when $start is outside 0..charCount() or $length is negative
      * @throws MemoryException when the characters would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function chars(int $start = 0, ?int $length = null): array {}
 
@@ -2411,7 +2427,7 @@ final class TextPage
      * @return TextRun[]
      * @throws MemoryException when the runs would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function runs(): array {}
 
@@ -2423,7 +2439,7 @@ final class TextPage
      * @throws \ValueError when a side of $rect is unset or one its constructor refuses, as in one made without it
      * @throws MemoryException when the text would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function textIn(Rect $rect): string {}
 
@@ -2438,7 +2454,7 @@ final class TextPage
      *         without it
      * @throws MemoryException when the texts would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function textInEach(array $rects): array {}
 
@@ -2457,7 +2473,7 @@ final class TextPage
      * @throws \ValueError when $needle is empty, not valid UTF-8 or contains a null byte
      * @throws MemoryException when the matches would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function search(string $needle, bool $matchCase = false, bool $wholeWord = false, bool $overlapping = false): array {}
 
@@ -2468,7 +2484,7 @@ final class TextPage
      * @return WebLink[]
      * @throws MemoryException when the links would not fit under memory_limit
      * @throws PdfiumException when the page was deleted from its document, or its position is unknown after a failed edit
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function webLinks(): array {}
 }
@@ -2479,6 +2495,7 @@ final class TextPage
  */
 final class PageIterator implements \Iterator
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -2488,7 +2505,7 @@ final class PageIterator implements \Iterator
      *
      * @throws PdfiumException when the iterator is past the last page
      * @throws FormatException when PDFium cannot load the page
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function current(): Page {}
 
@@ -2501,7 +2518,7 @@ final class PageIterator implements \Iterator
     /**
      * Whether the iterator is on a page.
      *
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function valid(): bool {}
 }
@@ -2533,6 +2550,7 @@ enum BitmapFormat
  */
 final class Bitmap
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
 
@@ -2690,6 +2708,7 @@ final readonly class ImageMetadata
     public ?int $bitsPerPixel;
     public ColorSpace $colorSpace;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -2704,6 +2723,7 @@ final readonly class Font
     public ?int $weight;
     public ?int $flags;
 
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 }
 
@@ -2728,6 +2748,7 @@ final readonly class Font
  */
 final class PageXObject
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
@@ -2742,7 +2763,7 @@ final class PageXObject
      *         false, or the page was edited and cannot be written back
      * @throws FormatException when $source was opened lazily and its file could not be read in full
      * @throws PdfiumException when PDFium cannot copy the page or write its edits
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public static function fromPage(Document $document, Document $source, int $index, bool $removeSecurity = false): PageXObject {}
 
@@ -2758,13 +2779,14 @@ final class PageXObject
  */
 final class PageImage
 {
+    /** @implementation-alias Pdfium\Document::__construct */
     private function __construct() {}
 
     /**
      * The image's bounding box in unrotated page points (with parent form XObject transforms applied).
      *
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function bounds(): Rect {}
 
@@ -2773,7 +2795,7 @@ final class PageImage
      *
      * @throws FormatException when PDFium cannot read the image's pixel size
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function pixelWidth(): int {}
 
@@ -2782,7 +2804,7 @@ final class PageImage
      *
      * @throws FormatException when PDFium cannot read the image's pixel size
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function pixelHeight(): int {}
 
@@ -2791,7 +2813,7 @@ final class PageImage
      *
      * @throws FormatException when PDFium cannot read the image's metadata
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function metadata(): ImageMetadata {}
 
@@ -2802,7 +2824,7 @@ final class PageImage
      * @throws FormatException when PDFium cannot read a filter name
      * @throws MemoryException when the list would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function filters(): array {}
 
@@ -2813,7 +2835,7 @@ final class PageImage
      * @throws FormatException when PDFium cannot read the raw image data
      * @throws MemoryException when the data would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function rawData(): ?string {}
 
@@ -2823,7 +2845,7 @@ final class PageImage
      * @throws FormatException when PDFium returns an unreadable bitmap
      * @throws MemoryException when the bitmap would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function bitmap(): ?Bitmap {}
 
@@ -2835,7 +2857,7 @@ final class PageImage
      * @throws FormatException when PDFium returns an unreadable bitmap
      * @throws MemoryException when the bitmap would not fit under memory_limit
      * @throws PdfiumException when the page was deleted, its position is unknown, or it was flattened
-     * @throws BusyException on ZTS PHP when another thread is using PDFium
+     * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function renderedBitmap(): ?Bitmap {}
 }

@@ -80,35 +80,6 @@ static unsigned long script_get(void *source, unsigned short *buf, unsigned long
 	return FPDFAnnot_GetFormAdditionalActionJavaScript(s->form, s->annot, s->event, buf, len);
 }
 
-ZEND_METHOD(Pdfium_FormField, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_FormFieldOption, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_FormFieldFlags, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-ZEND_METHOD(Pdfium_XfaPacket, __construct)
-{
-	ZEND_PARSE_PARAMETERS_NONE();
-}
-
-bool pdfium_form_slots_match(void)
-{
-	return pdfium_slots_named(pdfium_ce_form_field_option, "label selected") &&
-		pdfium_slots_named(pdfium_ce_form_field_flags,
-			"readOnly required noExport multiline password "
-			"editable multiSelect") &&
-		pdfium_slots_named(pdfium_ce_xfa_packet, "name content");
-}
-
 static zend_object *field_new(pdfium_page *p, FPDF_ANNOTATION annot)
 {
 	zval zv;
@@ -140,10 +111,7 @@ static FPDF_PAGE fill_get_page(FPDF_FORMFILLINFO *info, FPDF_DOCUMENT doc, int i
 		if (count <= 0 || !pdfium_memory_fits((size_t) count * sizeof(FPDF_PAGE))) {
 			return NULL;
 		}
-		fill->pages = calloc((size_t) count, sizeof(FPDF_PAGE));
-		if (!fill->pages) {
-			return NULL;
-		}
+		fill->pages = ecalloc((size_t) count, sizeof(FPDF_PAGE));
 		fill->count = count;
 	}
 	if (index < 0 || index >= fill->count) {
@@ -199,72 +167,29 @@ static void field_leave(field_span *s)
 			FPDF_ClosePage(fill.pages[i]);
 		}
 	}
-	free(fill.pages);
+	if (fill.pages) {
+		efree(fill.pages);
+	}
 	pdfium_leave();
-}
-
-typedef enum { ALLOC_OK, OVER_LIMIT, OUT_OF_MEMORY } alloc_status;
-
-static void alloc_throw(alloc_status fail, const char *what)
-{
-	if (fail == OVER_LIMIT) {
-		pdfium_memory_throw(what);
-	} else {
-		pdfium_out_of_memory_throw(what);
-	}
-}
-
-static unsigned short *units_take(pdfium_utf16le_getter get, void *source, size_t *count, size_t *used,
-	alloc_status *fail)
-{
-	unsigned long bytes = get(source, NULL, 0);
-	unsigned short *units = NULL;
-
-	*count = 0;
-	if (bytes <= 2) {
-		return NULL;
-	}
-	*used += (size_t) bytes + (size_t) bytes / 2 * 3;
-	if (!pdfium_memory_fits(*used)) {
-		*fail = OVER_LIMIT;
-		return NULL;
-	}
-	if (!(units = malloc(bytes))) {
-		*fail = OUT_OF_MEMORY;
-		return NULL;
-	}
-	*count = pdfium_utf16le_read(get, source, units, bytes);
-	return units;
-}
-
-static zend_string *units_finish(unsigned short *units, size_t count)
-{
-	zend_string *s = count ? pdfium_utf16le_to_utf8(units, count) : NULL;
-
-	free(units);
-	return s;
 }
 
 static void field_string_return(zval *self, zval *return_value, pdfium_utf16le_getter get, int event, bool nullable)
 {
 	field_span s;
-	size_t count;
 	size_t used = 0;
-	alloc_status fail = ALLOC_OK;
+	bool oom = false;
 
 	if (!field_enter(self, &s)) {
 		RETURN_THROWS();
 	}
 	s.event = event;
-	unsigned short *units = units_take(get, &s, &count, &used, &fail);
+	zend_string *str = pdfium_utf16le_fetch_under_limit(get, &s, &used, &oom);
 
 	field_leave(&s);
-	if (fail) {
-		alloc_throw(fail, "reading the form field");
+	if (oom) {
+		pdfium_memory_throw("reading the form field");
 		RETURN_THROWS();
 	}
-	zend_string *str = units_finish(units, count);
-
 	if (str) {
 		RETURN_STR(str);
 	}
@@ -292,89 +217,47 @@ ZEND_METHOD(Pdfium_Document, formType)
 	RETURN_OBJ_COPY(zend_enum_get_case_cstr(pdfium_ce_form_type, PDFIUM_CASE_NAME(form_type_cases, type)));
 }
 
-typedef struct {
-	char *name;
-	size_t name_len;
-	char *content;
-	size_t content_len;
-} xfa_raw;
-
-static void xfa_free_all(xfa_raw *items, int count)
-{
-	if (!items) {
-		return;
-	}
-	for (int i = 0; i < count; i++) {
-		free(items[i].name);
-		free(items[i].content);
-	}
-	free(items);
-}
-
-static bool xfa_fail_limit(alloc_status *fail)
-{
-	(void) pdfium_memory_fits(SIZE_MAX);
-	*fail = OVER_LIMIT;
-	return false;
-}
-
-static bool xfa_read_packet(FPDF_DOCUMENT doc, int index, size_t *used, xfa_raw *out, alloc_status *fail)
+static bool xfa_read_packet(FPDF_DOCUMENT doc, int index, size_t rest, zval *packets)
 {
 	unsigned long name_len = FPDF_GetXFAPacketName(doc, index, NULL, 0);
+	unsigned long content_len = 0, actual_len = 0;
 
-	if (name_len == 0) {
+	if (name_len == 0 || !FPDF_GetXFAPacketContent(doc, index, NULL, 0, &content_len)) {
+		return true;
+	}
+	if (!pdfium_memory_fits(rest + name_len + content_len)) {
 		return false;
 	}
-	unsigned long content_len = 0;
+	zend_string *name = zend_string_alloc(name_len, 0);
+	zend_string *content = zend_string_alloc(content_len, 0);
+	unsigned long got_name = FPDF_GetXFAPacketName(doc, index, ZSTR_VAL(name), name_len);
 
-	if (!FPDF_GetXFAPacketContent(doc, index, NULL, 0, &content_len)) {
-		return false;
+	if (!got_name || got_name > name_len ||
+		(content_len &&
+			(!FPDF_GetXFAPacketContent(doc, index, ZSTR_VAL(content), content_len, &actual_len) ||
+				actual_len > content_len))) {
+		zend_string_efree(name);
+		zend_string_efree(content);
+		return true;
 	}
-	if ((size_t) content_len > SIZE_MAX - (size_t) name_len ||
-		(size_t) name_len + (size_t) content_len > (SIZE_MAX - *used) / 2) {
-		return xfa_fail_limit(fail);
-	}
-	size_t reserve = ((size_t) name_len + (size_t) content_len) * 2;
+	ZSTR_LEN(name) = got_name - (ZSTR_VAL(name)[got_name - 1] == '\0');
+	ZSTR_VAL(name)[ZSTR_LEN(name)] = '\0';
+	ZSTR_LEN(content) = actual_len;
+	ZSTR_VAL(content)[actual_len] = '\0';
 
-	if (!pdfium_memory_fits(*used + reserve)) {
-		*fail = OVER_LIMIT;
-		return false;
-	}
-	*used += reserve;
-	char *name_buf = malloc(name_len);
-	char *content_buf = content_len ? malloc(content_len) : NULL;
+	zval zv;
 
-	if (!name_buf || (content_len && !content_buf)) {
-		free(name_buf);
-		free(content_buf);
-		*fail = OUT_OF_MEMORY;
-		return false;
-	}
-	unsigned long got_name = FPDF_GetXFAPacketName(doc, index, name_buf, name_len);
-	unsigned long actual_len = 0;
-	bool ok = got_name > 0 && got_name <= name_len &&
-		(!content_len ||
-			(FPDF_GetXFAPacketContent(doc, index, content_buf, content_len, &actual_len) && actual_len <= content_len));
-
-	if (!ok) {
-		*used -= reserve;
-		free(name_buf);
-		free(content_buf);
-		return false;
-	}
-	if (name_buf[got_name - 1] == '\0') {
-		got_name--;
-	}
-	*out = (xfa_raw) {name_buf, got_name, content_buf, content_len ? actual_len : 0};
+	object_init_ex(&zv, pdfium_ce_xfa_packet);
+	PDFIUM_SET_STR(Z_OBJ(zv), "name", name);
+	PDFIUM_SET_STR(Z_OBJ(zv), "content", content);
+	add_next_index_zval(packets, &zv);
 	return true;
 }
 
 ZEND_METHOD(Pdfium_Document, xfaPackets)
 {
 	FPDF_DOCUMENT doc = pdfium_this_document(ZEND_THIS)->doc;
-	xfa_raw *items = NULL;
-	int n = 0;
-	alloc_status fail = ALLOC_OK;
+	size_t per_entry = sizeof(Bucket) + sizeof(zend_object) + 2 * sizeof(zval) + 2 * sizeof(zend_string);
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!pdfium_enter()) {
@@ -386,47 +269,19 @@ ZEND_METHOD(Pdfium_Document, xfaPackets)
 		pdfium_leave();
 		RETURN_EMPTY_ARRAY();
 	}
-	size_t per_entry =
-		sizeof(xfa_raw) + sizeof(Bucket) + sizeof(zend_object) + 2 * sizeof(zval) + 2 * sizeof(zend_string);
-	size_t used = 0;
+	bool fits = pdfium_memory_fits((size_t) count * per_entry);
 
-	if ((size_t) count > SIZE_MAX / per_entry) {
-		xfa_fail_limit(&fail);
-	} else if (!pdfium_memory_fits(used = (size_t) count * per_entry)) {
-		fail = OVER_LIMIT;
-	} else if (!(items = calloc((size_t) count, sizeof(xfa_raw)))) {
-		fail = OUT_OF_MEMORY;
+	array_init(return_value);
+	for (int i = 0; fits && i < count; i++) {
+		fits = xfa_read_packet(doc, i, (size_t) (count - i) * per_entry, return_value);
 	}
-	for (int i = 0; !fail && i < count; i++) {
-		if (xfa_read_packet(doc, i, &used, &items[n], &fail)) {
-			n++;
-		}
-	}
-	pdfium_leave();
-	if (fail) {
-		xfa_free_all(items, n);
-		alloc_throw(fail, "reading the document's XFA packets");
-		RETURN_THROWS();
-	}
-	array_init_size(return_value, (uint32_t) n);
-	for (int i = 0; i < n; i++) {
-		zval zv;
-
-		object_init_ex(&zv, pdfium_ce_xfa_packet);
-		ZVAL_STRINGL_FAST(pdfium_slot(Z_OBJ(zv), 0), items[i].name, items[i].name_len);
-		ZVAL_STRINGL_FAST(pdfium_slot(Z_OBJ(zv), 1), items[i].content, items[i].content_len);
-		free(items[i].name);
-		free(items[i].content);
-		add_next_index_zval(return_value, &zv);
-	}
-	free(items);
+	pdfium_leave_or_throw(return_value, fits ? NULL : "reading the document's XFA packets");
 }
 
 ZEND_METHOD(Pdfium_Page, formFields)
 {
 	pdfium_page *p = pdfium_page_from_obj(Z_OBJ_P(ZEND_THIS));
 	pdfium_page_handle *ph = p->ph;
-	alloc_status fail = ALLOC_OK;
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!pdfium_page_enter(ZEND_THIS)) {
@@ -436,44 +291,25 @@ ZEND_METHOD(Pdfium_Page, formFields)
 		pdfium_leave();
 		RETURN_EMPTY_ARRAY();
 	}
-	int count = FPDFPage_GetAnnotCount(ph->page);
-	FPDF_ANNOTATION *widgets = NULL;
-	int n = 0;
+	int count = MAX(FPDFPage_GetAnnotCount(ph->page), 0);
+	bool fits = pdfium_memory_fits((size_t) count * (sizeof(pdfium_form_field) + 2 * sizeof(zval)));
 
-	if (count < 0) {
-		count = 0;
-	}
-	if (!pdfium_memory_fits((size_t) count * (sizeof(FPDF_ANNOTATION) + sizeof(pdfium_form_field) + sizeof(zval)))) {
-		fail = OVER_LIMIT;
-	} else if (count && !(widgets = malloc((size_t) count * sizeof(FPDF_ANNOTATION)))) {
-		fail = OUT_OF_MEMORY;
-	} else {
-		for (int i = 0; i < count; i++) {
-			FPDF_ANNOTATION a = FPDFPage_GetAnnot(ph->page, i);
-
-			if (!a) {
-				continue;
-			}
-			if (FPDFAnnot_GetSubtype(a) == FPDF_ANNOT_WIDGET) {
-				widgets[n++] = a;
-			} else {
-				FPDFPage_CloseAnnot(a);
-			}
-		}
-	}
-	pdfium_leave();
-	if (fail) {
-		alloc_throw(fail, "reading the form fields");
-		RETURN_THROWS();
-	}
-	array_init_size(return_value, (uint32_t) n);
-	for (int i = 0; i < n; i++) {
+	array_init(return_value);
+	for (int i = 0; fits && i < count; i++) {
+		FPDF_ANNOTATION a = FPDFPage_GetAnnot(ph->page, i);
 		zval zv;
 
-		ZVAL_OBJ(&zv, field_new(p, widgets[i]));
+		if (!a) {
+			continue;
+		}
+		if (FPDFAnnot_GetSubtype(a) != FPDF_ANNOT_WIDGET) {
+			FPDFPage_CloseAnnot(a);
+			continue;
+		}
+		ZVAL_OBJ(&zv, field_new(p, a));
 		add_next_index_zval(return_value, &zv);
 	}
-	free(widgets);
+	pdfium_leave_or_throw(return_value, fits ? NULL : "reading the form fields");
 }
 
 ZEND_METHOD(Pdfium_Page, flatten)
@@ -523,17 +359,18 @@ ZEND_METHOD(Pdfium_Page, flatten)
 typedef struct {
 	int mask;
 	int required_type;
+	const char *name;
 	const char *action;
 } field_flag_spec;
 
 static const field_flag_spec field_flags[] = {
-	{FPDF_FORMFLAG_READONLY, -1, NULL},
-	{FPDF_FORMFLAG_REQUIRED, -1, NULL},
-	{FPDF_FORMFLAG_NOEXPORT, -1, NULL},
-	{FPDF_FORMFLAG_TEXT_MULTILINE, FPDF_FORMFIELD_TEXTFIELD, "set the multiline flag of"},
-	{FPDF_FORMFLAG_TEXT_PASSWORD, FPDF_FORMFIELD_TEXTFIELD, "set the password flag of"},
-	{FPDF_FORMFLAG_CHOICE_EDIT, FPDF_FORMFIELD_COMBOBOX, "set the editable flag of"},
-	{FPDF_FORMFLAG_CHOICE_MULTI_SELECT, FPDF_FORMFIELD_LISTBOX, "set the multiSelect flag of"},
+	{FPDF_FORMFLAG_READONLY, -1, "readOnly", NULL},
+	{FPDF_FORMFLAG_REQUIRED, -1, "required", NULL},
+	{FPDF_FORMFLAG_NOEXPORT, -1, "noExport", NULL},
+	{FPDF_FORMFLAG_TEXT_MULTILINE, FPDF_FORMFIELD_TEXTFIELD, "multiline", "set the multiline flag of"},
+	{FPDF_FORMFLAG_TEXT_PASSWORD, FPDF_FORMFIELD_TEXTFIELD, "password", "set the password flag of"},
+	{FPDF_FORMFLAG_CHOICE_EDIT, FPDF_FORMFIELD_COMBOBOX, "editable", "set the editable flag of"},
+	{FPDF_FORMFLAG_CHOICE_MULTI_SELECT, FPDF_FORMFIELD_LISTBOX, "multiSelect", "set the multiSelect flag of"},
 };
 
 enum { FIELD_FLAG_COUNT = sizeof(field_flags) / sizeof(field_flags[0]) };
@@ -555,21 +392,15 @@ ZEND_METHOD(Pdfium_FormField, flags)
 		bool on =
 			(field_flags[i].required_type < 0 || type == field_flags[i].required_type) && (bits & field_flags[i].mask);
 
-		ZVAL_BOOL(pdfium_slot(Z_OBJ_P(return_value), (int) i), on);
+		zend_update_property_bool(pdfium_ce_form_field_flags, Z_OBJ_P(return_value), field_flags[i].name,
+			strlen(field_flags[i].name), on);
 	}
 }
-
-typedef struct {
-	unsigned short *units;
-	size_t count;
-	bool selected;
-} option_label;
 
 ZEND_METHOD(Pdfium_FormField, options)
 {
 	field_span s;
-	option_label *labels = NULL;
-	alloc_status fail = ALLOC_OK;
+	bool oom;
 
 	ZEND_PARSE_PARAMETERS_NONE();
 	if (!field_enter(ZEND_THIS, &s)) {
@@ -577,46 +408,28 @@ ZEND_METHOD(Pdfium_FormField, options)
 	}
 	int type = FPDFAnnot_GetFormFieldType(s.form, s.annot);
 	int count = type == FPDF_FORMFIELD_COMBOBOX || type == FPDF_FORMFIELD_LISTBOX
-		? FPDFAnnot_GetOptionCount(s.form, s.annot)
+		? MAX(FPDFAnnot_GetOptionCount(s.form, s.annot), 0)
 		: 0;
+	size_t per_entry = sizeof(zend_object) + 4 * sizeof(zval);
 
-	if (count < 0) {
-		count = 0;
-	}
-	size_t used = (size_t) count * (sizeof(option_label) + sizeof(zval) + sizeof(zend_object) + 2 * sizeof(zval));
-
-	if (!pdfium_memory_fits(used)) {
-		fail = OVER_LIMIT;
-	} else if (count && !(labels = calloc((size_t) count, sizeof(option_label)))) {
-		fail = OUT_OF_MEMORY;
-	} else {
-		for (s.option = 0; s.option < count && !fail; s.option++) {
-			option_label *l = &labels[s.option];
-
-			l->units = units_take(option_label_get, &s, &l->count, &used, &fail);
-			l->selected = FPDFAnnot_IsOptionSelected(s.form, s.annot, s.option);
-		}
-	}
-	field_leave(&s);
-	if (fail) {
-		for (int i = 0; labels && i < count; i++) {
-			free(labels[i].units);
-		}
-		free(labels);
-		alloc_throw(fail, "reading the form field options");
-		RETURN_THROWS();
-	}
-	array_init_size(return_value, (uint32_t) count);
-	for (int i = 0; i < count; i++) {
-		zend_string *label = units_finish(labels[i].units, labels[i].count);
+	oom = !pdfium_memory_fits((size_t) count * per_entry);
+	array_init(return_value);
+	for (s.option = 0; !oom && s.option < count; s.option++) {
+		size_t used = (size_t) (count - s.option) * per_entry;
+		zend_string *label = pdfium_utf16le_fetch_under_limit(option_label_get, &s, &used, &oom);
 		zval zv;
 
 		object_init_ex(&zv, pdfium_ce_form_field_option);
-		ZVAL_STR(pdfium_slot(Z_OBJ(zv), 0), label ? label : ZSTR_EMPTY_ALLOC());
-		ZVAL_BOOL(pdfium_slot(Z_OBJ(zv), 1), labels[i].selected);
+		PDFIUM_SET_STR(Z_OBJ(zv), "label", label ? label : ZSTR_EMPTY_ALLOC());
+		PDFIUM_SET_BOOL(Z_OBJ(zv), "selected", FPDFAnnot_IsOptionSelected(s.form, s.annot, s.option));
 		add_next_index_zval(return_value, &zv);
 	}
-	free(labels);
+	field_leave(&s);
+	if (oom) {
+		zval_ptr_dtor(return_value);
+		ZVAL_NULL(return_value);
+		pdfium_memory_throw("reading the form field options");
+	}
 }
 
 static void wrong_type(const char *action, int type, const char *tail)
