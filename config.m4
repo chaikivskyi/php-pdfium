@@ -69,7 +69,9 @@ if test "$PHP_PDFIUM" != "no"; then
       [if test -z "$PKG_CONFIG"; then
         AC_MSG_ERROR([pkg-config not found. Install pkg-config, or build without PNG support: --without-png])
       fi
-      AC_MSG_ERROR([libpng not found. Install libpng-dev, or build without PNG support: --without-png])])
+      AC_MSG_ERROR([libpng not found. Install libpng-dev, or build without PNG support: --without-png
+If it is installed, PKG_CONFIG_PATH may need the directory of its .pc file. pkg-config said:
+$LIBPNG_PKG_ERRORS])])
     PHP_EVAL_INCLINE([$LIBPNG_CFLAGS])
     PHP_EVAL_LIBLINE([$LIBPNG_LIBS], [PDFIUM_SHARED_LIBADD])
     pdfium_png=1
@@ -82,7 +84,9 @@ if test "$PHP_PDFIUM" != "no"; then
       [if test -z "$PKG_CONFIG"; then
         AC_MSG_ERROR([pkg-config not found. Install pkg-config, or build without JPEG support: --without-jpeg])
       fi
-      AC_MSG_ERROR([libjpeg not found. Install libjpeg-dev, or build without JPEG support: --without-jpeg])])
+      AC_MSG_ERROR([libjpeg not found. Install libjpeg-dev, or build without JPEG support: --without-jpeg
+If it is installed, PKG_CONFIG_PATH may need the directory of its .pc file. pkg-config said:
+$LIBJPEG_PKG_ERRORS])])
     PHP_EVAL_INCLINE([$LIBJPEG_CFLAGS])
     PHP_EVAL_LIBLINE([$LIBJPEG_LIBS], [PDFIUM_SHARED_LIBADD])
     pdfium_jpeg=1
