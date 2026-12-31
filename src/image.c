@@ -150,15 +150,6 @@ static bool check_jpeg_file_size(size_t len)
 	return true;
 }
 
-static bool check_jpeg_header_or_throw(const unsigned char *data, size_t len)
-{
-	if (!pdfium_jpeg_header_ok(data, len)) {
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
-		return false;
-	}
-	return true;
-}
-
 static void close_partial_doc(FPDF_DOCUMENT doc)
 {
 	pdfium_enter_wait();
@@ -387,7 +378,7 @@ static bool load_image_source(const image_source *src, loaded_image *img)
 	size_t len = ZSTR_LEN(img->raw);
 
 	if (pdfium_is_jpeg_magic(data, len)) {
-		if (!check_jpeg_file_size(len) || !check_jpeg_header_or_throw(data, len)) {
+		if (!check_jpeg_file_size(len)) {
 			goto fail;
 		}
 		img->is_jpeg = true;

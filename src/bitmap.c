@@ -1122,38 +1122,6 @@ static void jpeg_src_setup(struct jpeg_source_mgr *src, const unsigned char *dat
 	src->bytes_in_buffer = len;
 }
 
-static bool jpeg_probe_header(j_decompress_ptr cinfo, jpeg_err *err, struct jpeg_source_mgr *src)
-{
-	if (setjmp(err->jmp)) {
-		return false;
-	}
-	jpeg_create_decompress(cinfo);
-	cinfo->src = src;
-	return jpeg_read_header(cinfo, TRUE) == JPEG_HEADER_OK && cinfo->image_width > 0 && cinfo->image_height > 0 &&
-		cinfo->image_width <= JPEG_MAX_DIMENSION && cinfo->image_height <= JPEG_MAX_DIMENSION;
-}
-
-// PDFium's FPDFImageObj_LoadJpegFileInline() returns true on invalid input without replacing the
-// image, so validate the header (without decompressing or applying Bitmap's pixel ceiling) first.
-bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len)
-{
-	if (!pdfium_is_jpeg_magic(data, len)) {
-		return false;
-	}
-	struct jpeg_decompress_struct cinfo;
-	jpeg_err err;
-	struct jpeg_source_mgr src;
-
-	memset(&cinfo, 0, sizeof(cinfo));
-	cinfo.err = jpeg_err_init(&err);
-	jpeg_src_setup(&src, data, len);
-
-	bool ok = jpeg_probe_header(&cinfo, &err, &src);
-
-	jpeg_destroy_decompress(&cinfo);
-	return ok;
-}
-
 static unsigned char cmyk_channel(unsigned char ink, unsigned char k, bool adobe)
 {
 	unsigned int a = adobe ? ink : (unsigned int) (255 - ink);

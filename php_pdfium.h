@@ -431,7 +431,6 @@ void pdfium_bitmap_free_obj(zend_object *obj);
 void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what);
 bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
 	int *stride, int *format);
-bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len);
 
 static inline bool pdfium_is_jpeg_magic(const unsigned char *data, size_t len)
 {
