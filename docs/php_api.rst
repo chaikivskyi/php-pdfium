@@ -1446,13 +1446,13 @@ Pages
       :throws BusyException: ZTS only: another thread used PDFium for longer than
          ``pdfium.lock_timeout``.
 
-   .. php:method:: drawText(string $text, float $x, float $y, float $size = 12.0, ?Color $color = null, string $font = 'Helvetica', ?string $fontFile = null, float $rotation = 0.0, bool $invisible = false) -> void
+   .. php:method:: drawText(string $text, float $x, float $y, float $size = 12.0, ?Color $color = null, string $font = 'Helvetica', ?string $fontFile = null, float $rotation = 0.0, bool $invisible = false, bool $under = false) -> void
 
-      Draws ``$text`` at ``($x, $y)`` in unrotated page points (y upwards). Uses a standard font
-      named by ``$font`` when ``$fontFile`` is ``null``, or embeds the TrueType/OpenType font at
-      ``$fontFile`` (read through PHP streams) as a CID font for Unicode text. Loaded fonts are
-      cached on the document. See :ref:`writing-text` for missing characters and rotated pages, and
-      :ref:`page-write-back` for save limits.
+      Draws ``$text`` at ``($x, $y)`` in unrotated page points (y upwards), over the page's content,
+      or below it. Uses a standard font named by ``$font`` when ``$fontFile`` is ``null``, or embeds
+      the TrueType/OpenType font at ``$fontFile`` (read through PHP streams) as a CID font for
+      Unicode text. Loaded fonts are cached on the document. See :ref:`writing-text` for missing
+      characters, rotated pages and text under a page, and :ref:`page-write-back` for save limits.
 
       :param string $text: Text to draw, as UTF-8.
       :param float $x: Horizontal position in unrotated page points.
@@ -1463,6 +1463,7 @@ Pages
       :param ?string $fontFile: Path or stream URL to a TrueType or OpenType font file.
       :param float $rotation: Clockwise rotation in degrees; finite.
       :param bool $invisible: ``true`` draws invisible text (for searchable OCR layers on scans).
+      :param bool $under: Draw it below the existing content.
       :throws \\ValueError: ``$text`` is empty, ``$fontFile`` is an empty path, ``$font`` is empty
          when ``$fontFile`` is ``null``, ``$text`` is not valid UTF-8, a string contains a NUL byte,
          a coordinate or ``$rotation`` is not finite or does not fit in a 32-bit float, ``$size``
@@ -1471,7 +1472,7 @@ Pages
       :throws FileException: ``$fontFile`` cannot be read, is too long, or is outside
          ``open_basedir``.
       :throws FormatException: The font file at ``$fontFile`` is empty, 4 GiB or more, or cannot be
-         loaded.
+         loaded, or the page's object list cannot be read.
       :throws MemoryException: ``$text`` or ``$fontFile`` would not fit under ``memory_limit``, or
          PDFium cannot allocate the text object.
       :throws PdfiumException: The page was deleted, its position is unknown, another ``Page``

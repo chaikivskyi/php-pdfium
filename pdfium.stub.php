@@ -1394,9 +1394,10 @@ final class Page
     ): void {}
 
     /**
-     * Draws $text at ($x, $y) in unrotated page points (y upwards). Uses a standard font named by
-     * $font when $fontFile is null, or embeds the TrueType/OpenType font at $fontFile (read through
-     * PHP streams) as a CID font for Unicode text. Loaded fonts are cached on the document.
+     * Draws $text at ($x, $y) in unrotated page points (y upwards), over the page's content or, with
+     * $under, below it. Uses a standard font named by $font when $fontFile is null, or embeds the
+     * TrueType/OpenType font at $fontFile (read through PHP streams) as a CID font for Unicode text.
+     * Loaded fonts are cached on the document.
      * Characters missing from the chosen font are not rejected: standard fonts encode them as
      * byte 0xFF (which reads back as U+00FF), and embedded fonts omit them.
      *
@@ -1406,7 +1407,8 @@ final class Page
      *         not finite, not greater than 0, does not fit in a 32-bit float, or rounds to 0 as
      *         one, or $color has unset or out-of-range components
      * @throws FileException when $fontFile cannot be read, is too long, or is outside open_basedir
-     * @throws FormatException when the font file at $fontFile is empty, 4 GiB or more, or cannot be loaded
+     * @throws FormatException when the font file at $fontFile is empty, 4 GiB or more, or cannot be
+     *         loaded, or the page's object list cannot be read
      * @throws MemoryException when $text or $fontFile would not fit under memory_limit, or PDFium
      *         cannot allocate the text object
      * @throws PdfiumException when the page was deleted, its position is unknown, another Page
@@ -1423,6 +1425,7 @@ final class Page
         ?string $fontFile = null,
         float $rotation = 0.0,
         bool $invisible = false,
+        bool $under = false,
     ): void {}
 
     /**

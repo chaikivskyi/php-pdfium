@@ -1,5 +1,5 @@
 --TEST--
-Page::drawText(): standard font, colour, size, rotation, Ukrainian TTF font caching, invisible OCR text, missing glyphs, subsetFonts, and validation errors
+Page::drawText(): standard font, colour, size, rotation, Ukrainian TTF font caching, invisible OCR text, missing glyphs, subsetFonts, under, and validation errors
 --EXTENSIONS--
 pdfium
 --ENV--
@@ -13,6 +13,7 @@ use Pdfium\Document;
 use Pdfium\FileException;
 use Pdfium\FormatException;
 use Pdfium\PdfiumException;
+use Pdfium\Rect;
 
 function non_white_pixels(Document $doc, int $page = 0): int
 {
@@ -82,6 +83,66 @@ echo 'page 19: ', trim($rFull->page(19)->text()), "\n";
 echo 'subset page 0: ', trim($rSub->page(0)->text()), "\n";
 echo 'subset page 19: ', trim($rSub->page(19)->text()), "\n";
 
+echo "-- under\n";
+$blue = new Color(0, 0, 255);
+$green = new Color(0, 255, 0);
+$bar = fn(Color $c, bool $under) => ['I', 0, 0, 100, $c, 'Helvetica-Bold', null, 0.0, false, $under];
+$draw = [
+    'over' => function ($page) use ($bar, $blue) {
+        $page->drawRect(new Rect(0, 0, 100, 30), fill: new Color(255, 0, 0));
+        $page->drawText(...$bar($blue, false));
+    },
+    'under' => function ($page) use ($bar, $blue) {
+        $page->drawRect(new Rect(0, 0, 100, 30), fill: new Color(255, 0, 0));
+        $page->drawText(...$bar($blue, true));
+    },
+    'under twice' => function ($page) use ($bar, $blue, $green) {
+        $page->drawText(...$bar($blue, true));
+        $page->drawText(...$bar($green, true));
+    },
+    'opaque background' => function ($page) use ($bar, $blue) {
+        $page->drawRect(new Rect(0, 0, 100, 100), fill: new Color(255, 0, 0));
+        $page->drawText(...$bar($blue, true));
+    },
+];
+foreach ($draw as $name => $fn) {
+    [$doc, $page] = blank_page();
+    $fn($page);
+    foreach (['live' => $doc, 'saved' => reopen($doc)] as $label => $d) {
+        $bmp = $d->page(0)->render(dpi: 72);
+        echo "$name $label: ", pixel_rgba($bmp, 14, 85), ' | ', pixel_rgba($bmp, 14, 50),
+            ' | ', json_encode(trim($d->page(0)->text())), "\n";
+    }
+}
+
+[$doc, $page] = blank_page();
+$page->drawText('Body', 10, 80);
+$page->drawText('Mark', 10, 20, under: true);
+foreach ([$doc, reopen($doc)] as $d) {
+    $text = $d->page(0)->text();
+    echo 'mark first: ', strpos($text, 'Mark') < strpos($text, 'Body') ? 'yes' : 'no', "\n";
+}
+
+[$doc, $page] = blank_page(200, 100);
+$page->drawText('Body', 10, 50);
+$page->drawText('Mark', 60, 50, under: true);
+foreach ([$doc, reopen($doc)] as $d) {
+    echo 'same line: ', trim($d->page(0)->text()), "\n";
+}
+
+[$doc, $page] = blank_page();
+$page->drawText('Hidden', 10, 40, invisible: true, under: true);
+$saved = reopen($doc);
+echo 'invisible under: ', non_white_pixels($saved), ' ', trim($saved->page(0)->text()), "\n";
+
+$rotated = [];
+foreach ([false, true] as $under) {
+    [$doc, $page] = blank_page();
+    $page->drawText('Turn', 50, 50, rotation: 45, under: $under);
+    $rotated[] = reopen($doc)->page(0)->render(dpi: 72)->pixels();
+}
+echo 'rotation unchanged: ', $rotated[0] === $rotated[1] ? 'yes' : 'no', "\n";
+
 echo "-- validation errors\n";
 $doc = Document::create();
 $page = $doc->addPage(100, 100);
@@ -142,6 +203,21 @@ page 0: Привіт 0
 page 19: Привіт 19
 subset page 0: Привіт 0
 subset page 19: Привіт 19
+-- under
+over live: 0,0,255,255 | 0,0,255,255 | "I"
+over saved: 0,0,255,255 | 0,0,255,255 | "I"
+under live: 255,0,0,255 | 0,0,255,255 | "I"
+under saved: 255,0,0,255 | 0,0,255,255 | "I"
+under twice live: 0,0,255,255 | 0,0,255,255 | "I"
+under twice saved: 0,0,255,255 | 0,0,255,255 | "I"
+opaque background live: 255,0,0,255 | 255,0,0,255 | "I"
+opaque background saved: 255,0,0,255 | 255,0,0,255 | "I"
+mark first: yes
+mark first: yes
+same line: Body Mark
+same line: Body Mark
+invisible under: 0 Hidden
+rotation unchanged: yes
 -- validation errors
 empty text: ValueError
 nul text: ValueError
