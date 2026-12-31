@@ -2613,8 +2613,8 @@ final class Bitmap
      *
      * @throws \ValueError when $bytes is empty
      * @throws UnsupportedException when the extension was built without JPEG support
-     * @throws FormatException when $bytes is not a valid JPEG or its dimensions are outside
-     *         1..65,500 per side or exceed 100,000,000 pixels
+     * @throws FormatException when $bytes is not a valid JPEG, has more than 500 scans, or its
+     *         dimensions are outside 1..65,500 per side or exceed 100,000,000 pixels
      * @throws MemoryException when the decoded bitmap or temporary decode buffers would not fit
      *         under memory_limit, or a decode size overflows
      */

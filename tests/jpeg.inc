@@ -77,6 +77,42 @@ function make_prog_gray_jpeg(int $sample): string
         . "\xFF\xD9";
 }
 
+/** Builds a 1x1 grayscale progressive JPEG with the given number of scans, all but the first of them empty. */
+function make_many_scans_jpeg(int $sample, int $scans): string
+{
+    $empty = "\xFF\xDA\x00\x08\x01\x01\x00\x01\x3F\x00\x7F";
+    return substr(make_prog_gray_jpeg($sample), 0, -2) . str_repeat($empty, $scans - 2) . "\xFF\xD9";
+}
+
+/** Builds a valid 1x1 lossless (SOF3) JPEG with one sample per component; $app goes right after SOI. */
+function make_lossless_jpeg(array $samples, int $precision = 8, string $app = '', int $sof = 0xC3): string
+{
+    $bits = '';
+    foreach ($samples as $sample) {
+        $diff = $sample - (1 << ($precision - 1));
+        $size = $diff === 0 ? 0 : strlen(decbin(abs($diff)));
+        $bits .= sprintf('%05b', $size);
+        if ($size > 0) {
+            $bits .= sprintf("%0{$size}b", $diff > 0 ? $diff : (1 << $size) - 1 + $diff);
+        }
+    }
+    $scan = '';
+    foreach (str_split($bits, 8) as $byte) {
+        $scan .= chr(bindec(str_pad($byte, 8, '1')));
+    }
+    $count = count($samples);
+    $frame = $header = '';
+    for ($i = 1; $i <= $count; $i++) {
+        $frame .= chr($i) . "\x11\x00";
+        $header .= chr($i) . "\x00";
+    }
+    return "\xFF\xD8" . $app
+        . "\xFF\xC4\x00\x24\x00" . pack('C16', 0, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) . pack('C17', ...range(0, 16))
+        . "\xFF" . chr($sof) . pack('nCnnC', 8 + 3 * $count, $precision, 1, 1, $count) . $frame
+        . "\xFF\xDA" . pack('nC', 6 + 2 * $count, $count) . $header . "\x01\x00\x00"
+        . str_replace("\xFF", "\xFF\x00", $scan) . "\xFF\xD9";
+}
+
 /** Builds a minimal valid 1x1 3-component non-progressive multi-scan (non-interleaved) baseline JPEG. */
 function make_non_interleaved_rgb_jpeg(int $y, int $cb, int $cr): string
 {

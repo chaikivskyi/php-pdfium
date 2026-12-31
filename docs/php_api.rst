@@ -3749,8 +3749,8 @@ Rendering
       :rtype: Bitmap
       :throws \\ValueError: ``$bytes`` is empty.
       :throws UnsupportedException: The extension was built without JPEG support.
-      :throws FormatException: ``$bytes`` is not a valid JPEG or its dimensions are outside
-         ``Bitmap`` limits.
+      :throws FormatException: ``$bytes`` is not a valid JPEG, has more than 500 scans, or its
+         dimensions are outside ``Bitmap`` limits.
       :throws MemoryException: The decoded bitmap or temporary decode buffers would not fit under
          ``memory_limit``, or a decode size overflows.
 

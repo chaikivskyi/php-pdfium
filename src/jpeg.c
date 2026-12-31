@@ -13,6 +13,7 @@
 #include <jerror.h>
 
 #define PDFIUM_JPEG_CHUNK 16384
+#define PDFIUM_JPEG_MAX_SCANS 500
 
 typedef struct {
 	struct jpeg_error_mgr pub;
@@ -145,6 +146,17 @@ typedef struct {
 	bool failed_thrown;
 } jpeg_decode_state;
 
+// Each scan walks the whole image, so a small file with many empty scans could take minutes.
+static void jpeg_on_progress(j_common_ptr cinfo)
+{
+	jpeg_err *err = (jpeg_err *) cinfo->err;
+
+	if (((j_decompress_ptr) cinfo)->input_scan_number > PDFIUM_JPEG_MAX_SCANS) {
+		snprintf(err->message, sizeof(err->message), "more than %d scans", PDFIUM_JPEG_MAX_SCANS);
+		longjmp(err->jmp, 1);
+	}
+}
+
 static void jpeg_src_init(j_decompress_ptr cinfo)
 {
 }
@@ -243,13 +255,15 @@ static bool jpeg_coef_bytes(const struct jpeg_decompress_struct *cinfo, size_t w
 	return true;
 }
 
-static bool jpeg_read(j_decompress_ptr cinfo, jpeg_err *err, struct jpeg_source_mgr *src, jpeg_decode_state *s)
+static bool jpeg_read(j_decompress_ptr cinfo, jpeg_err *err, struct jpeg_source_mgr *src,
+	struct jpeg_progress_mgr *progress, jpeg_decode_state *s)
 {
 	if (setjmp(err->jmp)) {
 		return false;
 	}
 	jpeg_create_decompress(cinfo);
 	cinfo->src = src;
+	cinfo->progress = progress;
 	if (jpeg_read_header(cinfo, TRUE) != JPEG_HEADER_OK) {
 		return false;
 	}
@@ -332,13 +346,14 @@ bool pdfium_jpeg_decode(const unsigned char *data, size_t len, unsigned char **p
 	struct jpeg_decompress_struct cinfo;
 	jpeg_err err;
 	struct jpeg_source_mgr src;
+	struct jpeg_progress_mgr progress = {.progress_monitor = jpeg_on_progress};
 	jpeg_decode_state s = {0};
 
 	memset(&cinfo, 0, sizeof(cinfo));
 	cinfo.err = jpeg_err_init(&err);
 	jpeg_src_setup(&src, data, len);
 
-	bool ok = jpeg_read(&cinfo, &err, &src, &s);
+	bool ok = jpeg_read(&cinfo, &err, &src, &progress, &s);
 
 	jpeg_destroy_decompress(&cinfo);
 	if (s.row) {
