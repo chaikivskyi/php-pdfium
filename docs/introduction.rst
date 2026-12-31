@@ -110,7 +110,8 @@ pass its directory with ``--with-pdfium=DIR`` to ``pie install`` or ``./configur
 Without PNG or JPEG
 ~~~~~~~~~~~~~~~~~~~
 
-If you do not need PNG or JPEG, skip step 1 above and turn off either one or both:
+If you do not need PNG or JPEG, turn off either one or both. Skip step 1 above only when you turn off
+both; otherwise leave out just the library you do not need:
 
 .. code-block:: sh
 
@@ -509,6 +510,7 @@ Or run them in Docker, with all tools installed:
 .. code-block:: sh
 
    CONFIGURE_ARGS="--without-png --without-jpeg" scripts/test.sh
+   CONFIGURE_ARGS="--without-png --without-jpeg" scripts/dev.sh scripts/test.sh   # in Docker
 
 The thread tests need the ``parallel`` extension; ``scripts/test.sh`` loads it. To run PHP's test
 runner directly, pass ``-d extension=parallel`` on ZTS PHP so the thread tests are not skipped:
