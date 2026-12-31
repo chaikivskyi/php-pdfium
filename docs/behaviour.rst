@@ -275,10 +275,24 @@ By default ``render()`` draws the page the way a PDF viewer does. Options change
      - Explicit :php:class:`BitmapFormat <Pdfium\\BitmapFormat>`; opaque formats ignore the alpha
        channel of ``background`` (keeping RGB), and with ``transparent: true`` they raise a
        ``ValueError``
+   * - ``maxWidth``, ``maxHeight``
+     - ``null`` (sized by ``dpi``)
+     - Scales the image to fit that many pixels; see below
 
 The image size is ``points × dpi / 72``, rounded, and at least 1 pixel; width and height swap
 when ``rotation`` is ``90`` or ``270``. An A4 page (595.28 × 841.89 points) at 150 DPI gives
 1240 × 1754 pixels.
+
+For a thumbnail or preview, give the size in pixels instead of ``dpi``:
+
+.. code-block:: php
+
+   $page->render(maxWidth: 400, maxHeight: 400)->savePng('/tmp/preview.png');   // A4: 283 × 400
+
+The image is as large as fits inside both limits, or inside the one you give, and keeps the page's
+proportions to the nearest pixel. A small page is scaled up. The limits apply to the finished image,
+after rotation, and with ``region`` to the region's image. ``dpi`` together with either of them
+throws ``\ValueError``.
 
 The ``region`` :php:class:`Rect <Pdfium\\Rect>` is in points, as for
 :ref:`text positions <text-positions>`, so you can crop a search match directly:
@@ -306,7 +320,8 @@ Limits (checked after rotation):
    * - Limit
      - Value
    * - DPI
-     - Greater than 0 up to 2400 (fractional values allowed)
+     - Greater than 0 up to 2400 (fractional values allowed); no limit with ``maxWidth`` or
+       ``maxHeight``
    * - Pixels per side
      - 65,500 at most, the largest JPEG allows
    * - Pixels per image

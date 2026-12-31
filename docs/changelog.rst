@@ -8,6 +8,8 @@ Unreleased
 
 - Get a page's text as whole runs drawn alike on one line, each with its position, font, size as drawn
   and colour; see :ref:`text-positions`.
+- Render a page or region to fit a size in pixels with ``Page::render(maxWidth:, maxHeight:)``; see
+  :ref:`rendering`.
 - Save PDFs larger than PHP's ``memory_limit``; see :ref:`large-files`.
 - Support PHP 8.6.
 

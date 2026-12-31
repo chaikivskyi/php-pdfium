@@ -1188,9 +1188,11 @@ final class Page
 
     /**
      * Renders the page, on $background if given, transparent if $transparent is true, or white.
-     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation.
+     * Each side is max(1, round(points * $dpi / 72)) pixels before rotation, unless $maxWidth or
+     * $maxHeight sets the size.
      *
-     * @param float $dpi resolution, finite, greater than 0 and at most 2400
+     * @param float|null $dpi resolution, finite, greater than 0 and at most 2400; null means 150, or
+     *        whatever fits $maxWidth and $maxHeight when one of them is given
      * @param Rect|null $region render only this area, in points as TextPage gives them (rotation not
      *        applied); the image is that part of the whole-page render, to within a pixel at the edges,
      *        with background outside the page. The 65,500-pixels-a-side and 100,000,000-pixel limits
@@ -1220,8 +1222,14 @@ final class Page
      *        $background has alpha below 255 or $transparent is true without $background, Gray when
      *        $grayscale is true on an opaque background, or Bgrx otherwise. With $transparent, only
      *        Bgra is allowed
+     * @param int|null $maxWidth scale the image, after rotation, to the largest size at most this
+     *        many pixels wide, 1 to 65,500. Scales up as well as down and keeps the proportions, to
+     *        the nearest pixel. With $region it sizes the region's image. The 2400 DPI limit does
+     *        not apply
+     * @param int|null $maxHeight the same for the height; with both, the image fits inside both
      *
-     * @throws \ValueError when $dpi is at or below 0, above 2400, or not finite, $rotation is not 0,
+     * @throws \ValueError when $dpi is at or below 0, above 2400, not finite, or given together with
+     *         $maxWidth or $maxHeight, $maxWidth or $maxHeight is outside 1..65500, $rotation is not 0,
      *         90, 180 or 270, $background has a component unset or outside 0..255, the image would
      *         exceed 65,500 pixels a side or 100,000,000 pixels, the whole page would exceed
      *         4,194,304 pixels a side with $region, $region has no width or height, does not overlap
@@ -1236,7 +1244,7 @@ final class Page
      * @throws BusyException on ZTS PHP when another thread uses PDFium for longer than pdfium.lock_timeout
      */
     public function render(
-        float $dpi = 150.0,
+        ?float $dpi = null,
         ?Rect $region = null,
         bool $transparent = false,
         bool $annotations = true,
@@ -1246,6 +1254,8 @@ final class Page
         RenderTarget $target = RenderTarget::Screen,
         ?bool $forms = null,
         ?BitmapFormat $format = null,
+        ?int $maxWidth = null,
+        ?int $maxHeight = null,
     ): Bitmap {}
 
 
