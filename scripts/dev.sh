@@ -11,4 +11,4 @@ else
   parallel=
 fi
 docker image inspect "$image" >/dev/null 2>&1 || docker build -q --build-arg PHP_IMAGE="$base" --build-arg PARALLEL_VERSION="$parallel" -f Dockerfile.dev -t "$image" .
-exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src "$image" "$@"
+exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CONFIGURE_ARGS -v "$PWD":/src -w /src "$image" "$@"
