@@ -62,14 +62,14 @@ if test "$PHP_PDFIUM" != "no"; then
 
   dnl Must come before the first PKG_CHECK_MODULES: autoconf would expand it inside that one's "if".
   PKG_PROG_PKG_CONFIG
-  if test -z "$PKG_CONFIG" && { test "$PHP_PNG" != "no" || test "$PHP_JPEG" != "no"; }; then
-    AC_MSG_ERROR([pkg-config not found. Install pkg-config, or build without PNG and JPEG support: --without-png --without-jpeg])
-  fi
 
   pdfium_png=0
   if test "$PHP_PNG" != "no"; then
     PKG_CHECK_MODULES([LIBPNG], [libpng], [],
-      [AC_MSG_ERROR([libpng not found. Install libpng-dev, or build without PNG support: --without-png])])
+      [if test -z "$PKG_CONFIG"; then
+        AC_MSG_ERROR([pkg-config not found. Install pkg-config, or build without PNG support: --without-png])
+      fi
+      AC_MSG_ERROR([libpng not found. Install libpng-dev, or build without PNG support: --without-png])])
     PHP_EVAL_INCLINE([$LIBPNG_CFLAGS])
     PHP_EVAL_LIBLINE([$LIBPNG_LIBS], [PDFIUM_SHARED_LIBADD])
     pdfium_png=1
@@ -79,7 +79,10 @@ if test "$PHP_PDFIUM" != "no"; then
   pdfium_jpeg=0
   if test "$PHP_JPEG" != "no"; then
     PKG_CHECK_MODULES([LIBJPEG], [libjpeg], [],
-      [AC_MSG_ERROR([libjpeg not found. Install libjpeg-dev, or build without JPEG support: --without-jpeg])])
+      [if test -z "$PKG_CONFIG"; then
+        AC_MSG_ERROR([pkg-config not found. Install pkg-config, or build without JPEG support: --without-jpeg])
+      fi
+      AC_MSG_ERROR([libjpeg not found. Install libjpeg-dev, or build without JPEG support: --without-jpeg])])
     PHP_EVAL_INCLINE([$LIBJPEG_CFLAGS])
     PHP_EVAL_LIBLINE([$LIBJPEG_LIBS], [PDFIUM_SHARED_LIBADD])
     pdfium_jpeg=1
