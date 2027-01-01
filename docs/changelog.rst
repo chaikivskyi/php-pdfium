@@ -40,6 +40,8 @@ Unreleased
 .. rubric:: Fixes
 
 - Making the extension's objects with ``PDO::FETCH_CLASS`` throws instead of crashing PHP.
+- ``TextPage::textIn()`` and ``textInEach()`` no longer miss some characters whose centre is exactly on
+  an edge of the rectangle.
 
 v0.2.0 (2026-12-29)
 -------------------

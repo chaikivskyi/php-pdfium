@@ -611,8 +611,10 @@ static placed_char *placed_chars(FPDF_TEXTPAGE tp, int count)
 
 static size_t units_in(const placed_char *chars, int count, const double *sides, unsigned short *units)
 {
-	float left = pdfium_float_side(sides[RECT_LEFT]), bottom = pdfium_float_side(sides[RECT_BOTTOM]);
-	float right = pdfium_float_side(sides[RECT_RIGHT]), top = pdfium_float_side(sides[RECT_TOP]);
+	float left = nextafterf(pdfium_float_side(sides[RECT_LEFT]), -INFINITY);
+	float bottom = nextafterf(pdfium_float_side(sides[RECT_BOTTOM]), -INFINITY);
+	float right = nextafterf(pdfium_float_side(sides[RECT_RIGHT]), INFINITY);
+	float top = nextafterf(pdfium_float_side(sides[RECT_TOP]), INFINITY);
 	size_t kept = 0;
 	double line = 0;
 	unsigned short spaced = 0;
