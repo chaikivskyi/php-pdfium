@@ -14,14 +14,14 @@ jobs:
     name: update PDFium
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: update
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           scripts/update-pdfium.sh
           echo "version=$(cat PDFIUM_VERSION)" >> "$GITHUB_OUTPUT"
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.PDFIUM_BOT_TOKEN || github.token }}
           branch: pdfium-update
