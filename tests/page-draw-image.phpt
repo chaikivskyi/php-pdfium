@@ -2,6 +2,9 @@
 Page::drawImage() places a Bitmap or a JPEG/PNG file at its pixel size or a given size, rotates it, keeps JPEG bytes and transparency, and rejects bad input
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

@@ -2,6 +2,8 @@
 Two Page objects for the same page share its annotations: one sees what the other adds, changes and removes, an Annotation from one throws after a removal through the other, and both render each change
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

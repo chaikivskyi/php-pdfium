@@ -2,6 +2,8 @@
 fromFile() and save*() honour open_basedir without warnings
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 open_basedir={PWD}/fixtures
 --FILE--

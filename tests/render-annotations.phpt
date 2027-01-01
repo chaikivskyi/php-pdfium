@@ -3,6 +3,8 @@ Page::render(annotations: false) leaves out annotations and form fields and does
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

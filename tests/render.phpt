@@ -2,6 +2,9 @@
 Page::render() sizes the bitmap from DPI and encodes PNG and JPEG
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 $f = __DIR__ . '/fixtures/';

@@ -3,6 +3,8 @@ A standard font is drawn with a font from pdfium.font_paths when a listed direct
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 pdfium.font_paths={PWD}/fixtures/fonts-standard
 --FILE--

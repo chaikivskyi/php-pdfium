@@ -84,6 +84,14 @@ Constants
 
    The extension's version as a string, the same as ``phpversion('pdfium')``.
 
+.. php:const:: PNG_SUPPORT
+
+   Whether the extension was built with PNG support, as a bool. See :ref:`without-codecs`.
+
+.. php:const:: JPEG_SUPPORT
+
+   Whether the extension was built with JPEG support, as a bool. See :ref:`without-codecs`.
+
 
 Documents
 ---------
@@ -158,7 +166,7 @@ Documents
 
       JPEG files (identified by their ``FF D8`` signature) are embedded as ``/DCTDecode`` without
       re-encoding; PNG files (identified by the PNG signature) are decoded to a bitmap, preserving
-      alpha. See :ref:`page-images` for the ``libjpeg`` header check, pixel ceiling and truncation
+      alpha. See :ref:`page-images` for the JPEG header check, pixel ceiling and truncation
       caveat, and :ref:`threads` for lock release during reads and decoding. The returned document
       has no metadata beyond what PDFium writes, as :php:meth:`create` does.
 
@@ -169,6 +177,7 @@ Documents
          or ``$dpi`` is not finite, not greater than ``0``, or produces a page size outside the
          valid 32-bit float range.
       :throws \\TypeError: An element of ``$images`` is not a :php:class:`Bitmap` or ``string``.
+      :throws UnsupportedException: A file is a PNG and the extension was built without PNG support.
       :throws FileException: A path cannot be read, is too long, or is outside ``open_basedir``.
       :throws FormatException: A file is empty, not a recognised JPEG or PNG, is corrupted, is a
          JPEG of 2 GiB or more or with a side above 65,500 pixels, or is a PNG outside ``Bitmap``
@@ -1433,6 +1442,8 @@ Pages
          ``$rotation`` is not finite or does not fit in a 32-bit float; or ``$width``, ``$height``
          or the side worked out from the pixel ratio is not finite, not greater than ``0``, does not
          fit in a 32-bit float, or rounds to ``0`` as one.
+      :throws UnsupportedException: The file is a PNG and the extension was built without PNG
+         support.
       :throws FileException: The file cannot be read, its path is too long, or it is outside
          ``open_basedir``.
       :throws FormatException: The file is empty, not a recognised JPEG or PNG, is corrupted, is a
@@ -3722,6 +3733,7 @@ Rendering
       :param string $bytes: Raw PNG bytes.
       :rtype: Bitmap
       :throws \\ValueError: ``$bytes`` is empty.
+      :throws UnsupportedException: The extension was built without PNG support.
       :throws FormatException: ``$bytes`` is not a valid PNG or its dimensions are outside
          ``Bitmap`` limits.
       :throws MemoryException: The decoded bitmap and row pointers would not fit under
@@ -3736,8 +3748,9 @@ Rendering
       :param string $bytes: Raw JPEG bytes.
       :rtype: Bitmap
       :throws \\ValueError: ``$bytes`` is empty.
-      :throws FormatException: ``$bytes`` is not a valid JPEG or its dimensions are outside
-         ``Bitmap`` limits.
+      :throws UnsupportedException: The extension was built without JPEG support.
+      :throws FormatException: ``$bytes`` is not a valid JPEG, has more than 500 scans, or its
+         dimensions are outside ``Bitmap`` limits.
       :throws MemoryException: The decoded bitmap or temporary decode buffers would not fit under
          ``memory_limit``, or a decode size overflows.
 
@@ -3811,6 +3824,7 @@ Rendering
       for ``Gray`` (see :ref:`rendering`).
 
       :rtype: string
+      :throws UnsupportedException: The extension was built without PNG support.
       :throws MemoryException: The PNG would not fit under ``memory_limit``, or ``libpng`` fails to
          allocate its writer.
       :throws PdfiumException: Encoding fails.
@@ -3823,6 +3837,7 @@ Rendering
       :param int $quality: Quality, from 1 to 100.
       :rtype: string
       :throws \\ValueError: The quality is out of range.
+      :throws UnsupportedException: The extension was built without JPEG support.
       :throws MemoryException: The JPEG would not fit under ``memory_limit``.
       :throws PdfiumException: Encoding fails.
 
@@ -3832,6 +3847,7 @@ Rendering
 
       :param string $path: File to write.
       :throws \\ValueError: The path is empty or contains a NUL byte.
+      :throws UnsupportedException: The extension was built without PNG support.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
       :throws MemoryException: The PNG would not fit under ``memory_limit``, or ``libpng`` fails to
@@ -3846,6 +3862,7 @@ Rendering
       :param int $quality: Quality, from 1 to 100.
       :throws \\ValueError: The path is empty or contains a NUL byte, or the quality is out of
          range.
+      :throws UnsupportedException: The extension was built without JPEG support.
       :throws FileException: The file cannot be written, or it could only be overwritten in place
          while a document opened with ``lazy: true`` reads it; see :ref:`large-files`.
       :throws MemoryException: The JPEG would not fit under ``memory_limit``.
@@ -4127,7 +4144,9 @@ Bad arguments throw PHP's own ``\ValueError`` or ``\TypeError``, and numeric ove
      gets an encrypted document without ``removeSecurity: true``;
    - :php:meth:`Page::addAnnotation` gets a type PDFium cannot create;
    - ``fromFile(lazy: true)`` gets a path that goes through a stream wrapper;
-   - an edited page has content PDFium cannot write back (see :ref:`page-write-back`).
+   - an edited page has content PDFium cannot write back (see :ref:`page-write-back`);
+   - a method needs PNG or JPEG support and the extension was built without it (see
+     :ref:`without-codecs`).
 
 .. php:exception:: MemoryException
 

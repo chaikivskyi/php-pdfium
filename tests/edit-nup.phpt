@@ -2,6 +2,8 @@
 Document::nUp() puts the pages on sheets in a new document, left to right then top to bottom, each scaled to fit its cell with its proportions and centred, without links, form fields or other annotations, and checks its arguments; with one column and one row PDFium copies the pages whole, ignoring the sheet size
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

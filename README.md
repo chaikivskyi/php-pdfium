@@ -41,9 +41,11 @@ pages. Every `php-pdfium` task above works fine under 128M.
 
 ## Install
 
-You need libpng and libjpeg first:
+The extension reads and writes PNG and JPEG with libpng and libjpeg. Install them first:
 
 ```sh
+# Optional: only needed for PNG and JPEG support
+
 # Debian / Ubuntu
 sudo apt-get install -y libpng-dev libjpeg-dev pkg-config
 
@@ -58,6 +60,12 @@ Then install with [PIE](https://github.com/php/pie):
 
 ```sh
 pie install chaikivskyi/php-pdfium
+```
+
+Or, if you do not need PNG or JPEG:
+
+```sh
+pie install chaikivskyi/php-pdfium --without-png --without-jpeg
 ```
 
 The build downloads the pinned PDFium release for your platform and checks its checksum, and the

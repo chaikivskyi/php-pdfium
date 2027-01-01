@@ -2,6 +2,8 @@
 Widget annotations can be edited and removed while the form environment is loaded: after an edit or removal every Page draws them as a new Page does, renders without a change are unchanged, a removed field stays in the saved file, and removing, rendering, saving and freeing in any order is safe, also for a Widget written as a direct dictionary
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

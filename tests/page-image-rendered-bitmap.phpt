@@ -2,6 +2,9 @@
 PageImage::bitmap() and renderedBitmap()
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --INI--
 memory_limit=256M
 --FILE--

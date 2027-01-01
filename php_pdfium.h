@@ -429,9 +429,18 @@ bool pdfium_link_build(zval *zv, FPDF_DOCUMENT doc, FPDF_LINK link);
 
 void pdfium_bitmap_free_obj(zend_object *obj);
 void pdfium_bitmap_from_fpdf(zval *return_value, FPDF_BITMAP bmp, const char *what);
+#define PDFIUM_MAX_BITMAP_SIDE 65500
+int pdfium_format_bpp(int format);
+int pdfium_out_channels(int format, bool keep_alpha);
+void pdfium_bitmap_row_out(const pdfium_bitmap *img, int y, unsigned char *out, bool keep_alpha);
+bool pdfium_decoded_dims_ok(unsigned long w, unsigned long h, const char *kind);
+
+zend_string *pdfium_png_encode(const pdfium_bitmap *img);
 bool pdfium_png_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
 	int *stride, int *format);
-bool pdfium_jpeg_header_ok(const unsigned char *data, size_t len);
+zend_string *pdfium_jpeg_encode(const pdfium_bitmap *img, int quality);
+bool pdfium_jpeg_decode(const unsigned char *data, size_t len, unsigned char **pixels, int *width, int *height,
+	int *stride, int *format);
 
 static inline bool pdfium_is_jpeg_magic(const unsigned char *data, size_t len)
 {

@@ -2,6 +2,8 @@
 Pages loaded before the first render, and rendered more than once, still draw their form fields
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 $f = __DIR__ . '/fixtures/';

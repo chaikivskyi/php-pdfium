@@ -3,6 +3,9 @@ Page::render(grayscale: true) gives a one-channel PNG and JPEG, RGBA PNG with gr
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
+<?php if (!Pdfium\JPEG_SUPPORT) die('skip needs JPEG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

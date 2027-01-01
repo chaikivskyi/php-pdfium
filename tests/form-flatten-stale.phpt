@@ -2,6 +2,8 @@
 After Page::flatten(), FormFields made earlier throw, TextPages made earlier keep the old text, and other Page objects stay safe
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/form.inc';

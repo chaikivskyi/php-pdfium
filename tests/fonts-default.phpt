@@ -3,6 +3,8 @@ Without pdfium.font_paths a font PDFium cannot find is replaced by a substitute,
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

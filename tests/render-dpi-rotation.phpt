@@ -3,6 +3,8 @@ Page::render() supports fractional DPI and extra quarter-turn rotation, includin
 --EXTENSIONS--
 pdfium
 zlib
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/pdf.inc';

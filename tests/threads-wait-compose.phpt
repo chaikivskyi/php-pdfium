@@ -3,6 +3,7 @@ While another thread uses PDFium, page composing, drawing and listing methods an
 --EXTENSIONS--
 pdfium
 --SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 <?php require __DIR__ . '/threads.inc'; threads_skipif(); ?>
 --ENV--
 ZEND_DONT_UNLOAD_MODULES=1

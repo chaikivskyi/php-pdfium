@@ -2,6 +2,8 @@
 FormField::setChecked() checks and unchecks checkboxes and radio buttons
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --FILE--
 <?php
 require __DIR__ . '/form.inc';

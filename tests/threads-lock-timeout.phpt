@@ -3,6 +3,7 @@ While another thread uses PDFium for longer than pdfium.lock_timeout, a method t
 --EXTENSIONS--
 pdfium
 --SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 <?php require __DIR__ . '/threads.inc'; threads_skipif(); ?>
 --FILE--
 <?php

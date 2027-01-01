@@ -2,6 +2,8 @@
 savePng() refuses a path of MAXPATHLEN or more with FileException and no open_basedir warning
 --EXTENSIONS--
 pdfium
+--SKIPIF--
+<?php if (!Pdfium\PNG_SUPPORT) die('skip needs PNG support'); ?>
 --INI--
 open_basedir={PWD}
 --FILE--

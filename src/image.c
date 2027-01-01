@@ -150,10 +150,80 @@ static bool check_jpeg_file_size(size_t len)
 	return true;
 }
 
-static bool check_jpeg_header_or_throw(const unsigned char *data, size_t len)
+typedef struct {
+	int sof;
+	int precision;
+	int components;
+	bool jfif;
+	bool adobe;
+	int adobe_transform;
+} jpeg_frame;
+
+// Reads the markers before the first scan. sof stays 0 when there is no frame header.
+static jpeg_frame read_jpeg_frame(const unsigned char *data, size_t len)
 {
-	if (!pdfium_jpeg_header_ok(data, len)) {
-		zend_throw_exception(pdfium_ce_format_exception, "Cannot load JPEG image", 0);
+	jpeg_frame frame = {0};
+	size_t pos = 2;
+
+	while (pos + 1 < len) {
+		if (data[pos] != 0xFF || data[pos + 1] == 0xFF || data[pos + 1] == 0x00) {
+			pos++;
+			continue;
+		}
+		int marker = data[pos + 1];
+
+		pos += 2;
+		if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+			continue;
+		}
+		if (marker == 0xD9 || marker == 0xDA || len - pos < 2) {
+			break;
+		}
+		size_t size = ((size_t) data[pos] << 8) | data[pos + 1];
+
+		if (size < 2 || size > len - pos) {
+			break;
+		}
+		const unsigned char *body = data + pos + 2;
+		size_t body_len = size - 2;
+
+		if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+			if (!frame.sof && body_len >= 6) {
+				frame.sof = marker;
+				frame.precision = body[0];
+				frame.components = body[5];
+			}
+		} else if (marker == 0xE0 && body_len >= 14 && !memcmp(body, "JFIF", 5)) {
+			frame.jfif = true;
+		} else if (marker == 0xEE && body_len >= 12 && !memcmp(body, "Adobe", 5)) {
+			frame.adobe = true;
+			frame.adobe_transform = body[11];
+		}
+		pos += size;
+	}
+	return frame;
+}
+
+// PDFium loads these files without an error but draws them black or nearly black.
+static bool check_jpeg_drawable(const unsigned char *data, size_t len)
+{
+	jpeg_frame frame = read_jpeg_frame(data, len);
+
+	if (frame.sof >= 0xC9 && frame.sof <= 0xCB) {
+		zend_throw_exception(pdfium_ce_format_exception,
+			"Cannot load JPEG image: PDFium cannot draw arithmetic-coded JPEG", 0);
+		return false;
+	}
+	if (frame.sof != 0xC3) {
+		return true;
+	}
+	// libjpeg cannot convert colours in a lossless file, so YCbCr and YCCK fail to decode.
+	bool transformed = frame.adobe && frame.adobe_transform != 0;
+	bool converts = (frame.components == 3 && (frame.jfif || transformed)) || (frame.components == 4 && transformed);
+
+	if (frame.precision != 8 || converts) {
+		zend_throw_exception(pdfium_ce_format_exception,
+			"Cannot load JPEG image: PDFium cannot draw this kind of lossless JPEG", 0);
 		return false;
 	}
 	return true;
@@ -387,7 +457,7 @@ static bool load_image_source(const image_source *src, loaded_image *img)
 	size_t len = ZSTR_LEN(img->raw);
 
 	if (pdfium_is_jpeg_magic(data, len)) {
-		if (!check_jpeg_file_size(len) || !check_jpeg_header_or_throw(data, len)) {
+		if (!check_jpeg_file_size(len) || !check_jpeg_drawable(data, len)) {
 			goto fail;
 		}
 		img->is_jpeg = true;
