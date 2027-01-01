@@ -4,6 +4,7 @@
   "keywords": ["pdf", "pdfium", "extension"],
   "type": "php-ext",
   "license": "MIT",
+  "support": { "security": "https://github.com/chaikivskyi/php-pdfium/security/policy" },
   "require": { "php": ">=8.2 <8.7" },
   "php-ext": {
     "extension-name": "pdfium",

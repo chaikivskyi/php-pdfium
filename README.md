@@ -117,6 +117,10 @@ $doc->page(0)->setRotation(90);
 $doc->save('/tmp/edited.pdf');
 ```
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability privately.
+
 ## Licence
 
 MIT, see `LICENSE`. PDFium is BSD-3-Clause / Apache-2.0; its licence files come with the prebuilt
