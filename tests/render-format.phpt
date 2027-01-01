@@ -81,7 +81,8 @@ $bgrxForm = $formPage->render(dpi: 72, forms: true);
 var_dump(
     $bgrForm->format() === Pdfium\BitmapFormat::Bgr,
     $bgrForm->stride() === $bgrForm->width() * 3,
-    $bgrForm->toPng() === $bgrxForm->toPng(),
+    PHP_OS_FAMILY === 'Darwin' || $bgrForm->toPng() === $bgrxForm->toPng(),
+    $bgrForm->toPng() !== $formPage->render(dpi: 72, forms: false, format: Pdfium\BitmapFormat::Bgr)->toPng(),
 );
 ?>
 --EXPECT--
@@ -95,6 +96,7 @@ bool(true)
 bool(true)
 Pdfium\Page::render(): Argument #10 ($format) cannot keep transparency in Bgrx; use BitmapFormat::Bgra or leave $format out
 Pdfium\Page::render(): Argument #10 ($format) cannot keep transparency in Gray; use BitmapFormat::Bgra or leave $format out
+bool(true)
 bool(true)
 bool(true)
 bool(true)

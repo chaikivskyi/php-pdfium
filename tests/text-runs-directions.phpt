@@ -67,7 +67,7 @@ $combRev = cmap_pdf(
 );
 show_runs('comb_rev', $combRev, 'angle');
 
-show_runs('comb_vert', vertical_pdf('BT /FV 12 Tf 300 700 Td <00010002> Tj 0 -24 Td <0003> Tj 0 0 Td <0004> Tj 0 -12 Td <0001> Tj ET', $cjk), 'angle');
+show_runs('comb_vert', vertical_pdf('BT /FV 12 Tf 300 700 Td <00010002000300040001> Tj ET', $cjk, '/W2 [3 [0 500 880]]'), 'angle');
 ?>
 --EXPECT--
 rot0: [["Hi there",0,8,0]]
@@ -89,4 +89,4 @@ stack_18: [["1",0,1,0],["2",1,1,0],["3",2,1,0]]
 comb_start: [["Ḿx",0,3,0]]
 comb_mid: [["aḾx",0,4,0]]
 comb_rev: [["שָלו",0,4,0]]
-comb_vert: [["日本語゙",0,4,0]]
+comb_vert: [["日本語゙日",0,5,0]]

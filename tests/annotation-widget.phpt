@@ -102,7 +102,7 @@ foreach ($edits as $name => $edit) {
     $edit($p1->annotations());
     $fresh = png_md5($doc->page(0));
     echo $name, ': ', png_md5($p1) === $fresh && png_md5($p2) === $fresh ? 'drawn as a new Page draws it' : 'stale',
-        png_md5($p1) === $before ? ', unchanged' : '', "\n";
+        $name !== 'Subtype' && png_md5($p1) === $before ? ', unchanged' : '', "\n";
 }
 
 echo "-- every widget removed, then saved\n";

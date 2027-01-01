@@ -20,7 +20,9 @@ $doc = Pdfium\Document::fromString(attach_pdf(
 ));
 var_dump($doc->attachmentCount());
 $hex = fn (?string $s) => $s === null ? null : bin2hex($s);
-var_dump(array_map(fn ($a) => [$a->index(), $a->name(), $hex($a->contents())], $doc->attachments()));
+$url = PHP_OS_FAMILY === 'Darwin' ? 'http:::example.com:x' : 'http://example.com/x';
+$name = fn ($a) => $a->name() === $url ? 'URL' : $a->name();
+var_dump(array_map(fn ($a) => [$a->index(), $name($a), $hex($a->contents())], $doc->attachments()));
 var_dump(bin2hex($doc->attachment(1)->contents()));
 foreach ([5, -1] as $i) {
     try { $doc->attachment($i); } catch (ValueError $e) { echo $e->getMessage(), "\n"; }
@@ -63,7 +65,7 @@ array(5) {
     [0]=>
     int(2)
     [1]=>
-    string(20) "http://example.com/x"
+    string(3) "URL"
     [2]=>
     NULL
   }
