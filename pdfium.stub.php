@@ -1418,8 +1418,8 @@ final class Page
      * $under, below it. Uses a standard font named by $font when $fontFile is null, or embeds the
      * TrueType/OpenType font at $fontFile (read through PHP streams) as a CID font for Unicode text.
      * Loaded fonts are cached on the document.
-     * Characters missing from the chosen font are not rejected: standard fonts encode them as
-     * byte 0xFF (which reads back as U+00FF), and embedded fonts omit them.
+     * Characters missing from the chosen font are omitted; with a standard font, text made only of
+     * such characters throws PdfiumException.
      *
      * @throws \ValueError when $text is empty, $fontFile is an empty path, $font is empty when
      *         $fontFile is null, $text is not valid UTF-8, a string contains a null byte, a
@@ -1452,7 +1452,7 @@ final class Page
      * Returns the width of $text in points at $size using $font (or the TrueType/OpenType font at
      * $fontFile, read through PHP streams). Shares the document's font cache with drawText() and
      * does not edit the page. Returns 0.0 for an empty string; characters missing from the font
-     * contribute 0.0 (or their fallback width in standard fonts).
+     * contribute 0.0.
      *
      * @throws \ValueError when $fontFile is an empty path, $font is empty when $fontFile is null,
      *         $text is not valid UTF-8, a string contains a null byte, or $size is not finite, not

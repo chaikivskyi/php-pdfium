@@ -1496,8 +1496,7 @@ Pages
       Returns the width of ``$text`` in points at ``$size`` using ``$font`` (or the
       TrueType/OpenType font at ``$fontFile``, read through PHP streams). Shares the document's
       font cache with :php:meth:`drawText` and does not mark the page dirty. Returns ``0.0`` for an
-      empty string; missing characters add ``0.0`` (or their fallback width in standard fonts). See
-      :ref:`writing-text`.
+      empty string; missing characters add ``0.0``. See :ref:`writing-text`.
 
       :param string $text: Text to measure, as UTF-8.
       :param float $size: Font size in points; finite and greater than ``0``.

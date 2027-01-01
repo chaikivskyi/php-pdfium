@@ -189,13 +189,13 @@ The extension follows PDFium and adds few rules of its own:
       * - ``10`` to ``17``
         - ``%PDF-1.0`` to ``%PDF-1.7``
       * - any other value, or not given
-        - The source's 1.x version, or 1.7 for a document from ``create()``, ``fromImages()``,
+        - The source's version, or 1.7 for a document from ``create()``, ``fromImages()``,
           ``extractPages()``, ``merge()`` or ``nUp()``. PDFium ignores out-of-range values without
           an error.
 
    PDFium converts nothing in the document to suit an older version, and an incremental save keeps
    the original header (so ``version`` applies only when the save falls back to a full copy). A
-   full save of a PDF 2.0 file writes ``%PDF-1.0`` unless you pass a ``version`` from 10 to 17;
+   full save of a PDF 2.0 file writes ``%PDF-2.0`` unless you pass a ``version`` from 10 to 17;
    ``version: 20`` is outside the range and ignored.
 
 **File identifiers.**
@@ -591,7 +591,7 @@ to another font.
      font name or file reuse one handle.
 
 **Missing characters.**
-   PDFium does not throw for characters a font cannot encode:
+   PDFium does not report which characters a font cannot encode:
 
    .. list-table::
       :header-rows: 1
@@ -601,8 +601,8 @@ to another font.
         - What happens
       * - Standard font (default)
         - Characters outside Windows-1252 (such as Ukrainian in ``Helvetica``), ``U+00A0``
-          (no-break space) and ``U+00AD`` (soft hyphen) are encoded as byte ``0xFF`` and read back
-          from ``text()`` as ``U+00FF`` (``ÿ``).
+          (no-break space) and ``U+00AD`` (soft hyphen) are silently omitted. Text made only of
+          such characters throws ``PdfiumException``.
       * - Embedded ``$fontFile``
         - Missing glyphs, characters above ``U+FFFF`` (such as most emoji), line breaks, tabs and
           other control characters are silently omitted.
@@ -660,7 +660,7 @@ to another font.
    ``measureText()`` shares the document's font cache with ``drawText()`` and does not mark the
    page dirty, so measuring text on a page with refused content does not trigger a rewrite on save.
    Loading a ``$fontFile`` still embeds the font in the document if you save it. Characters missing
-   from an embedded font contribute ``0.0`` (standard fonts add their fallback width).
+   from an embedded font contribute ``0.0``, as do characters a standard font cannot encode.
 
 
 .. _font-subsetting:
@@ -1222,6 +1222,10 @@ Annotations
    A saved PDF omits a removed annotation and anything from the loaded document that only it used
    (such as its file). Anything still referenced elsewhere stays, such as an annotation named as a
    Popup's ``/Parent``, or the form field of a removed Widget.
+
+   An annotation added with ``addAnnotation()`` and removed before the document is saved and
+   reopened is the exception: no page shows it, but its contents stay in the saved file. To drop
+   them, open the saved file and save it in full again.
 
 **Linked annotations.**
    ``linkedAnnotation()`` returns only annotations in this page's annotation list, so ``index()``

@@ -44,8 +44,8 @@ string(8) "%PDF-1.3"
 Pdfium\Document::toString(): Argument #3 ($version) must be between -2147483648 and 2147483647
 Pdfium\Document::save(): Argument #4 ($version) must be between -2147483648 and 2147483647
 bool(false)
-string(8) "%PDF-1.0"
-string(8) "%PDF-1.0"
+string(8) "%PDF-2.0"
+string(8) "%PDF-2.0"
 string(8) "%PDF-1.4"
 string(8) "%PDF-1.7"
 string(8) "%PDF-1.4"

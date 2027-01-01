@@ -54,7 +54,7 @@ all empty: 1 {[null,[],null,null,null,null]}
 sub-filter a string: 1 {[null,[],null,null,null,null]}
 odd range: 1 {["abc0",[[1,0],[0,4]],null,null,null,null]}
 one number: 1 {[null,[],null,null,null,null]}
-huge numbers: 1 {[null,[[2147483647,-2147483648],[-2147483648,0]],null,null,null,null]}
+huge numbers: 1 {[null,[[2147483647,-2147483648],[-2147483648,2147483647]],null,null,null,null]}
 nul bytes: 1 {["00410000",[],null,"A","D\u0000:",null]}
 docmdp [/P 0]: 1 {[null,[],null,null,null,null]}
 docmdp [/P 4]: 1 {[null,[],null,null,null,null]}

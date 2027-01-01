@@ -27,6 +27,15 @@ Unreleased
   arithmetic-coded JPEG files, which PDFium draws black.
 - ``Bitmap::fromJpegString()`` throws ``FormatException`` for a JPEG with more than 500 scans, which
   could take minutes to decode.
+- Update PDFium to ``chromium/8244``, which changes some results:
+
+  - ``Page::drawText()`` with a standard font omits characters the font cannot encode instead of
+    writing ``ÿ``, and throws ``PdfiumException`` when none can be encoded.
+    ``Page::measureText()`` counts such characters as ``0.0``.
+  - A full save of a PDF 2.0 file keeps version 2.0 in its header instead of writing 1.0.
+  - The contents of an annotation added and removed before saving stay in the saved file, although
+    no page shows it; see :ref:`annotations`.
+  - Signature byte ranges too large for 32 bits read as the nearest limit instead of 0.
 
 .. rubric:: Fixes
 

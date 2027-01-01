@@ -181,4 +181,4 @@ REMOVED-CONTENTS: gone
 removed.txt: gone
 REMOVED-FILE: gone
 REFERENCED-CONTENTS: kept
-NEW-CONTENTS: gone
+NEW-CONTENTS: kept

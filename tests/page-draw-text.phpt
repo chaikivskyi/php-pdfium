@@ -65,6 +65,12 @@ $page->drawText('Привіт A', x: 10, y: 40, size: 12);
 $reloaded = Document::fromString($doc->toString());
 echo 'text: ', json_encode(trim($reloaded->page(0)->text())), "\n";
 
+try {
+    $page->drawText('Привіт', x: 10, y: 20);
+} catch (Pdfium\PdfiumException $e) {
+    echo $e->getMessage(), "\n";
+}
+
 echo "-- Ukrainian TTF font and caching across pages\n";
 $ttf = __DIR__ . '/fixtures/fonts/PdfiumTestText.ttf';
 $doc = Document::create();
@@ -194,7 +200,8 @@ text: "Hidden OCR text"
 search hits: 1
 inked pixels: 0
 -- missing glyphs vanish silently (Ukrainian in Helvetica)
-text: "\u00ff\u00ff\u00ff\u00ff\u00ff\u00ff A"
+text: "A"
+Cannot set text
 -- Ukrainian TTF font and caching across pages
 full > 10000: yes
 cached once (< 100000): yes
