@@ -9,7 +9,7 @@ if [ -x "$bindir/phpize" ] && [ -x "$bindir/php-config" ]; then
   phpize="$bindir/phpize"
   php_config="$bindir/php-config"
 fi
-want=$("$TEST_PHP_EXECUTABLE" -n -r 'echo PHP_EXTENSION_DIR;')
+want=$("$php_config" --extension-dir)
 have=$(sed -n 's/^EXTENSION_DIR = //p' Makefile 2>/dev/null || true)
 built_args=$(sed -n 's/^# configure-args: //p' Makefile 2>/dev/null || true)
 if [ ! -f Makefile ] || [ config.m4 -nt Makefile ] || [ PDFIUM_VERSION -nt Makefile ] || [ "$have" != "$want" ] \
@@ -20,11 +20,13 @@ if [ ! -f Makefile ] || [ config.m4 -nt Makefile ] || [ PDFIUM_VERSION -nt Makef
   # shellcheck disable=SC2086 # CONFIGURE_ARGS holds several options, such as --without-png --without-jpeg
   ./configure --with-php-config="$php_config" ${CONFIGURE_ARGS:-}
   echo "# configure-args: ${CONFIGURE_ARGS:-}" >>Makefile
-  have=$(sed -n 's/^EXTENSION_DIR = //p' Makefile)
-  if [ "$have" != "$want" ]; then
-    echo "$phpize builds for $have, but $TEST_PHP_EXECUTABLE needs $want" >&2
-    exit 1
-  fi
+fi
+# Compare only the last part, the API number and build type: Homebrew's php-config and php name different parents.
+have=$(sed -n 's/^EXTENSION_DIR = //p' Makefile)
+need=$("$TEST_PHP_EXECUTABLE" -n -r 'echo PHP_EXTENSION_DIR;')
+if [ "${have##*/}" != "${need##*/}" ]; then
+  echo "$phpize builds for $have, but $TEST_PHP_EXECUTABLE needs $need" >&2
+  exit 1
 fi
 make
 [ $# -gt 0 ] || set -- tests

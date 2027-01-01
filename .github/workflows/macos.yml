@@ -49,4 +49,4 @@ jobs:
         run: |
           make install
           rm -rf src/libpdfium modules .libs
-          php -n -d extension=pdfium -r 'exit(Pdfium\Document::fromFile("tests/fixtures/text-3pages.pdf")->pageCount() === 3 ? 0 : 1);'
+          php -n -d extension_dir="$(php-config --extension-dir)" -d extension=pdfium -r 'exit(Pdfium\Document::fromFile("tests/fixtures/text-3pages.pdf")->pageCount() === 3 ? 0 : 1);'
