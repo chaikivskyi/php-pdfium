@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-26.04
     container: php:8.4-cli
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Regenerate pdfium_arginfo.h and compare
         run: |
           cp pdfium_arginfo.h /tmp/pdfium_arginfo.h
@@ -37,7 +37,7 @@ jobs:
     name: C code style
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Keep the version in sync with the formatting; different versions can format differently.
       - run: pip install --break-system-packages clang-format==23.1.5
       - run: scripts/check-style.sh
@@ -57,7 +57,7 @@ jobs:
         os: [ubuntu-26.04, ubuntu-26.04-arm]
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         run: scripts/test.sh
 
@@ -73,8 +73,8 @@ jobs:
         os: [ubuntu-26.04, ubuntu-26.04-arm]
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -96,7 +96,7 @@ jobs:
       matrix:
         image: [nts, alpine]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and install
         run: |
           phpize
@@ -114,7 +114,7 @@ jobs:
     # Has no libpng or libjpeg headers, unlike the pdfium-ci images.
     container: php:8.4-cli-trixie
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Name the missing library and the option that turns it off
         run: |
           expect_error() {
@@ -156,7 +156,7 @@ jobs:
       matrix:
         args: [--without-png, --without-jpeg]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         env:
           CONFIGURE_ARGS: ${{ matrix.args }}
@@ -175,8 +175,8 @@ jobs:
         image: [zts, alpine-zts]
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -199,7 +199,7 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         run: |
           CFLAGS="$SANITIZE_CFLAGS" LDFLAGS=-fsanitize=address,undefined \
@@ -217,7 +217,7 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         shell: bash
         run: |
@@ -237,7 +237,7 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test under Valgrind
         run: |
           # run-tests passes no --leak-check of its own. The tracked allocator frees the Zend heap at request
